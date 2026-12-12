@@ -1,4 +1,11 @@
-import { computeDeckAndBalance, DEFAULT_DECK_CONFIG, NIGHT_1_ORDER, NIGHT_N_ORDER, ROLES } from './roles';
+import {
+  computeDeckAndBalance,
+  DEFAULT_DECK_CONFIG,
+  NIGHT_1_ORDER,
+  NIGHT_N_ORDER,
+  ROLES,
+  VILLAGE_POWERS,
+} from './roles';
 import type { GmAction, NightStep, PendingNightActions, Player, RoleId, RoomState } from './types';
 
 export function freshPendingNight(): PendingNightActions {
@@ -50,12 +57,14 @@ export function fisherYates<T>(items: T[], rng: () => number = Math.random): T[]
   return arr;
 }
 
-export function buildNightQueue(players: Player[], round: number): NightStep[] {
+export function buildNightQueue(players: Player[], round: number, powersLost = false): NightStep[] {
   const order = round === 1 ? NIGHT_1_ORDER : NIGHT_N_ORDER;
   const presentRoles = new Set(players.map((p) => p.role));
   const queue: NightStep[] = [];
   for (const r of order) {
     if (!presentRoles.has(r)) continue;
+    // Once the village has killed its Elder, its powers are gone and those roles are no longer called.
+    if (powersLost && VILLAGE_POWERS.includes(r)) continue;
     queue.push(r);
     // Right after Cupid, the two Lovers open their eyes to learn who they are bound to.
     if (r === 'cupid') queue.push('lovers');
@@ -71,6 +80,7 @@ function roleAlive(state: RoomState, role: RoleId) {
 function notTonight(state: RoomState, role: RoleId): string | null {
   if (state.phase !== 'NIGHT') return 'Not in Night phase.';
   if (!roleAlive(state, role)) return `The ${ROLES[role].name} is dead and can no longer act.`;
+  if (state.powersLost && VILLAGE_POWERS.includes(role)) return `The ${ROLES[role].name} has lost their power.`;
   return null;
 }
 
@@ -125,12 +135,12 @@ function getPlayer(state: RoomState, id: string): Player | undefined {
   return state.players.find((p) => p.id === id);
 }
 
-function eliminatePlayers(
-  state: RoomState,
-  initialVictims: Array<{ id: string; cause: string }>
-): Array<{ player: Player; cause: string }> {
+/** byVillage: the vote, the Hunter's shot or the Witch's poison. Killing the Elder that way costs the village its powers. */
+type Victim = { id: string; cause: string; byVillage?: boolean };
+
+function eliminatePlayers(state: RoomState, initialVictims: Victim[]): Array<{ player: Player; cause: string }> {
   const newlyDead: Array<{ player: Player; cause: string }> = [];
-  const queue = [...initialVictims];
+  const queue: Victim[] = [...initialVictims];
 
   while (queue.length > 0) {
     const item = queue.shift()!;
@@ -145,13 +155,22 @@ function eliminatePlayers(
       text: `${p.name} (${ROLES[p.role].name}) died — ${item.cause}.`,
     });
 
+    if (p.role === 'elder' && item.byVillage && !state.powersLost) {
+      state.powersLost = true;
+      state.chronicle.push({
+        round: state.round,
+        phase: state.chronicle.at(-1)?.phase ?? state.phase,
+        text: 'The village killed its own Elder. Every villager lost their special powers.',
+      });
+    }
+
     if (p.loverId) {
       const partner = getPlayer(state, p.loverId);
       if (partner && partner.alive) {
         queue.push({ id: partner.id, cause: `heartbreak over ${p.name}` });
       }
     }
-    if (p.role === 'hunter') {
+    if (p.role === 'hunter' && !state.powersLost) {
       state.pendingResolutions.push({ type: 'HUNTER_SHOT', playerId: p.id });
     }
     if (p.isCaptain) {
@@ -175,13 +194,36 @@ function enterDayDebate(state: RoomState) {
 function advanceToNextNight(state: RoomState) {
   state.round += 1;
   state.phase = 'NIGHT';
-  state.nightQueue = buildNightQueue(state.players, state.round);
+  state.nightQueue = buildNightQueue(state.players, state.round, state.powersLost);
   state.nightStepIndex = 0;
   state.pendingNight = freshPendingNight();
   state.dawnSummary = [];
   state.dawnDeadIds = [];
   state.timer.running = false;
   state.timer.endsAtMs = null;
+}
+
+/** The Elder's first Werewolf wound is not fatal (a caught Little Girl is never the Elder). */
+function elderShrugs(state: RoomState, victimId: string, littleGirlCaught: boolean) {
+  const v = getPlayer(state, victimId);
+  return Boolean(v && v.role === 'elder' && !state.elderWounded && !littleGirlCaught);
+}
+
+/** After a day elimination: settle the chain it set off, or end the game, or fall into night. */
+function afterDayElimination(state: RoomState): RoomState {
+  if (state.pendingResolutions.length > 0) {
+    state.phase = 'DAWN_RESOLVE';
+    state.chainOrigin = 'DAY';
+    return state;
+  }
+  const winner = evaluateWinner(state);
+  if (winner) {
+    state.winner = winner;
+    state.phase = 'GAME_OVER';
+    return state;
+  }
+  advanceToNextNight(state);
+  return state;
 }
 
 export function applyGmAction(
@@ -223,10 +265,10 @@ export function applyGmAction(
       let idx = 0;
       state.players = state.players.map((p) => {
         if (p.isHost) {
-          return { ...p, role: 'villager', alive: false, isCaptain: false, loverId: null };
+          return { ...p, role: 'villager', alive: false, isCaptain: false, loverId: null, revealed: false };
         }
         const assigned = shuffled[idx++];
-        return { ...p, role: assigned, alive: true, isCaptain: false, loverId: null };
+        return { ...p, role: assigned, alive: true, isCaptain: false, loverId: null, revealed: false };
       });
       state.spareCards = state.deckConfig.thief ? shuffled.slice(activePlayers.length) : [];
       state.round = 1;
@@ -234,6 +276,8 @@ export function applyGmAction(
       state.phase = 'DEAL';
       state.peeked = [];
       delete state.lastProtectedId;
+      delete state.elderWounded;
+      delete state.powersLost;
       state.captainSettled = false;
       state.nightQueue = buildNightQueue(
         state.players.filter((p) => !p.isHost),
@@ -251,9 +295,7 @@ export function applyGmAction(
       state.timer.running = false;
       state.timer.endsAtMs = null;
       state.timer.remainingSeconds = state.timer.baseSeconds;
-      state.chronicle = [
-        { round: 1, phase: 'SETUP', text: `Roles dealt to ${activePlayers.length} players.` },
-      ];
+      state.chronicle = [{ round: 1, phase: 'SETUP', text: `Roles dealt to ${activePlayers.length} players.` }];
       return { nextState: state };
     }
 
@@ -280,7 +322,10 @@ export function applyGmAction(
         alive: true,
         isCaptain: false,
         loverId: null,
+        revealed: false,
       }));
+      delete state.elderWounded;
+      delete state.powersLost;
       state.spareCards = [];
       state.nightQueue = [];
       state.nightStepIndex = 0;
@@ -417,11 +462,7 @@ export function applyGmAction(
       const currentRole = state.nightQueue[state.nightStepIndex];
 
       // Enforce Thief rule: if both spare cards are Werewolves, Thief must pick one
-      if (
-        currentRole === 'thief' &&
-        state.spareCards.length === 2 &&
-        state.spareCards.every((c) => c === 'werewolf')
-      ) {
+      if (currentRole === 'thief' && state.spareCards.length === 2 && state.spareCards.every((c) => c === 'werewolf')) {
         return {
           nextState: prevState,
           error: 'Both spare cards are Werewolves — Thief must swap into a Werewolf.',
@@ -479,11 +520,10 @@ export function applyGmAction(
       }
 
       // Resolve Dawn
-      const victims: Array<{ id: string; cause: string }> = [];
+      const victims: Victim[] = [];
       const pn = state.pendingNight;
       // The Defender's shield never covers a Little Girl caught peeking.
-      const shielded =
-        Boolean(pn.wolfTargetId) && pn.defenderProtectedId === pn.wolfTargetId && !pn.littleGirlCaught;
+      const shielded = Boolean(pn.wolfTargetId) && pn.defenderProtectedId === pn.wolfTargetId && !pn.littleGirlCaught;
       if (pn.defenderProtectedId) {
         const ward = getPlayer(state, pn.defenderProtectedId);
         if (ward) {
@@ -508,6 +548,13 @@ export function applyGmAction(
             text: `Witch healed ${saved.name} from the Werewolves.`,
           });
         }
+      } else if (pn.wolfTargetId && !shielded && elderShrugs(state, pn.wolfTargetId, pn.littleGirlCaught)) {
+        state.elderWounded = true;
+        state.chronicle.push({
+          round: state.round,
+          phase: 'NIGHT',
+          text: `The Werewolves attacked ${getPlayer(state, pn.wolfTargetId)!.name}, but the Elder survived the first wound.`,
+        });
       } else if (pn.wolfTargetId && !shielded) {
         victims.push({
           id: pn.wolfTargetId,
@@ -517,7 +564,7 @@ export function applyGmAction(
 
       if (pn.witchPoisonId) {
         state.witchPotions.poisonUsed = true;
-        victims.push({ id: pn.witchPoisonId, cause: 'poisoned by the Witch' });
+        victims.push({ id: pn.witchPoisonId, cause: 'poisoned by the Witch', byVillage: true });
       }
 
       const dead = eliminatePlayers(state, victims);
@@ -547,7 +594,7 @@ export function applyGmAction(
       const fromVote = state.chainOrigin === 'DAY';
 
       if (res.type === 'HUNTER_SHOT') {
-        const dead = eliminatePlayers(state, [{ id: target.id, cause: 'shot by the Hunter' }]);
+        const dead = eliminatePlayers(state, [{ id: target.id, cause: 'shot by the Hunter', byVillage: true }]);
         // After a vote the shot belongs to the day, not to "last night".
         if (!fromVote) {
           dead.forEach((d) => {
@@ -608,20 +655,28 @@ export function applyGmAction(
       if (!condemned || !condemned.alive || condemned.isHost) {
         return { nextState: prevState, error: 'Only a living player can be voted out.' };
       }
-      eliminatePlayers(state, [{ id: action.playerId, cause: 'eliminated by Village Vote' }]);
-      if (state.pendingResolutions.length > 0) {
-        state.phase = 'DAWN_RESOLVE';
-        state.chainOrigin = 'DAY';
+      // The Village Idiot is spared the first time: the card turns face up and they lose their vote.
+      if (condemned.role === 'village_idiot' && !condemned.revealed && !state.powersLost) {
+        condemned.revealed = true;
+        state.chronicle.push({
+          round: state.round,
+          phase: 'DAY',
+          text: `The village voted out ${condemned.name}, but spared the Village Idiot. ${condemned.name} can no longer vote.`,
+        });
+        advanceToNextNight(state);
         return { nextState: state };
       }
-      const winner = evaluateWinner(state);
-      if (winner) {
-        state.winner = winner;
-        state.phase = 'GAME_OVER';
-        return { nextState: state };
-      }
-      advanceToNextNight(state);
-      return { nextState: state };
+      eliminatePlayers(state, [{ id: action.playerId, cause: 'eliminated by Village Vote', byVillage: true }]);
+      return { nextState: afterDayElimination(state) };
+    }
+
+    case 'SCAPEGOAT_TIE': {
+      if (state.phase !== 'DAY_DEBATE') return { nextState: prevState, error: 'Not in Day phase.' };
+      const goat = state.players.find((p) => !p.isHost && p.alive && p.role === 'scapegoat');
+      if (!goat) return { nextState: prevState, error: 'There is no living Scapegoat.' };
+      if (state.powersLost) return { nextState: prevState, error: 'The Scapegoat has lost their power.' };
+      eliminatePlayers(state, [{ id: goat.id, cause: 'blamed for the tied vote', byVillage: true }]);
+      return { nextState: afterDayElimination(state) };
     }
 
     case 'DECLARE_WOLF_WIN': {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Crown, Heart, Moon, PawPrint, Skull, Timer } from 'lucide-react';
+import { Crown, Heart, Moon, PawPrint, Skull, Timer, Users } from 'lucide-react';
 import { ROLES } from '../../shared/roles';
 import type { ProjectedRoomState, RoleId } from '../../shared/types';
 import { HoldRevealCard } from '../components/HoldRevealCard';
@@ -23,15 +23,25 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
   const me = pv.me;
   if (!me) {
     return (
-      <div role="alert" className="max-w-sm mx-auto mt-16 bg-slateink border border-crimson/50 rounded-2xl p-6 text-center text-sm text-parchment">
+      <div
+        role="alert"
+        className="max-w-sm mx-auto mt-16 bg-slateink border border-crimson/50 rounded-2xl p-6 text-center text-sm text-parchment"
+      >
         You're not seated in this game. The Game Master may have removed you before the deal.
       </div>
     );
   }
 
+  const siblingWord = me.role === 'sister' ? 'Your sister' : pv.siblings.length > 1 ? 'Your brothers' : 'Your brother';
   const secrets =
-    pv.fellowWolves.length > 0 || pv.loverPartner ? (
+    pv.fellowWolves.length > 0 || pv.loverPartner || pv.siblings.length > 0 ? (
       <>
+        {pv.siblings.length > 0 && (
+          <p className="flex items-center justify-center gap-1.5 text-sage-ink">
+            <Users aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
+            {siblingWord}: <strong className="text-parchment">{pv.siblings.join(', ')}</strong>
+          </p>
+        )}
         {pv.fellowWolves.length > 0 && (
           <p className="flex items-center justify-center gap-1.5 text-crimson-ink">
             <PawPrint aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
@@ -150,7 +160,11 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
       </div>
 
       {timerRunning && (
-        <div role="timer" aria-label="Debate time left" className="flex items-center justify-center gap-2 text-parchment">
+        <div
+          role="timer"
+          aria-label="Debate time left"
+          className="flex items-center justify-center gap-2 text-parchment"
+        >
           <Timer aria-hidden="true" className="w-5 h-5 text-amberlamp" />
           <span className="text-sm text-ash">Debate ends in</span>
           <span className="font-mono text-2xl font-semibold tabular-nums">{formatClock(displaySeconds)}</span>
@@ -222,10 +236,8 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
                 {p.isCaptain && <Crown aria-label="Captain" className="w-3.5 h-3.5 text-amberlamp shrink-0" />}
               </span>
               {p.revealedRole && (
-                <span
-                  className={`text-xs shrink-0 ${p.revealedRole === 'werewolf' ? 'text-crimson-ink' : 'text-ash'}`}
-                >
-                  {ROLES[p.revealedRole].name} · dead
+                <span className={`text-xs shrink-0 ${p.revealedRole === 'werewolf' ? 'text-crimson-ink' : 'text-ash'}`}>
+                  {ROLES[p.revealedRole].name} · {p.alive ? 'spared, no vote' : 'dead'}
                 </span>
               )}
             </li>

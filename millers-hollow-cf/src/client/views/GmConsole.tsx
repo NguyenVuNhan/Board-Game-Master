@@ -59,6 +59,9 @@ interface ShownCard {
   cards: Array<{ role: RoleId; caption: string }>;
 }
 
+/** Roles that wake as a group are called by the plural. */
+const GROUP_NAME: Partial<Record<RoleId, string>> = { werewolf: 'Werewolves', sister: 'Sisters', brother: 'Brothers' };
+
 /** What the GM sees and reads for a night step. The Lovers' step borrows Cupid's card. */
 function stepInfo(step: NightStep, witchPotions: { healUsed: boolean; poisonUsed: boolean }) {
   if (step === 'lovers') {
@@ -80,13 +83,13 @@ function stepInfo(step: NightStep, witchPotions: { healUsed: boolean; poisonUsed
     else if (healUsed) note = 'Only the poison is left.';
     else if (poisonUsed) note = 'Only the heal is left.';
   }
-  const closer =
-    step === 'werewolf'
-      ? 'Werewolves, close your eyes.'
-      : step === 'cupid'
-        ? 'Cupid, close your eyes.'
-        : `${role.name}, close your eyes.`;
-  return { name: role.name, img: role.img, script: role.script, closer, note };
+  const group = GROUP_NAME[step];
+  const closer = group
+    ? `${group}, close your eyes.`
+    : step === 'cupid'
+      ? 'Cupid, close your eyes.'
+      : `${role.name}, close your eyes.`;
+  return { name: group ? `The ${group}` : role.name, img: role.img, script: role.script, closer, note };
 }
 
 const NIGHT_OPENER = "Night falls on Miller's Hollow. Everyone, close your eyes.";
@@ -100,8 +103,8 @@ function wakeLine(holders: Player[], roleId: RoleId) {
   if (names.length === 0) return null;
   const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
   const role =
-    names.length > 1 && roleId === 'werewolf'
-      ? 'the Werewolves'
+    names.length > 1 && GROUP_NAME[roleId]
+      ? `the ${GROUP_NAME[roleId]}`
       : roleId === 'cupid'
         ? 'Cupid'
         : `the ${ROLES[roleId].name}`;
@@ -109,7 +112,12 @@ function wakeLine(holders: Player[], roleId: RoleId) {
 }
 
 /** What dawn will announce if the GM confirms now, computed from the night's choices. */
-function previewDawn(players: Player[], gm: NonNullable<ProjectedRoomState['gmState']>, round: number) {
+function previewDawn(
+  players: Player[],
+  gm: NonNullable<ProjectedRoomState['gmState']>,
+  round: number,
+  powersLost: boolean
+) {
   const pn = gm.pendingNight;
   const byId = new Map(players.map((p) => [p.id, p]));
   const lines: string[] = [];
@@ -120,7 +128,7 @@ function previewDawn(players: Player[], gm: NonNullable<ProjectedRoomState['gmSt
     dead.add(p.id);
     lines.push(`${p.name} (${ROLES[p.role].name}) dies: ${cause}.`);
     if (p.loverId) kill(p.loverId, `heartbreak over ${p.name}`);
-    if (p.role === 'hunter') lines.push(`${p.name} then takes a final shot.`);
+    if (p.role === 'hunter' && !powersLost) lines.push(`${p.name} then takes a final shot.`);
     if (p.isCaptain) lines.push(`${p.name} names a new Captain.`);
   };
   const shielded = Boolean(pn.wolfTargetId) && pn.defenderProtectedId === pn.wolfTargetId && !pn.littleGirlCaught;
@@ -128,6 +136,13 @@ function previewDawn(players: Player[], gm: NonNullable<ProjectedRoomState['gmSt
     lines.push(`${byId.get(pn.wolfTargetId!)?.name ?? 'The victim'} is protected by the Defender.`);
   } else if (pn.wolfTargetId && pn.witchHealed) {
     lines.push(`${byId.get(pn.wolfTargetId)?.name ?? 'The victim'} is saved by the Witch.`);
+  } else if (
+    pn.wolfTargetId &&
+    byId.get(pn.wolfTargetId)?.role === 'elder' &&
+    !gm.elderWounded &&
+    !pn.littleGirlCaught
+  ) {
+    lines.push(`${byId.get(pn.wolfTargetId)?.name} (Elder) survives the attack: the first wound is not fatal.`);
   } else if (pn.wolfTargetId) {
     kill(pn.wolfTargetId, pn.littleGirlCaught ? 'caught peeking at the Werewolves' : 'devoured by the Werewolves');
   }
@@ -233,7 +248,12 @@ export function GmConsole({
   const askLynch = (p: Player) =>
     setPending({
       title: `Lynch ${p.name}?`,
-      detail: `${p.name}'s card is revealed to everyone. Undo rewinds the game, not what people saw.`,
+      detail:
+        p.role === 'village_idiot' && !p.revealed && !state.powersLost
+          ? `${p.name} is the Village Idiot: the card is revealed, but ${p.name} is spared and loses their vote. Night falls.`
+          : p.role === 'elder' && !state.powersLost
+            ? `${p.name} is the Elder: killing them strips every villager of their powers. The card is revealed to everyone.`
+            : `${p.name}'s card is revealed to everyone. Undo rewinds the game, not what people saw.`,
       confirmLabel: `Lynch ${p.name}`,
       tone: 'crimson',
       action: { type: 'LYNCH_PLAYER', playerId: p.id },
@@ -252,7 +272,7 @@ export function GmConsole({
       onGmAction({ type: 'NEXT_NIGHT_STEP' });
       return;
     }
-    const { lines, warnings } = previewDawn(players, gm, state.round);
+    const { lines, warnings } = previewDawn(players, gm, state.round, state.powersLost);
     setPending({
       title: 'Reveal dawn to everyone?',
       lines,
@@ -428,6 +448,13 @@ export function GmConsole({
         {showRecovery && gm.recoveryCode && <GmRecoveryCode code={gm.recoveryCode} compact />}
       </div>
 
+      {state.powersLost && state.phase !== 'DEAL' && (
+        <p className="bg-slateink border border-hairline rounded-2xl px-4 py-3 text-sm text-ash">
+          <strong className="text-parchment">The village killed its Elder.</strong> Every villager has lost their
+          powers: their roles are no longer called at night and the Hunter no longer shoots.
+        </p>
+      )}
+
       {/* Parity: the pack can no longer be outvoted, so the GM may end the game now */}
       {state.phase !== 'DEAL' && wolvesHaveParity({ players }) && (
         <section
@@ -448,8 +475,8 @@ export function GmConsole({
             {players.some((p) => p.alive && p.loverId && p.role === 'werewolf') &&
               players.some((p) => p.alive && p.loverId && p.role !== 'werewolf') && (
                 <p className="text-sm text-plum-ink">
-                  A Werewolf and a villager are Lovers and both alive: they win together if they are the last two. Ending
-                  now takes that from them.
+                  A Werewolf and a villager are Lovers and both alive: they win together if they are the last two.
+                  Ending now takes that from them.
                 </p>
               )}
           </div>
@@ -875,6 +902,16 @@ export function GmConsole({
         <VoteCounter
           key={state.round}
           players={players.filter((p) => p.alive)}
+          scapegoat={state.powersLost ? null : (players.find((p) => p.alive && p.role === 'scapegoat') ?? null)}
+          onScapegoat={() =>
+            setPending({
+              title: 'The Scapegoat takes the blame?',
+              detail: 'The vote is tied, so the Scapegoat is eliminated instead. The card is revealed to everyone.',
+              confirmLabel: 'Eliminate the Scapegoat',
+              tone: 'crimson',
+              action: { type: 'SCAPEGOAT_TIE' },
+            })
+          }
           onLynch={askLynch}
           onNobodyOut={askNobodyOut}
         />
@@ -924,6 +961,11 @@ export function GmConsole({
                     </span>
                     {p.isCaptain && <Crown aria-label="Captain" className="w-3.5 h-3.5 text-amberlamp shrink-0" />}
                     {p.loverId && <Heart aria-label="Lover" className="w-3.5 h-3.5 text-plum-ink shrink-0" />}
+                    {p.revealed && p.alive && (
+                      <span className="px-1.5 py-0.5 rounded bg-obsidian border border-hairline text-ash text-xs">
+                        Spared · no vote
+                      </span>
+                    )}
                     {isWard && currentNightRole !== 'defender' && (
                       <Shield aria-label="Protected tonight" className="w-3.5 h-3.5 text-sage-ink shrink-0" />
                     )}

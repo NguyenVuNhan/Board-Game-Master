@@ -34,8 +34,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
       'Each night, awaken with your pack to silently choose one villager to devour. Blend in during daytime debates.',
     winCondition: 'Eliminate all Villagers.',
     tip: 'Coordinate alibis subtly during the day—never defend a fellow wolf too aggressively.',
-    script:
-      'Werewolves, open your eyes, recognize one another, and silently choose tonight’s victim.',
+    script: 'Werewolves, open your eyes, recognize one another, and silently choose tonight’s victim.',
   },
   seer: {
     id: 'seer',
@@ -50,8 +49,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     summary: 'Each night, choose one player to inspect and learn their true secret identity.',
     winCondition: 'Eliminate all Werewolves.',
     tip: 'Avoid revealing yourself on Day 1—gather 2 nights of intel before leading the village vote.',
-    script:
-      'Seer, open your eyes and point to one player whose true nature you wish to uncover.',
+    script: 'Seer, open your eyes and point to one player whose true nature you wish to uncover.',
   },
   witch: {
     id: 'witch',
@@ -84,8 +82,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
       'If you are eliminated at any time—by Werewolves, Witch poison, or village vote—you immediately fire your final shot to eliminate one other player.',
     winCondition: 'Eliminate all Werewolves.',
     tip: 'Keep a clear shortlist of suspects during debates so you never waste your retaliatory shot.',
-    script:
-      'The Hunter falls! With their dying breath, they raise their rifle to take one player down with them.',
+    script: 'The Hunter falls! With their dying breath, they raise their rifle to take one player down with them.',
   },
   cupid: {
     id: 'cupid',
@@ -133,8 +130,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
       'While the Werewolves are awake, you may secretly peek through your fingers. If the Werewolves catch you peeking, you die immediately instead of their chosen victim.',
     winCondition: 'Eliminate all Werewolves.',
     tip: 'Wait for a quiet moment before peeking, and never blurt out what you saw without cover.',
-    script:
-      'During the Werewolves’ turn, the Little Girl may dare to peek—if caught, she becomes the victim.',
+    script: 'During the Werewolves’ turn, the Little Girl may dare to peek—if caught, she becomes the victim.',
   },
   thief: {
     id: 'thief',
@@ -150,8 +146,86 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
       'Adds 2 extra cards to the deal. On Night 1, inspect both spare cards and optionally swap into one. If both spare cards are Werewolves, you must choose a Werewolf.',
     winCondition: 'Follows the win condition of your chosen role.',
     tip: 'Even if you keep your original card, you now know two roles that are NOT in play.',
-    script:
-      'Thief, open your eyes and inspect the two spare cards on the table. Choose whether to swap your fate.',
+    script: 'Thief, open your eyes and inspect the two spare cards on the table. Choose whether to swap your fate.',
+  },
+  elder: {
+    id: 'elder',
+    cardLine: 'The wolves must strike you twice.',
+    name: 'Elder',
+    team: 'VILLAGER',
+    teamLabel: 'Village',
+    wakeOrder: 99,
+    timing: 'Passive',
+    weight: 3,
+    img: '/cards/elder.webp',
+    summary:
+      'You survive the first Werewolf attack; only a second one kills you. But if the village itself kills you, by vote, the Hunter’s shot or the Witch’s poison, every villager loses their special powers for the rest of the game.',
+    winCondition: 'Eliminate all Werewolves.',
+    tip: 'Surviving a night attack is proof of innocence few others can offer. Spend it wisely.',
+    script: 'The Elder sleeps through the night.',
+  },
+  scapegoat: {
+    id: 'scapegoat',
+    cardLine: 'When the vote ties, you take the blame.',
+    name: 'Scapegoat',
+    team: 'VILLAGER',
+    teamLabel: 'Village',
+    wakeOrder: 99,
+    timing: 'On a Tied Vote',
+    weight: 1,
+    img: '/cards/scapegoat.webp',
+    summary: 'If the village vote ends in a tie, you are eliminated instead of the tied players.',
+    winCondition: 'Eliminate all Werewolves.',
+    tip: 'Push the village toward clear majorities. Every tie is a vote against you.',
+    script: 'The Scapegoat sleeps through the night.',
+  },
+  village_idiot: {
+    id: 'village_idiot',
+    cardLine: 'Voted out? You are spared, but lose your vote.',
+    name: 'Village Idiot',
+    team: 'VILLAGER',
+    teamLabel: 'Village',
+    wakeOrder: 99,
+    timing: 'When Voted Out',
+    weight: 2,
+    img: '/cards/village-idiot.webp',
+    summary:
+      'The first time the village votes you out, your card is turned face up and you are spared. You stay in the game and may still speak, but you can no longer vote. The Werewolves can still kill you.',
+    winCondition: 'Eliminate all Werewolves.',
+    tip: 'Being a little reckless draws votes that would otherwise land on someone who matters.',
+    script: 'The Village Idiot sleeps through the night.',
+  },
+  sister: {
+    id: 'sister',
+    cardLine: 'You and your sister know each other.',
+    name: 'Sister',
+    team: 'VILLAGER',
+    teamLabel: 'Village',
+    wakeOrder: 2.2,
+    timing: 'Night 1',
+    weight: 2,
+    img: '/cards/two-sisters.webp',
+    summary:
+      'Two Sisters are dealt together. On the first night you open your eyes to recognise each other: from then on each of you knows one villager she can trust.',
+    winCondition: 'Eliminate all Werewolves.',
+    tip: 'Defend each other quietly. Two voices that always agree draw the wolves’ attention.',
+    script: 'Sisters, open your eyes and recognise each other. You may trust one another.',
+  },
+  brother: {
+    id: 'brother',
+    cardLine: 'You and your brothers know each other.',
+    name: 'Brother',
+    team: 'VILLAGER',
+    teamLabel: 'Village',
+    wakeOrder: 2.3,
+    timing: 'Night 1',
+    weight: 2,
+    img: '/cards/three-brothers.webp',
+    summary:
+      'Three Brothers are dealt together. On the first night you open your eyes to recognise each other, so each of you knows two villagers to trust.',
+    winCondition: 'Eliminate all Werewolves.',
+    tip: 'Three trusted votes can swing a day. Use them before the wolves thin you out.',
+    script: 'Brothers, open your eyes and recognise each other. You may trust one another.',
   },
   villager: {
     id: 'villager',
@@ -163,8 +237,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     timing: 'Day Only',
     weight: 1,
     img: '/cards/villager.webp',
-    summary:
-      'No nocturnal powers—your weapons are sharp observation, voting patterns, and persuasive daytime debate.',
+    summary: 'No nocturnal powers—your weapons are sharp observation, voting patterns, and persuasive daytime debate.',
     winCondition: 'Eliminate all Werewolves.',
     tip: 'Track who consistently deflects suspicion or jumps late onto vote wagons.',
     script: 'Simple Villagers sleep through the night and rely on their wits at dawn.',
@@ -172,7 +245,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
 };
 
 // Official call order: the Defender is called before the Seer.
-export const NIGHT_1_ORDER: RoleId[] = ['thief', 'cupid', 'defender', 'seer', 'werewolf', 'witch'];
+export const NIGHT_1_ORDER: RoleId[] = ['thief', 'cupid', 'sister', 'brother', 'defender', 'seer', 'werewolf', 'witch'];
 export const NIGHT_N_ORDER: RoleId[] = ['defender', 'seer', 'werewolf', 'witch'];
 
 export const DEFAULT_DECK_CONFIG: DeckConfig = {
@@ -185,6 +258,41 @@ export const DEFAULT_DECK_CONFIG: DeckConfig = {
   defender: false,
   thief: false,
 };
+
+/** Lobby toggles that add role cards; the Sisters and Brothers each add a set. */
+export type DeckToggle = Exclude<keyof DeckConfig, 'werewolf'>;
+export const DECK_TOGGLE_ROLE: Record<DeckToggle, RoleId> = {
+  seer: 'seer',
+  witch: 'witch',
+  hunter: 'hunter',
+  cupid: 'cupid',
+  little_girl: 'little_girl',
+  thief: 'thief',
+  defender: 'defender',
+  elder: 'elder',
+  scapegoat: 'scapegoat',
+  village_idiot: 'village_idiot',
+  two_sisters: 'sister',
+  three_brothers: 'brother',
+};
+export const DECK_TOGGLE_LABEL: Partial<Record<DeckToggle, string>> = {
+  two_sisters: 'Two Sisters',
+  three_brothers: 'Three Brothers',
+};
+
+/** Village roles that stop working once the village has killed its own Elder. */
+export const VILLAGE_POWERS: RoleId[] = [
+  'seer',
+  'witch',
+  'hunter',
+  'cupid',
+  'little_girl',
+  'defender',
+  'scapegoat',
+  'village_idiot',
+  'sister',
+  'brother',
+];
 
 /**
  * The box's guidance: 2 Werewolves for 8–11 players, 3 for 12–17, 4 for 18.
@@ -200,9 +308,23 @@ export function recommendedWolves(playerCount: number) {
 export function computeDeckAndBalance(playerCount: number, cfg: DeckConfig) {
   const cards: RoleId[] = [];
   for (let i = 0; i < cfg.werewolf; i++) cards.push('werewolf');
-  (['seer', 'witch', 'hunter', 'cupid', 'little_girl', 'thief', 'defender'] as const).forEach((r) => {
+  const singles = [
+    'seer',
+    'witch',
+    'hunter',
+    'cupid',
+    'little_girl',
+    'thief',
+    'defender',
+    'elder',
+    'scapegoat',
+    'village_idiot',
+  ] as const;
+  singles.forEach((r) => {
     if (cfg[r]) cards.push(r);
   });
+  if (cfg.two_sisters) cards.push('sister', 'sister');
+  if (cfg.three_brothers) cards.push('brother', 'brother', 'brother');
 
   const targetTotal = playerCount + (cfg.thief ? 2 : 0);
   const villagersNeeded = Math.max(0, targetTotal - cards.length);

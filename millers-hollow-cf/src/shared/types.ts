@@ -7,6 +7,11 @@ export type RoleId =
   | 'little_girl'
   | 'defender'
   | 'thief'
+  | 'elder'
+  | 'scapegoat'
+  | 'village_idiot'
+  | 'sister'
+  | 'brother'
   | 'villager';
 
 /** NOBODY: everyone died at once, so no side is left to claim the village. */
@@ -25,6 +30,8 @@ export interface Player {
   loverId: string | null;
   connected: boolean;
   isHost: boolean;
+  /** A Village Idiot spared by the vote: card face up, still alive, no longer votes. */
+  revealed?: boolean;
 }
 
 export interface DeckConfig {
@@ -37,6 +44,14 @@ export interface DeckConfig {
   /** Absent in rooms created before the Defender existed: treat as off. */
   defender?: boolean;
   thief: boolean;
+  /** Expansion roles: absent in older rooms means off. */
+  elder?: boolean;
+  scapegoat?: boolean;
+  village_idiot?: boolean;
+  /** Adds two Sister cards. */
+  two_sisters?: boolean;
+  /** Adds three Brother cards. */
+  three_brothers?: boolean;
 }
 
 export interface PendingNightActions {
@@ -96,6 +111,10 @@ export interface RoomState {
   lastProtectedId?: string | null;
   /** The village has held (or skipped) its Captain election this game. */
   captainSettled?: boolean;
+  /** The Elder has already survived one Werewolf attack. */
+  elderWounded?: boolean;
+  /** The village killed its own Elder: every villager has lost their special powers. */
+  powersLost?: boolean;
   /** GM wording, with causes. Players only learn who died and their card (see dawnDeadIds). */
   dawnSummary: string[];
   /** Who died since nightfall, in order. Absent in older saves. */
@@ -135,6 +154,8 @@ export interface ProjectedRoomState {
   /** Who has peeked at their card during DEAL (ids). */
   peekedIds: string[];
   captainSettled: boolean;
+  /** Public: the whole table saw the Elder fall to the village. */
+  powersLost: boolean;
   deckConfig: DeckConfig;
   dawnSummary: string[];
   winner: WinnerInfo | null;
@@ -149,6 +170,7 @@ export interface ProjectedRoomState {
     pendingNight: PendingNightActions;
     pendingResolutions: PendingResolution[];
     lastProtectedId: string | null;
+    elderWounded: boolean;
     chronicle: ChronicleEntry[];
     undoDepth: number;
     seatRequests: SeatRequest[];
@@ -166,6 +188,8 @@ export interface ProjectedRoomState {
     } | null;
     fellowWolves: string[];
     loverPartner: string | null;
+    /** The other Sisters or Brothers, who know each other from Night 1. */
+    siblings: string[];
     roster: ProjectedPlayer[];
     chronicle: ChronicleEntry[];
   };
@@ -191,6 +215,8 @@ export type GmAction =
   | { type: 'TOGGLE_CAPTAIN'; playerId: string }
   | { type: 'LYNCH_PLAYER'; playerId: string }
   | { type: 'SKIP_VOTE_TO_NIGHT' }
+  /** The vote tied and the Scapegoat takes the blame. */
+  | { type: 'SCAPEGOAT_TIE' }
   /** Wolves now equal or outnumber everyone else: the GM may call the game for the pack. */
   | { type: 'DECLARE_WOLF_WIN' };
 

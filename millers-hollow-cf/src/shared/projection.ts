@@ -20,6 +20,7 @@ export function projectStateFor(
   const chainOrigin = state.chainOrigin ?? 'NIGHT';
   const peekedIds = state.peeked ?? [];
   const captainSettled = state.captainSettled ?? false;
+  const powersLost = state.powersLost ?? false;
 
   if (isHostView) {
     return {
@@ -30,6 +31,7 @@ export function projectStateFor(
       chainOrigin,
       peekedIds,
       captainSettled,
+      powersLost,
       deckConfig: state.deckConfig,
       dawnSummary: state.dawnSummary,
       winner: state.winner,
@@ -43,6 +45,7 @@ export function projectStateFor(
         pendingNight: state.pendingNight,
         pendingResolutions: state.pendingResolutions,
         lastProtectedId: state.lastProtectedId ?? null,
+        elderWounded: state.elderWounded ?? false,
         chronicle: state.chronicle,
         undoDepth: state.undoDepth,
         seatRequests: hostExtras.seatRequests,
@@ -69,6 +72,11 @@ export function projectStateFor(
       })
     : state.dawnSummary.map((line) => line.split(' — ')[0]);
 
+  const siblings =
+    me && (me.role === 'sister' || me.role === 'brother') && state.phase !== 'LOBBY'
+      ? nonHostPlayers.filter((p) => p.role === me.role && p.id !== me.id).map((p) => p.name)
+      : [];
+
   const loverPartner =
     me && me.loverId && state.phase !== 'LOBBY'
       ? nonHostPlayers.find((p) => p.id === me.loverId)?.name ?? null
@@ -82,6 +90,7 @@ export function projectStateFor(
     chainOrigin,
     peekedIds,
     captainSettled,
+    powersLost,
     deckConfig: state.deckConfig,
     dawnSummary: publicDawn,
     winner: state.winner,
@@ -98,6 +107,7 @@ export function projectStateFor(
         : null,
       fellowWolves,
       loverPartner,
+      siblings,
       roster: nonHostPlayers.map((p) => ({
         id: p.id,
         name: p.name,
@@ -106,7 +116,7 @@ export function projectStateFor(
         connected: p.connected,
         isHost: p.isHost,
         // Never leak alive players' roles unless game is over
-        revealedRole: !p.alive || state.phase === 'GAME_OVER' ? p.role : null,
+        revealedRole: !p.alive || p.revealed || state.phase === 'GAME_OVER' ? p.role : null,
         revealedLover: state.phase === 'GAME_OVER' && p.loverId !== null,
       })),
       chronicle: state.phase === 'GAME_OVER' ? state.chronicle : [],

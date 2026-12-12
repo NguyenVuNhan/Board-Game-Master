@@ -7,17 +7,21 @@ interface VoteCounterProps {
   players: Player[];
   onLynch: (player: Player) => void;
   onNobodyOut: () => void;
+  /** A living Scapegoat takes the blame for a tie. */
+  scapegoat?: Player | null;
+  onScapegoat?: () => void;
 }
 
 /**
  * A tally for the show of hands. The Captain's vote counts double, so it is entered apart:
  * count everyone else's hands, then tap the crown on whoever the Captain chose.
  */
-export function VoteCounter({ players, onLynch, onNobodyOut }: VoteCounterProps) {
+export function VoteCounter({ players, onLynch, onNobodyOut, scapegoat, onScapegoat }: VoteCounterProps) {
   const [votes, setVotes] = useState<Record<string, number>>({});
   const [captainPick, setCaptainPick] = useState<string | null>(null);
   const captain = players.find((p) => p.isCaptain) ?? null;
-  const handsAvailable = players.length - (captain ? 1 : 0);
+  // A spared Village Idiot has lost their vote.
+  const handsAvailable = players.filter((p) => !p.revealed).length - (captain ? 1 : 0);
 
   const tally = (id: string) => (votes[id] ?? 0) + (captainPick === id ? 2 : 0);
   const handsCounted = players.reduce((n, p) => n + (votes[p.id] ?? 0), 0);
@@ -130,10 +134,20 @@ export function VoteCounter({ players, onLynch, onNobodyOut }: VoteCounterProps)
         {leaders.length > 1 && (
           <div className="space-y-2">
             <p className="text-sm text-amberlamp">
-              Tie between {leaders.map((p) => p.name).join(' and ')}. By the base rules nobody is out. If your table lets
-              the Captain break ties, lynch their choice.
+              {scapegoat
+                ? `Tie between ${leaders.map((p) => p.name).join(' and ')}. ${scapegoat.name} is the Scapegoat and takes the blame.`
+                : `Tie between ${leaders.map((p) => p.name).join(' and ')}. By the base rules nobody is out. If your table lets the Captain break ties, lynch their choice.`}
             </p>
             <div className="flex flex-wrap gap-2">
+              {scapegoat && onScapegoat && (
+                <button
+                  type="button"
+                  onClick={onScapegoat}
+                  className="h-10 px-3 rounded-lg bg-crimson-deep text-sm font-semibold text-parchment"
+                >
+                  Eliminate the Scapegoat
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onNobodyOut}

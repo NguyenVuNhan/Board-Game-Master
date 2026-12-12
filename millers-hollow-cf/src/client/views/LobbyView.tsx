@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import { Check, Info, Minus, Plus, QrCode, Shuffle, X } from 'lucide-react';
-import { computeDeckAndBalance, recommendedWolves, ROLES } from '../../shared/roles';
+import {
+  computeDeckAndBalance,
+  DECK_TOGGLE_LABEL,
+  DECK_TOGGLE_ROLE,
+  recommendedWolves,
+  ROLES,
+  type DeckToggle,
+} from '../../shared/roles';
 import type { DeckConfig, GmAction, ProjectedRoomState, RoleId } from '../../shared/types';
 
 interface LobbyViewProps {
@@ -10,7 +17,7 @@ interface LobbyViewProps {
   onInspectRole: (roleId: RoleId) => void;
 }
 
-const SPECIAL_ROLES: Array<keyof Omit<DeckConfig, 'werewolf'>> = [
+const SPECIAL_ROLES: DeckToggle[] = [
   'seer',
   'witch',
   'hunter',
@@ -18,6 +25,11 @@ const SPECIAL_ROLES: Array<keyof Omit<DeckConfig, 'werewolf'>> = [
   'little_girl',
   'thief',
   'defender',
+  'elder',
+  'scapegoat',
+  'village_idiot',
+  'two_sisters',
+  'three_brothers',
 ];
 
 const MIN_PLAYERS = 4;
@@ -26,9 +38,7 @@ const MAX_WOLVES = 6;
 
 export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: LobbyViewProps) {
   const isHost = state.isHostView;
-  const players = isHost
-    ? (state.gmState?.players ?? []).filter((p) => !p.isHost)
-    : state.playerView?.roster ?? [];
+  const players = isHost ? (state.gmState?.players ?? []).filter((p) => !p.isHost) : (state.playerView?.roster ?? []);
   const removed = !isHost && state.playerView && !state.playerView.me;
   const myId = state.playerView?.me?.id ?? null;
   // Removing a player is one tap away from their name: ask once before doing it.
@@ -45,10 +55,10 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
     players.length < MIN_PLAYERS
       ? `Need at least ${MIN_PLAYERS} players to deal (${players.length} joined).`
       : deck.overCapacity
-      ? `${specialCount} role cards for ${deck.targetTotal} seats. Remove ${excess} role${
-          excess === 1 ? '' : 's'
-        } or wait for more players.`
-      : null;
+        ? `${specialCount} role cards for ${deck.targetTotal} seats. Remove ${excess} role${
+            excess === 1 ? '' : 's'
+          } or wait for more players.`
+        : null;
 
   // Before the table fills, the deck isn't wrong yet; it is waiting for players.
   const meterLabel = tooFew ? 'Waiting for players' : deck.overCapacity ? 'Too many roles' : deck.label;
@@ -57,8 +67,8 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
     : deck.overCapacity || deck.tone === 'crimson'
       ? 'text-crimson-ink'
       : deck.tone === 'amber'
-      ? 'text-amberlamp'
-      : 'text-sage-ink';
+        ? 'text-amberlamp'
+        : 'text-sage-ink';
 
   const suggestedWolves = recommendedWolves(players.length);
   const wolves = state.deckConfig.werewolf;
@@ -99,8 +109,7 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
 
           {players.length === 0 ? (
             <p className="py-6 text-center text-sm text-ash">
-              Waiting for friends to join room{' '}
-              <strong className="font-mono text-amberlamp">{state.roomCode}</strong>…
+              Waiting for friends to join room <strong className="font-mono text-amberlamp">{state.roomCode}</strong>…
             </p>
           ) : (
             <ul className="grid grid-cols-2 gap-1.5 max-h-80 overflow-y-auto">
@@ -114,9 +123,7 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
                       aria-hidden="true"
                       className={`w-2 h-2 rounded-full shrink-0 ${p.connected ? 'bg-sage' : 'bg-hairline'}`}
                     />
-                    <span className={`text-sm truncate ${p.connected ? 'text-parchment' : 'text-ash'}`}>
-                      {p.name}
-                    </span>
+                    <span className={`text-sm truncate ${p.connected ? 'text-parchment' : 'text-ash'}`}>{p.name}</span>
                     {p.id === myId && (
                       <span className="px-1.5 py-0.5 rounded bg-amberlamp/15 text-amberlamp text-xs font-medium shrink-0">
                         You
@@ -224,10 +231,7 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
                   <Minus className="w-4 h-4" />
                 </button>
               )}
-              <span
-                aria-live="polite"
-                className="w-7 text-center font-mono font-semibold text-parchment tabular-nums"
-              >
+              <span aria-live="polite" className="w-7 text-center font-mono font-semibold text-parchment tabular-nums">
                 {state.deckConfig.werewolf}
               </span>
               {isHost && (
@@ -250,7 +254,8 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
                 {startsLevel
                   ? `${wolves} Werewolves against ${players.length - wolves} villagers: the pack starts level with the village. `
                   : ''}
-                Suggested for {players.length} players: {suggestedWolves} {suggestedWolves === 1 ? 'Werewolf' : 'Werewolves'}.
+                Suggested for {players.length} players: {suggestedWolves}{' '}
+                {suggestedWolves === 1 ? 'Werewolf' : 'Werewolves'}.
               </p>
               {isHost && wolves !== suggestedWolves && (
                 <button
@@ -267,7 +272,8 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
           {/* Special Roles */}
           <ul className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-4 divide-y divide-hairline sm:divide-y-0">
             {SPECIAL_ROLES.map((roleId) => {
-              const r = ROLES[roleId];
+              const r = ROLES[DECK_TOGGLE_ROLE[roleId]];
+              const label = DECK_TOGGLE_LABEL[roleId] ?? r.name;
               const active = Boolean(state.deckConfig[roleId]);
               return (
                 <li key={roleId} className="flex items-center gap-1 py-1.5">
@@ -275,7 +281,7 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
                     type="button"
                     disabled={!isHost}
                     aria-pressed={active}
-                    aria-label={`${r.name}, ${r.timing}`}
+                    aria-label={`${label}, ${r.timing}`}
                     onClick={() => updateDeck({ [roleId]: !active })}
                     className="flex items-center gap-2.5 text-left flex-1 min-w-0 p-1 rounded-lg disabled:cursor-default enabled:hover:bg-obsidian transition"
                   >
@@ -287,10 +293,8 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
                       }`}
                     />
                     <span className="min-w-0 flex-1">
-                      <span
-                        className={`block text-sm font-medium truncate ${active ? 'text-parchment' : 'text-ash'}`}
-                      >
-                        {r.name}
+                      <span className={`block text-sm font-medium truncate ${active ? 'text-parchment' : 'text-ash'}`}>
+                        {label}
                       </span>
                       <span className="block text-xs text-ash truncate">{r.timing}</span>
                     </span>
@@ -311,8 +315,8 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
                   </button>
                   <button
                     type="button"
-                    onClick={() => onInspectRole(roleId)}
-                    aria-label={`Explain ${r.name}`}
+                    onClick={() => onInspectRole(r.id)}
+                    aria-label={`Explain ${label}`}
                     className="w-10 h-10 rounded-lg hover:bg-slateink flex items-center justify-center text-ash hover:text-amberlamp shrink-0"
                   >
                     <Info className="w-4 h-4" />
@@ -330,8 +334,7 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
                 <strong className="text-parchment">
                   {deck.villagersNeeded} Simple {deck.villagersNeeded === 1 ? 'Villager' : 'Villagers'}
                 </strong>
-                {state.deckConfig.thief && <span className="text-amberlamp"> and 2 spare cards for the Thief</span>}
-                .
+                {state.deckConfig.thief && <span className="text-amberlamp"> and 2 spare cards for the Thief</span>}.
               </p>
               {isHost && blocker && (
                 <p id="deal-blocker" className="text-crimson-ink font-medium">
