@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Heart, Moon, PawPrint, Skull, Sun } from 'lucide-react';
-import { ROLES } from '../../shared/roles';
-import type { ChronicleEntry, GmAction, ProjectedRoomState, RoleId, Team } from '../../shared/types';
+import { isWolf, ROLES } from '../../shared/roles';
+import type { ChronicleEntry, GmAction, ProjectedRoomState } from '../../shared/types';
 
 interface ChronicleViewProps {
   state: ProjectedRoomState;
@@ -14,8 +14,7 @@ const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seven
 function chapterTitle(entry: ChronicleEntry) {
   if (entry.phase === 'SETUP') return 'The cards are dealt';
   const nth = ORDINALS[entry.round - 1] ?? `${entry.round}th`;
-  const part =
-    entry.phase === 'NIGHT' ? 'night' : entry.phase === 'DAWN_RESOLVE' ? 'dawn' : 'day';
+  const part = entry.phase === 'NIGHT' ? 'night' : entry.phase === 'DAWN_RESOLVE' ? 'dawn' : 'day';
   return `The ${nth} ${part}`;
 }
 
@@ -30,26 +29,32 @@ function chapters(entries: ChronicleEntry[]) {
   return out;
 }
 
-const teamOf = (role: RoleId): Team => (role === 'werewolf' ? 'WEREWOLF' : 'VILLAGER');
-
 export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
   const [confirmAgain, setConfirmAgain] = useState(false);
   const winner = state.winner!;
   const cast = state.isHostView
     ? (state.gmState?.players ?? [])
         .filter((p) => !p.isHost)
-        .map((p) => ({ id: p.id, name: p.name, alive: p.alive, role: p.role, lover: p.loverId !== null }))
+        .map((p) => ({
+          id: p.id,
+          name: p.name,
+          alive: p.alive,
+          role: p.role,
+          lover: p.loverId !== null,
+          wolf: isWolf(p),
+        }))
     : (state.playerView?.roster ?? []).map((p) => ({
         id: p.id,
         name: p.name,
         alive: p.alive,
         role: p.revealedRole ?? 'villager',
         lover: p.revealedLover,
+        wolf: p.revealedPack,
       }));
-  const chronicle = state.isHostView ? state.gmState?.chronicle ?? [] : state.playerView?.chronicle ?? [];
+  const chronicle = state.isHostView ? (state.gmState?.chronicle ?? []) : (state.playerView?.chronicle ?? []);
 
   const won = (c: (typeof cast)[number]) =>
-    winner.team === 'LOVERS' ? c.lover : teamOf(c.role) === winner.team;
+    winner.team === 'LOVERS' ? c.lover : (c.wolf ? 'WEREWOLF' : 'VILLAGER') === winner.team;
   const me = state.playerView?.me ?? null;
   const myEntry = me ? cast.find((c) => c.id === me.id) : undefined;
 
@@ -59,21 +64,21 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
     winner.team === 'WEREWOLF' || winner.team === 'NOBODY'
       ? 'text-crimson-ink'
       : winner.team === 'LOVERS'
-      ? 'text-plum-ink'
-      : 'text-amberlamp';
+        ? 'text-plum-ink'
+        : 'text-amberlamp';
 
   const winArt =
     winner.team === 'WEREWOLF'
       ? '/cards/pack-victory.webp'
       : winner.team === 'VILLAGER'
-      ? '/cards/village-victory.webp'
-      : winner.team === 'NOBODY'
-      ? '/cards/death-card.webp'
-      : null;
+        ? '/cards/village-victory.webp'
+        : winner.team === 'NOBODY'
+          ? '/cards/death-card.webp'
+          : null;
 
   const sides: Array<{ title: string; members: typeof cast }> = [
-    { title: 'The pack', members: cast.filter((c) => c.role === 'werewolf') },
-    { title: 'The village', members: cast.filter((c) => c.role !== 'werewolf') },
+    { title: 'The pack', members: cast.filter((c) => c.wolf) },
+    { title: 'The village', members: cast.filter((c) => !c.wolf) },
   ];
 
   return (
@@ -189,7 +194,7 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
                       </span>
                       {c.lover && <Heart aria-label="Lover" className="w-3.5 h-3.5 text-plum-ink shrink-0" />}
                     </div>
-                    <div className={`text-xs ${c.role === 'werewolf' ? 'text-crimson-ink' : 'text-ash'}`}>
+                    <div className={`text-xs ${c.wolf ? 'text-crimson-ink' : 'text-ash'}`}>
                       {ROLES[c.role].name}
                       {!c.alive && ' · died'}
                     </div>

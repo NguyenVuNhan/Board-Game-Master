@@ -12,6 +12,9 @@ export type RoleId =
   | 'village_idiot'
   | 'sister'
   | 'brother'
+  | 'wolf_hound'
+  | 'wild_child'
+  | 'accursed_wolf_father'
   | 'villager';
 
 /** NOBODY: everyone died at once, so no side is left to claim the village. */
@@ -32,6 +35,8 @@ export interface Player {
   isHost: boolean;
   /** A Village Idiot spared by the vote: card face up, still alive, no longer votes. */
   revealed?: boolean;
+  /** Hunts with the pack whatever the card says: infected, a turned Wild Child, or a Wolf-Hound who chose the wolves. */
+  wolfSide?: boolean;
 }
 
 export interface DeckConfig {
@@ -52,6 +57,9 @@ export interface DeckConfig {
   two_sisters?: boolean;
   /** Adds three Brother cards. */
   three_brothers?: boolean;
+  wolf_hound?: boolean;
+  wild_child?: boolean;
+  accursed_wolf_father?: boolean;
 }
 
 export interface PendingNightActions {
@@ -63,6 +71,8 @@ export interface PendingNightActions {
   witchPoisonId: string | null;
   /** Who the Defender shields from the werewolves tonight. Absent in older saves. */
   defenderProtectedId?: string | null;
+  /** The Accursed Wolf-Father turns tonight's victim into a Werewolf instead of killing them. */
+  infect?: boolean;
 }
 
 export interface PendingResolution {
@@ -115,6 +125,10 @@ export interface RoomState {
   elderWounded?: boolean;
   /** The village killed its own Elder: every villager has lost their special powers. */
   powersLost?: boolean;
+  /** The player the Wild Child chose on Night 1. */
+  wildChildModelId?: string | null;
+  /** The Accursed Wolf-Father infects once per game. */
+  infectUsed?: boolean;
   /** GM wording, with causes. Players only learn who died and their card (see dawnDeadIds). */
   dawnSummary: string[];
   /** Who died since nightfall, in order. Absent in older saves. */
@@ -136,6 +150,8 @@ export interface ProjectedPlayer {
   revealedRole: RoleId | null;
   /** Only true once the game is over: who Cupid bound is part of the final story. */
   revealedLover: boolean;
+  /** Only at the end: this player hunted with the pack, whatever their card. */
+  revealedPack: boolean;
 }
 
 /** A device asking the GM for a seat after the deal (lost phone, new browser). */
@@ -171,6 +187,8 @@ export interface ProjectedRoomState {
     pendingResolutions: PendingResolution[];
     lastProtectedId: string | null;
     elderWounded: boolean;
+    wildChildModelId: string | null;
+    infectUsed: boolean;
     chronicle: ChronicleEntry[];
     undoDepth: number;
     seatRequests: SeatRequest[];
@@ -185,11 +203,15 @@ export interface ProjectedRoomState {
       role: RoleId;
       alive: boolean;
       isCaptain: boolean;
+      /** Joined the pack without a Werewolf card. */
+      wolfSide: boolean;
     } | null;
     fellowWolves: string[];
     loverPartner: string | null;
     /** The other Sisters or Brothers, who know each other from Night 1. */
     siblings: string[];
+    /** The Wild Child's chosen role model. */
+    roleModel: string | null;
     roster: ProjectedPlayer[];
     chronicle: ChronicleEntry[];
   };
@@ -215,6 +237,9 @@ export type GmAction =
   | { type: 'TOGGLE_CAPTAIN'; playerId: string }
   | { type: 'LYNCH_PLAYER'; playerId: string }
   | { type: 'SKIP_VOTE_TO_NIGHT' }
+  | { type: 'WOLF_HOUND_CHOOSE'; wolf: boolean }
+  | { type: 'WILD_CHILD_MODEL'; playerId: string }
+  | { type: 'FATHER_TOGGLE_INFECT' }
   /** The vote tied and the Scapegoat takes the blame. */
   | { type: 'SCAPEGOAT_TIE' }
   /** Wolves now equal or outnumber everyone else: the GM may call the game for the pack. */

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Crown, Heart, Moon, PawPrint, Skull, Timer, Users } from 'lucide-react';
-import { ROLES } from '../../shared/roles';
+import { ROLES, WOLF_ROLES } from '../../shared/roles';
 import type { ProjectedRoomState, RoleId } from '../../shared/types';
 import { HoldRevealCard } from '../components/HoldRevealCard';
 
@@ -34,8 +34,20 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
 
   const siblingWord = me.role === 'sister' ? 'Your sister' : pv.siblings.length > 1 ? 'Your brothers' : 'Your brother';
   const secrets =
-    pv.fellowWolves.length > 0 || pv.loverPartner || pv.siblings.length > 0 ? (
+    pv.fellowWolves.length > 0 || pv.loverPartner || pv.siblings.length > 0 || me.wolfSide || pv.roleModel ? (
       <>
+        {me.wolfSide && (
+          <p className="flex items-center justify-center gap-1.5 text-crimson-ink font-semibold">
+            <PawPrint aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
+            You now hunt with the Werewolves
+          </p>
+        )}
+        {pv.roleModel && !me.wolfSide && (
+          <p className="flex items-center justify-center gap-1.5 text-amberlamp">
+            <Users aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
+            Your role model: <strong className="text-parchment">{pv.roleModel}</strong>
+          </p>
+        )}
         {pv.siblings.length > 0 && (
           <p className="flex items-center justify-center gap-1.5 text-sage-ink">
             <Users aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
@@ -236,7 +248,9 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
                 {p.isCaptain && <Crown aria-label="Captain" className="w-3.5 h-3.5 text-amberlamp shrink-0" />}
               </span>
               {p.revealedRole && (
-                <span className={`text-xs shrink-0 ${p.revealedRole === 'werewolf' ? 'text-crimson-ink' : 'text-ash'}`}>
+                <span
+                  className={`text-xs shrink-0 ${WOLF_ROLES.includes(p.revealedRole) ? 'text-crimson-ink' : 'text-ash'}`}
+                >
                   {ROLES[p.revealedRole].name} · {p.alive ? 'spared, no vote' : 'dead'}
                 </span>
               )}

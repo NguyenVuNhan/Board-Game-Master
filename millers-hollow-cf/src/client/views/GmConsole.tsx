@@ -21,7 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { wolvesHaveParity } from '../../shared/engine';
-import { ROLES } from '../../shared/roles';
+import { isWolf, ROLES } from '../../shared/roles';
 import type { GmAction, NightStep, Player, ProjectedRoomState, RoleId } from '../../shared/types';
 import { GmRecoveryCode } from '../components/GmRecoveryCode';
 import { VoteCounter } from '../components/VoteCounter';
@@ -134,6 +134,8 @@ function previewDawn(
   const shielded = Boolean(pn.wolfTargetId) && pn.defenderProtectedId === pn.wolfTargetId && !pn.littleGirlCaught;
   if (shielded) {
     lines.push(`${byId.get(pn.wolfTargetId!)?.name ?? 'The victim'} is protected by the Defender.`);
+  } else if (pn.wolfTargetId && pn.infect && !pn.littleGirlCaught) {
+    lines.push(`${byId.get(pn.wolfTargetId)?.name ?? 'The victim'} is infected and secretly joins the pack.`);
   } else if (pn.wolfTargetId && pn.witchHealed) {
     lines.push(`${byId.get(pn.wolfTargetId)?.name ?? 'The victim'} is saved by the Witch.`);
   } else if (
@@ -160,7 +162,8 @@ function previewDawn(
   if (gm.nightQueue.includes('defender') && alive('defender') && !pn.defenderProtectedId) {
     warnings.push('The Defender has not protected anyone.');
   }
-  if (alive('werewolf') && !pn.wolfTargetId) warnings.push('The Werewolves have not chosen a victim.');
+  if (players.some((p) => p.alive && isWolf(p)) && !pn.wolfTargetId)
+    warnings.push('The Werewolves have not chosen a victim.');
   return { lines, warnings };
 }
 
@@ -183,13 +186,17 @@ export function GmConsole({
   const wakes = (p: Player) =>
     p.alive &&
     currentNightRole !== null &&
-    (currentNightRole === 'lovers' ? p.loverId !== null : p.role === currentNightRole);
+    (currentNightRole === 'lovers'
+      ? p.loverId !== null
+      : currentNightRole === 'werewolf'
+        ? isWolf(p)
+        : p.role === currentNightRole);
   // Living players first; during a night step, the players who wake now lead the list.
   const players = gm.players
     .filter((p) => !p.isHost)
     .sort((a, b) => Number(b.alive) - Number(a.alive) || Number(wakes(b)) - Number(wakes(a)));
   const aliveCount = players.filter((p) => p.alive).length;
-  const wolvesAlive = players.filter((p) => p.alive && p.role === 'werewolf').length;
+  const wolvesAlive = players.filter((p) => p.alive && isWolf(p)).length;
   const offlineCount = players.filter((p) => !p.connected).length;
   const fromVote = state.chainOrigin === 'DAY';
   const pn = gm.pendingNight;
@@ -234,7 +241,7 @@ export function GmConsole({
   const stepDead =
     currentNightRole !== null &&
     currentNightRole !== 'lovers' &&
-    !players.some((p) => p.alive && p.role === currentNightRole);
+    !players.some((p) => p.alive && (currentNightRole === 'werewolf' ? isWolf(p) : p.role === currentNightRole));
   const electing =
     state.phase === 'DAY_DEBATE' && !state.captainSettled && !players.some((p) => p.alive && p.isCaptain);
 
@@ -472,8 +479,8 @@ export function GmConsole({
               on until the last villager falls. End now unless a potion, a Hunter's shot or a Captain's double vote can
               still turn it.
             </p>
-            {players.some((p) => p.alive && p.loverId && p.role === 'werewolf') &&
-              players.some((p) => p.alive && p.loverId && p.role !== 'werewolf') && (
+            {players.some((p) => p.alive && p.loverId && isWolf(p)) &&
+              players.some((p) => p.alive && p.loverId && !isWolf(p)) && (
                 <p className="text-sm text-plum-ink">
                   A Werewolf and a villager are Lovers and both alive: they win together if they are the last two.
                   Ending now takes that from them.
@@ -537,7 +544,10 @@ export function GmConsole({
           const role = stepInfo(currentNightRole, gm.witchPotions);
           const allDead = stepDead;
           const lovers = players.filter((p) => p.loverId !== null);
-          const noWolfDealt = !players.some((p) => p.role === 'werewolf') && gm.spareCards.includes('werewolf');
+          const noWolfDealt = !players.some((p) => isWolf(p)) && gm.spareCards.includes('werewolf');
+          const father = players.find((p) => p.alive && p.role === 'accursed_wolf_father');
+          const hound = players.find((p) => p.role === 'wolf_hound');
+          const model = getPlayer(gm.wildChildModelId);
           const lg = players.find((p) => p.role === 'little_girl' && p.alive);
           const seerTarget = getPlayer(pn.seerCheckedId);
           const wolfVictim = getPlayer(pn.wolfTargetId);
@@ -551,7 +561,7 @@ export function GmConsole({
                 ? `${lovers[0].name} and ${lovers[1].name} are the Lovers.`
                 : null
               : wakeLine(
-                  players.filter((p) => p.role === currentNightRole),
+                  players.filter((p) => (currentNightRole === 'werewolf' ? isWolf(p) : p.role === currentNightRole)),
                   currentNightRole
                 );
 
@@ -689,6 +699,11 @@ export function GmConsole({
                             ? 'a Werewolf'
                             : `the ${ROLES[seerTarget.role].name} (Village)`}
                         </strong>
+                        {seerTarget.wolfSide && (
+                          <span className="block text-amberlamp">
+                            Now hunts with the pack. The Seer only sees the card.
+                          </span>
+                        )}
                       </span>
                       <button
                         type="button"
@@ -708,6 +723,41 @@ export function GmConsole({
                         <Smartphone aria-hidden="true" className="w-4 h-4" />
                         Show the Seer
                       </button>
+                    </p>
+                  )}
+
+                  {currentNightRole === 'wolf_hound' && !allDead && hound && (
+                    <div className="mt-3 pt-3 border-t border-hairline flex flex-wrap gap-2">
+                      {[
+                        { wolf: false, label: 'Stays with the village' },
+                        { wolf: true, label: 'Joins the Werewolves' },
+                      ].map((o) => (
+                        <button
+                          key={String(o.wolf)}
+                          type="button"
+                          aria-pressed={Boolean(hound.wolfSide) === o.wolf}
+                          onClick={() => onGmAction({ type: 'WOLF_HOUND_CHOOSE', wolf: o.wolf })}
+                          className={`${chip} ${
+                            Boolean(hound.wolfSide) === o.wolf
+                              ? o.wolf
+                                ? 'bg-crimson-deep text-parchment border-crimson-deep'
+                                : 'bg-sage text-obsidian border-sage font-semibold'
+                              : 'bg-obsidian border-hairline text-parchment hover:border-amberlamp/50'
+                          }`}
+                        >
+                          {Boolean(hound.wolfSide) === o.wolf && <Check className="w-3.5 h-3.5" />}
+                          {o.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {currentNightRole === 'wild_child' && !allDead && (
+                    <p className="mt-3 pt-3 border-t border-hairline text-sm text-ash">
+                      Role model:{' '}
+                      <strong className="text-parchment">
+                        {model ? model.name : 'tap Role model on a player below'}
+                      </strong>
                     </p>
                   )}
 
@@ -748,6 +798,24 @@ export function GmConsole({
                           {pn.littleGirlCaught ? `Little Girl (${lg.name}) caught` : `Catch Little Girl (${lg.name})`}
                         </button>
                       )}
+                      {father && !gm.infectUsed && (
+                        <button
+                          type="button"
+                          aria-pressed={Boolean(pn.infect)}
+                          disabled={!wolfVictim || pn.littleGirlCaught}
+                          onClick={() => onGmAction({ type: 'FATHER_TOGGLE_INFECT' })}
+                          className={`${chip} ${
+                            pn.infect
+                              ? 'bg-crimson-deep text-parchment border-crimson-deep'
+                              : 'bg-obsidian border-crimson/40 text-crimson-ink hover:bg-crimson/10 disabled:border-hairline disabled:text-ash disabled:cursor-not-allowed'
+                          }`}
+                        >
+                          {pn.infect && <Check className="w-3.5 h-3.5" />}
+                          {pn.infect
+                            ? `${father.name} infects ${wolfVictim?.name ?? 'the victim'}`
+                            : `Infect instead (${father.name}, once)`}
+                        </button>
+                      )}
                     </div>
                   )}
 
@@ -761,13 +829,15 @@ export function GmConsole({
                               ? 'none'
                               : shieldedVictim
                                 ? `none (the Defender saved ${wolfVictim.name})`
-                                : wolfVictim.name}
+                                : pn.infect && !pn.littleGirlCaught
+                                  ? `none (${wolfVictim.name} is infected, not killed)`
+                                  : wolfVictim.name}
                           </strong>
                         </p>
                         <button
                           type="button"
                           aria-pressed={pn.witchHealed}
-                          disabled={gm.witchPotions.healUsed || !wolfVictim || shieldedVictim}
+                          disabled={gm.witchPotions.healUsed || !wolfVictim || shieldedVictim || Boolean(pn.infect)}
                           onClick={() => onGmAction({ type: 'WITCH_TOGGLE_HEAL' })}
                           className={`${chip} ${
                             pn.witchHealed
@@ -981,12 +1051,10 @@ export function GmConsole({
                       </span>
                     )}
                   </div>
-                  <div
-                    className={`text-[13px] truncate ${
-                      p.role === 'werewolf' && p.alive ? 'text-crimson-ink' : 'text-ash'
-                    }`}
-                  >
+                  <div className={`text-[13px] truncate ${isWolf(p) && p.alive ? 'text-crimson-ink' : 'text-ash'}`}>
                     {role.name}
+                    {p.wolfSide ? ' · with the pack' : ''}
+                    {gm.wildChildModelId === p.id ? ' · role model' : ''}
                     {!p.alive ? ' · dead' : ''}
                   </div>
                 </div>
@@ -1046,7 +1114,22 @@ export function GmConsole({
                       {p.id === gm.lastProtectedId ? 'Last night' : isWard ? 'Protected' : 'Protect'}
                     </button>
                   )}
-                  {canAct && currentNightRole === 'werewolf' && p.role !== 'werewolf' && (
+                  {canAct && currentNightRole === 'wild_child' && p.role !== 'wild_child' && (
+                    <button
+                      type="button"
+                      aria-pressed={gm.wildChildModelId === p.id}
+                      onClick={() => onGmAction({ type: 'WILD_CHILD_MODEL', playerId: p.id })}
+                      className={`${chip} ${
+                        gm.wildChildModelId === p.id
+                          ? 'bg-amberlamp text-obsidian border-amberlamp font-semibold'
+                          : 'bg-obsidian border-amberlamp/40 hover:bg-amberlamp/15 text-amberlamp'
+                      }`}
+                    >
+                      {gm.wildChildModelId === p.id && <Check className="w-3.5 h-3.5" />}
+                      Role model
+                    </button>
+                  )}
+                  {canAct && currentNightRole === 'werewolf' && !isWolf(p) && (
                     <button
                       type="button"
                       aria-pressed={isWolfTarget}
@@ -1172,7 +1255,7 @@ export function GmConsole({
                     className={`${shown.cards.length > 1 ? 'w-36' : 'w-56'} aspect-[3/4] rounded-xl object-cover border border-hairline`}
                   />
                   <figcaption
-                    className={`font-serif text-xl font-semibold ${c.role === 'werewolf' ? 'text-crimson-ink' : 'text-parchment'}`}
+                    className={`font-serif text-xl font-semibold ${c.role === 'werewolf' || c.role === 'accursed_wolf_father' ? 'text-crimson-ink' : 'text-parchment'}`}
                   >
                     {c.caption}
                   </figcaption>

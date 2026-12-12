@@ -30,6 +30,9 @@ const SPECIAL_ROLES: DeckToggle[] = [
   'village_idiot',
   'two_sisters',
   'three_brothers',
+  'wild_child',
+  'wolf_hound',
+  'accursed_wolf_father',
 ];
 
 const MIN_PLAYERS = 4;

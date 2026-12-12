@@ -1,6 +1,7 @@
 import {
   computeDeckAndBalance,
   DEFAULT_DECK_CONFIG,
+  isWolf,
   NIGHT_1_ORDER,
   NIGHT_N_ORDER,
   ROLES,
@@ -60,6 +61,8 @@ export function fisherYates<T>(items: T[], rng: () => number = Math.random): T[]
 export function buildNightQueue(players: Player[], round: number, powersLost = false): NightStep[] {
   const order = round === 1 ? NIGHT_1_ORDER : NIGHT_N_ORDER;
   const presentRoles = new Set(players.map((p) => p.role));
+  // The pack wakes as long as anyone hunts with it, whatever their card.
+  if (players.some((p) => isWolf(p))) presentRoles.add('werewolf');
   const queue: NightStep[] = [];
   for (const r of order) {
     if (!presentRoles.has(r)) continue;
@@ -74,6 +77,7 @@ export function buildNightQueue(players: Player[], round: number, powersLost = f
 
 /** A role acts at night only while someone holding it is alive; a dead role's call is a bluff. */
 function roleAlive(state: RoomState, role: RoleId) {
+  if (role === 'werewolf') return state.players.some((p) => !p.isHost && p.alive && isWolf(p));
   return state.players.some((p) => !p.isHost && p.alive && p.role === role);
 }
 
@@ -87,14 +91,14 @@ function notTonight(state: RoomState, role: RoleId): string | null {
 /** True once the pack can no longer be outvoted: living wolves equal or outnumber everyone else. */
 export function wolvesHaveParity(state: Pick<RoomState, 'players'>) {
   const alive = state.players.filter((p) => p.alive && !p.isHost);
-  const wolves = alive.filter((p) => p.role === 'werewolf').length;
+  const wolves = alive.filter((p) => isWolf(p)).length;
   return wolves > 0 && wolves >= alive.length - wolves;
 }
 
 export function evaluateWinner(state: RoomState): RoomState['winner'] {
   const alive = state.players.filter((p) => p.alive);
-  const wolves = alive.filter((p) => p.role === 'werewolf');
-  const nonWolves = alive.filter((p) => p.role !== 'werewolf');
+  const wolves = alive.filter((p) => isWolf(p));
+  const nonWolves = alive.filter((p) => !isWolf(p));
 
   if (alive.length === 0) {
     return {
@@ -105,7 +109,7 @@ export function evaluateWinner(state: RoomState): RoomState['winner'] {
   }
   // 1. Mixed-team Lovers take precedence if only 2 remain and are linked
   if (alive.length === 2 && alive[0].loverId === alive[1].id) {
-    const mixed = (alive[0].role === 'werewolf') !== (alive[1].role === 'werewolf');
+    const mixed = isWolf(alive[0]) !== isWolf(alive[1]);
     if (mixed) {
       return {
         team: 'LOVERS',
@@ -154,6 +158,18 @@ function eliminatePlayers(state: RoomState, initialVictims: Victim[]): Array<{ p
       phase: state.phase === 'DAWN_RESOLVE' && state.chainOrigin === 'DAY' ? 'DAY' : state.phase,
       text: `${p.name} (${ROLES[p.role].name}) died — ${item.cause}.`,
     });
+
+    if (p.id === state.wildChildModelId) {
+      const child = state.players.find((c) => c.role === 'wild_child' && c.alive && !c.wolfSide);
+      if (child) {
+        child.wolfSide = true;
+        state.chronicle.push({
+          round: state.round,
+          phase: state.chronicle.at(-1)?.phase ?? state.phase,
+          text: `${child.name}'s role model was gone: the Wild Child joined the Werewolves.`,
+        });
+      }
+    }
 
     if (p.role === 'elder' && item.byVillage && !state.powersLost) {
       state.powersLost = true;
@@ -265,10 +281,18 @@ export function applyGmAction(
       let idx = 0;
       state.players = state.players.map((p) => {
         if (p.isHost) {
-          return { ...p, role: 'villager', alive: false, isCaptain: false, loverId: null, revealed: false };
+          return {
+            ...p,
+            role: 'villager',
+            alive: false,
+            isCaptain: false,
+            loverId: null,
+            revealed: false,
+            wolfSide: false,
+          };
         }
         const assigned = shuffled[idx++];
-        return { ...p, role: assigned, alive: true, isCaptain: false, loverId: null, revealed: false };
+        return { ...p, role: assigned, alive: true, isCaptain: false, loverId: null, revealed: false, wolfSide: false };
       });
       state.spareCards = state.deckConfig.thief ? shuffled.slice(activePlayers.length) : [];
       state.round = 1;
@@ -278,6 +302,8 @@ export function applyGmAction(
       delete state.lastProtectedId;
       delete state.elderWounded;
       delete state.powersLost;
+      delete state.wildChildModelId;
+      delete state.infectUsed;
       state.captainSettled = false;
       state.nightQueue = buildNightQueue(
         state.players.filter((p) => !p.isHost),
@@ -323,9 +349,12 @@ export function applyGmAction(
         isCaptain: false,
         loverId: null,
         revealed: false,
+        wolfSide: false,
       }));
       delete state.elderWounded;
       delete state.powersLost;
+      delete state.wildChildModelId;
+      delete state.infectUsed;
       state.spareCards = [];
       state.nightQueue = [];
       state.nightStepIndex = 0;
@@ -401,8 +430,9 @@ export function applyGmAction(
       if (blocked) return { nextState: prevState, error: blocked };
       const prey = getPlayer(state, action.playerId);
       if (!prey || !prey.alive || prey.isHost) return { nextState: prevState, error: 'Pick a living player.' };
-      if (prey.role === 'werewolf') return { nextState: prevState, error: 'The pack never hunts its own.' };
+      if (isWolf(prey)) return { nextState: prevState, error: 'The pack never hunts its own.' };
       state.pendingNight.littleGirlCaught = false;
+      state.pendingNight.infect = false;
       state.pendingNight.wolfTargetId = action.playerId;
       return { nextState: state };
     }
@@ -412,6 +442,7 @@ export function applyGmAction(
       const lg = state.players.find((p) => !p.isHost && p.alive && p.role === 'little_girl');
       if (!lg) return { nextState: prevState, error: 'Little Girl is not alive.' };
       state.pendingNight.littleGirlCaught = !state.pendingNight.littleGirlCaught;
+      state.pendingNight.infect = false;
       state.pendingNight.wolfTargetId = state.pendingNight.littleGirlCaught ? lg.id : null;
       return { nextState: state };
     }
@@ -419,6 +450,9 @@ export function applyGmAction(
     case 'WITCH_TOGGLE_HEAL': {
       const blocked = notTonight(state, 'witch');
       if (blocked) return { nextState: prevState, error: blocked };
+      if (state.pendingNight.infect) {
+        return { nextState: prevState, error: 'Nobody to heal: the victim is being infected, not killed.' };
+      }
       if (state.witchPotions.healUsed) return { nextState: prevState, error: 'Heal potion already used.' };
       if (!state.pendingNight.wolfTargetId) return { nextState: prevState, error: 'No werewolf target to heal.' };
       if (
@@ -442,6 +476,36 @@ export function applyGmAction(
         return { nextState: prevState, error: 'Poison potion already used.' };
       }
       state.pendingNight.witchPoisonId = action.playerId;
+      return { nextState: state };
+    }
+
+    case 'WOLF_HOUND_CHOOSE': {
+      const blocked = notTonight(state, 'wolf_hound');
+      if (blocked) return { nextState: prevState, error: blocked };
+      const hound = state.players.find((p) => !p.isHost && p.role === 'wolf_hound')!;
+      hound.wolfSide = action.wolf;
+      return { nextState: state };
+    }
+
+    case 'WILD_CHILD_MODEL': {
+      const blocked = notTonight(state, 'wild_child');
+      if (blocked) return { nextState: prevState, error: blocked };
+      const model = getPlayer(state, action.playerId);
+      if (!model || !model.alive || model.isHost) return { nextState: prevState, error: 'Pick a living player.' };
+      if (model.role === 'wild_child')
+        return { nextState: prevState, error: 'The Wild Child needs someone else to follow.' };
+      state.wildChildModelId = model.id;
+      return { nextState: state };
+    }
+
+    case 'FATHER_TOGGLE_INFECT': {
+      const blocked = notTonight(state, 'accursed_wolf_father');
+      if (blocked) return { nextState: prevState, error: blocked };
+      if (state.infectUsed) return { nextState: prevState, error: 'The Wolf-Father has already infected someone.' };
+      const pn = state.pendingNight;
+      if (!pn.wolfTargetId || pn.littleGirlCaught) return { nextState: prevState, error: 'Choose the victim first.' };
+      pn.infect = !pn.infect;
+      if (pn.infect) pn.witchHealed = false;
       return { nextState: state };
     }
 
@@ -481,6 +545,29 @@ export function applyGmAction(
         };
       }
 
+      if (currentRole === 'wolf_hound') {
+        const hound = state.players.find((p) => !p.isHost && p.role === 'wolf_hound');
+        if (hound) {
+          state.chronicle.push({
+            round: state.round,
+            phase: 'NIGHT',
+            text: hound.wolfSide
+              ? `The Wolf-Hound (${hound.name}) chose to run with the Werewolves.`
+              : `The Wolf-Hound (${hound.name}) chose to stay with the village.`,
+          });
+        }
+      }
+      if (currentRole === 'wild_child' && state.wildChildModelId) {
+        const child = state.players.find((p) => !p.isHost && p.role === 'wild_child');
+        const model = getPlayer(state, state.wildChildModelId);
+        if (child && model) {
+          state.chronicle.push({
+            round: state.round,
+            phase: 'NIGHT',
+            text: `The Wild Child (${child.name}) chose ${model.name} as a role model.`,
+          });
+        }
+      }
       if (currentRole === 'cupid') {
         const [a, b] = state.pendingNight.cupidPicked.map((id) => getPlayer(state, id));
         if (a && b && !state.chronicle.some((e) => e.text.startsWith('Cupid bound '))) {
@@ -538,7 +625,18 @@ export function applyGmAction(
       }
       // Remember tonight's choice: the Defender can't repeat it tomorrow (skipping clears it).
       state.lastProtectedId = pn.defenderProtectedId ?? null;
-      if (pn.witchHealed && pn.wolfTargetId) {
+      if (pn.infect && pn.wolfTargetId && !shielded && !pn.littleGirlCaught) {
+        state.infectUsed = true;
+        const turned = getPlayer(state, pn.wolfTargetId);
+        if (turned) {
+          turned.wolfSide = true;
+          state.chronicle.push({
+            round: state.round,
+            phase: 'NIGHT',
+            text: `The Accursed Wolf-Father infected ${turned.name}, who now hunts with the pack.`,
+          });
+        }
+      } else if (pn.witchHealed && pn.wolfTargetId) {
         state.witchPotions.healUsed = true;
         const saved = getPlayer(state, pn.wolfTargetId);
         if (saved) {

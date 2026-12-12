@@ -1,4 +1,4 @@
-import { ROLES } from './roles';
+import { isWolf, ROLES } from './roles';
 import type { ProjectedRoomState, RoomState, SeatRequest } from './types';
 
 /**
@@ -46,6 +46,8 @@ export function projectStateFor(
         pendingResolutions: state.pendingResolutions,
         lastProtectedId: state.lastProtectedId ?? null,
         elderWounded: state.elderWounded ?? false,
+        wildChildModelId: state.wildChildModelId ?? null,
+        infectUsed: state.infectUsed ?? false,
         chronicle: state.chronicle,
         undoDepth: state.undoDepth,
         seatRequests: hostExtras.seatRequests,
@@ -58,10 +60,8 @@ export function projectStateFor(
   const nonHostPlayers = state.players.filter((p) => !p.isHost);
 
   const fellowWolves =
-    me && me.role === 'werewolf' && state.phase !== 'LOBBY'
-      ? nonHostPlayers
-          .filter((p) => p.role === 'werewolf' && p.id !== me.id)
-          .map((p) => p.name)
+    me && isWolf(me) && state.phase !== 'LOBBY'
+      ? nonHostPlayers.filter((p) => isWolf(p) && p.id !== me.id).map((p) => p.name)
       : [];
 
   // At the table only the dead card is turned over: how they died (poison, heartbreak) stays with the GM.
@@ -77,9 +77,14 @@ export function projectStateFor(
       ? nonHostPlayers.filter((p) => p.role === me.role && p.id !== me.id).map((p) => p.name)
       : [];
 
+  const roleModel =
+    me && me.role === 'wild_child' && state.wildChildModelId
+      ? (nonHostPlayers.find((p) => p.id === state.wildChildModelId)?.name ?? null)
+      : null;
+
   const loverPartner =
     me && me.loverId && state.phase !== 'LOBBY'
-      ? nonHostPlayers.find((p) => p.id === me.loverId)?.name ?? null
+      ? (nonHostPlayers.find((p) => p.id === me.loverId)?.name ?? null)
       : null;
 
   return {
@@ -103,11 +108,13 @@ export function projectStateFor(
             role: me.role,
             alive: me.alive,
             isCaptain: me.isCaptain,
+            wolfSide: Boolean(me.wolfSide),
           }
         : null,
       fellowWolves,
       loverPartner,
       siblings,
+      roleModel,
       roster: nonHostPlayers.map((p) => ({
         id: p.id,
         name: p.name,
@@ -118,6 +125,7 @@ export function projectStateFor(
         // Never leak alive players' roles unless game is over
         revealedRole: !p.alive || p.revealed || state.phase === 'GAME_OVER' ? p.role : null,
         revealedLover: state.phase === 'GAME_OVER' && p.loverId !== null,
+        revealedPack: state.phase === 'GAME_OVER' && isWolf(p),
       })),
       chronicle: state.phase === 'GAME_OVER' ? state.chronicle : [],
     },

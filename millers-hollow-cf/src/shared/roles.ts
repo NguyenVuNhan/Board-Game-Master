@@ -227,6 +227,54 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     tip: 'Three trusted votes can swing a day. Use them before the wolves thin you out.',
     script: 'Brothers, open your eyes and recognise each other. You may trust one another.',
   },
+  wolf_hound: {
+    id: 'wolf_hound',
+    cardLine: 'On the first night, choose your side.',
+    name: 'Wolf-Hound',
+    team: 'VILLAGER',
+    teamLabel: 'Village or Pack',
+    wakeOrder: 1.8,
+    timing: 'Night 1',
+    weight: -2,
+    img: '/cards/wolf-hound.webp',
+    summary:
+      'On the first night you secretly choose: stay a loyal villager, or join the Werewolves and hunt with them every night after. Nobody else is told.',
+    winCondition: 'Win with the side you chose.',
+    tip: 'Whichever side you pick, play your first day exactly the same way.',
+    script: 'Wolf-Hound, open your eyes. Thumb up to join the Werewolves, thumb down to stay with the village.',
+  },
+  wild_child: {
+    id: 'wild_child',
+    cardLine: 'Choose a role model. If they die, you turn wolf.',
+    name: 'Wild Child',
+    team: 'VILLAGER',
+    teamLabel: 'Village, maybe Pack',
+    wakeOrder: 1.7,
+    timing: 'Night 1',
+    weight: -1,
+    img: '/cards/wild-child.webp',
+    summary:
+      'On the first night you choose another player as your role model. While they live, you are a villager. If they die, you become a Werewolf and hunt with the pack from then on.',
+    winCondition: 'Eliminate all Werewolves, unless you have turned.',
+    tip: 'Keep your role model alive, or pick someone you would gladly see fall.',
+    script: 'Wild Child, open your eyes and point to the player who will be your role model.',
+  },
+  accursed_wolf_father: {
+    id: 'accursed_wolf_father',
+    cardLine: 'Once per game, turn the victim into a wolf.',
+    name: 'Accursed Wolf-Father',
+    team: 'WEREWOLF',
+    teamLabel: 'Werewolf Pack',
+    wakeOrder: 4,
+    timing: 'With the Werewolves',
+    weight: -8,
+    img: '/cards/accursed-wolf-father.webp',
+    summary:
+      'You wake and hunt with the Werewolves. Once per game, instead of killing the pack’s victim, you may infect them: they live, but secretly join the pack and keep any power they had.',
+    winCondition: 'Eliminate all Villagers.',
+    tip: 'Infect a player the village already trusts. A wolf nobody suspects is worth two.',
+    script: 'Accursed Wolf-Father, raise your hand if you infect the victim instead.',
+  },
   villager: {
     id: 'villager',
     cardLine: 'No powers. Win with your wits and your vote.',
@@ -245,7 +293,18 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
 };
 
 // Official call order: the Defender is called before the Seer.
-export const NIGHT_1_ORDER: RoleId[] = ['thief', 'cupid', 'sister', 'brother', 'defender', 'seer', 'werewolf', 'witch'];
+export const NIGHT_1_ORDER: RoleId[] = [
+  'thief',
+  'cupid',
+  'wild_child',
+  'wolf_hound',
+  'sister',
+  'brother',
+  'defender',
+  'seer',
+  'werewolf',
+  'witch',
+];
 export const NIGHT_N_ORDER: RoleId[] = ['defender', 'seer', 'werewolf', 'witch'];
 
 export const DEFAULT_DECK_CONFIG: DeckConfig = {
@@ -274,7 +333,18 @@ export const DECK_TOGGLE_ROLE: Record<DeckToggle, RoleId> = {
   village_idiot: 'village_idiot',
   two_sisters: 'sister',
   three_brothers: 'brother',
+  wolf_hound: 'wolf_hound',
+  wild_child: 'wild_child',
+  accursed_wolf_father: 'accursed_wolf_father',
 };
+
+/** Cards that hunt with the pack from the deal. */
+export const WOLF_ROLES: RoleId[] = ['werewolf', 'accursed_wolf_father'];
+
+/** On the pack: a wolf card, or a villager who joined it (infected, turned, or by choice). */
+export function isWolf(p: { role: RoleId; wolfSide?: boolean }) {
+  return WOLF_ROLES.includes(p.role) || Boolean(p.wolfSide);
+}
 export const DECK_TOGGLE_LABEL: Partial<Record<DeckToggle, string>> = {
   two_sisters: 'Two Sisters',
   three_brothers: 'Three Brothers',
@@ -319,6 +389,9 @@ export function computeDeckAndBalance(playerCount: number, cfg: DeckConfig) {
     'elder',
     'scapegoat',
     'village_idiot',
+    'wolf_hound',
+    'wild_child',
+    'accursed_wolf_father',
   ] as const;
   singles.forEach((r) => {
     if (cfg[r]) cards.push(r);
