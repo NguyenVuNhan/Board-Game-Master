@@ -101,3 +101,35 @@ describe('restart', () => {
     expect(roles(restarted)).not.toEqual(roles(dealt));
   });
 });
+
+describe('calling the game at parity', () => {
+  it('is refused while the village still outnumbers the pack', () => {
+    const s = table();
+    s.phase = 'DAY_DEBATE';
+    expect(applyGmAction(s, { type: 'DECLARE_WOLF_WIN' }).error).toBeTruthy();
+  });
+
+  it('ends the game for the Werewolves once they match the villagers', () => {
+    const s = table();
+    s.phase = 'DAY_DEBATE';
+    s.round = 3;
+    s.timer.running = true;
+    // 2 wolves vs 2 others alive.
+    s.players.find((p) => p.id === 'v1')!.alive = false;
+    s.players.find((p) => p.id === 'v2')!.alive = false;
+    const r = applyGmAction(s, { type: 'DECLARE_WOLF_WIN' });
+    expect(r.error).toBeUndefined();
+    expect(r.nextState.phase).toBe('GAME_OVER');
+    expect(r.nextState.winner?.team).toBe('WEREWOLF');
+    expect(r.nextState.timer.running).toBe(false);
+    expect(r.nextState.chronicle.at(-1)?.text).toMatch(/called the game/);
+  });
+
+  it('is refused outside a game', () => {
+    const s = table();
+    s.players.find((p) => p.id === 'v1')!.alive = false;
+    s.players.find((p) => p.id === 'v2')!.alive = false;
+    s.phase = 'LOBBY';
+    expect(applyGmAction(s, { type: 'DECLARE_WOLF_WIN' }).error).toBeTruthy();
+  });
+});

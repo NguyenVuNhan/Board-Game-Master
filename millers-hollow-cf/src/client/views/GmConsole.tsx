@@ -16,6 +16,7 @@ import {
   Undo2,
   WifiOff,
 } from 'lucide-react';
+import { wolvesHaveParity } from '../../shared/engine';
 import { ROLES } from '../../shared/roles';
 import type { GmAction, Player, ProjectedRoomState, RoleId } from '../../shared/types';
 import { GmRecoveryCode } from '../components/GmRecoveryCode';
@@ -276,6 +277,41 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
         </div>
         {showRecovery && gm.recoveryCode && <GmRecoveryCode code={gm.recoveryCode} compact />}
       </div>
+
+      {/* Parity: the pack can no longer be outvoted, so the GM may end the game now */}
+      {state.phase !== 'DEAL' && wolvesHaveParity({ players }) && (
+        <section
+          aria-labelledby="parity-heading"
+          className="bg-crimson/10 border border-crimson/50 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="min-w-0 space-y-1">
+            <h2 id="parity-heading" className="text-sm font-semibold text-parchment flex items-center gap-2">
+              <AlertTriangle aria-hidden="true" className="w-4 h-4 text-crimson-ink shrink-0" />
+              {wolvesAlive} {wolvesAlive === 1 ? 'Werewolf' : 'Werewolves'} against {aliveCount - wolvesAlive}{' '}
+              {aliveCount - wolvesAlive === 1 ? 'villager' : 'villagers'}
+            </h2>
+            <p className="text-sm text-ash">
+              The village can no longer outvote the pack. End now, unless a potion, a Hunter's shot or a Captain's
+              double vote can still turn it.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              setPending({
+                title: 'End the game: Werewolves win?',
+                detail: 'Every card is revealed and the final story is shown to everyone.',
+                confirmLabel: 'Werewolves win',
+                tone: 'crimson',
+                action: { type: 'DECLARE_WOLF_WIN' },
+              })
+            }
+            className="h-11 px-4 rounded-lg bg-crimson-deep text-parchment text-sm font-semibold hover:brightness-110 transition shrink-0"
+          >
+            End game: Werewolves win
+          </button>
+        </section>
+      )}
 
       {/* Deal: every player looks at their card before the first night */}
       {state.phase === 'DEAL' && (

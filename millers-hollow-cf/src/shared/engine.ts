@@ -56,6 +56,13 @@ export function buildNightQueue(players: Player[], round: number): RoleId[] {
   return order.filter((r) => presentRoles.has(r));
 }
 
+/** True once the pack can no longer be outvoted: living wolves equal or outnumber everyone else. */
+export function wolvesHaveParity(state: Pick<RoomState, 'players'>) {
+  const alive = state.players.filter((p) => p.alive && !p.isHost);
+  const wolves = alive.filter((p) => p.role === 'werewolf').length;
+  return wolves > 0 && wolves >= alive.length - wolves;
+}
+
 export function evaluateWinner(state: RoomState): RoomState['winner'] {
   const alive = state.players.filter((p) => p.alive);
   const wolves = alive.filter((p) => p.role === 'werewolf');
@@ -540,6 +547,30 @@ export function applyGmAction(
         return { nextState: state };
       }
       advanceToNextNight(state);
+      return { nextState: state };
+    }
+
+    case 'DECLARE_WOLF_WIN': {
+      const live = ['NIGHT', 'DAWN_RESOLVE', 'DAY_DEBATE'];
+      if (!live.includes(state.phase)) return { nextState: prevState, error: 'No game in progress.' };
+      if (!wolvesHaveParity(state)) {
+        return { nextState: prevState, error: 'The village still outnumbers the Werewolves.' };
+      }
+      state.pendingResolutions = [];
+      delete state.chainOrigin;
+      state.timer.running = false;
+      state.timer.endsAtMs = null;
+      state.chronicle.push({
+        round: state.round,
+        phase: state.phase,
+        text: 'The Werewolves now matched the villagers, and the Game Master called the game for the pack.',
+      });
+      state.winner = {
+        team: 'WEREWOLF',
+        title: 'The Werewolves Claim the Hollow',
+        reason: 'The pack matched the village in number, and no vote could stop them.',
+      };
+      state.phase = 'GAME_OVER';
       return { nextState: state };
     }
 

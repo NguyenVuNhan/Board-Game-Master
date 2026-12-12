@@ -184,7 +184,9 @@ export type GmAction =
   | { type: 'RESOLVE_CHAIN'; targetId: string }
   | { type: 'TOGGLE_CAPTAIN'; playerId: string }
   | { type: 'LYNCH_PLAYER'; playerId: string }
-  | { type: 'SKIP_VOTE_TO_NIGHT' };
+  | { type: 'SKIP_VOTE_TO_NIGHT' }
+  /** Wolves now equal or outnumber everyone else: the GM may call the game for the pack. */
+  | { type: 'DECLARE_WOLF_WIN' };
 
 export type ClientMsg =
   /** intent: 'create' hosts a fresh room, 'join' refuses to invent one from a mistyped code. */
