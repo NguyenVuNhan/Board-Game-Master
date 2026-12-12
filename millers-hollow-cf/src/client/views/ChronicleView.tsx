@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { Heart, Moon, PawPrint, Skull, Sun } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Check, Heart, Moon, PawPrint, Share2, Skull, Sun } from 'lucide-react';
 import { isWolf, ROLES } from '../../shared/roles';
 import type { ChronicleEntry, GmAction, ProjectedRoomState } from '../../shared/types';
+import { recordGame } from '../lib/history';
 
 interface ChronicleViewProps {
   state: ProjectedRoomState;
@@ -52,6 +53,29 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
         wolf: p.revealedPack,
       }));
   const chronicle = state.isHostView ? (state.gmState?.chronicle ?? []) : (state.playerView?.chronicle ?? []);
+  const [shared, setShared] = useState(false);
+
+  const taleText = () =>
+    [
+      `The tale of ${state.roomCode}`,
+      `${winner.title}. ${winner.reason}`,
+      '',
+      ...chapters(chronicle).map((ch) => `${ch.title}: ${ch.lines.join(' ')}`),
+    ].join('\n');
+  const shareTale = async () => {
+    const text = taleText();
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `The tale of ${state.roomCode}`, text });
+        return;
+      }
+      await navigator.clipboard.writeText(text);
+      setShared(true);
+      window.setTimeout(() => setShared(false), 2500);
+    } catch {
+      // The share sheet was dismissed: nothing to do.
+    }
+  };
 
   const won = (c: (typeof cast)[number]) =>
     winner.team === 'LOVERS'
@@ -65,6 +89,21 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
             : (c.wolf ? 'WEREWOLF' : 'VILLAGER') === winner.team;
   const me = state.playerView?.me ?? null;
   const myEntry = me ? cast.find((c) => c.id === me.id) : undefined;
+
+  // Remember this game on this device, once per result.
+  useEffect(() => {
+    recordGame({
+      id: `${state.roomCode}-${chronicle.length}-${winner.title}`,
+      roomCode: state.roomCode,
+      endedAt: Date.now(),
+      title: winner.title,
+      team: winner.team,
+      players: cast.length,
+      myRole: myEntry?.role,
+      won: myEntry ? won(myEntry) : undefined,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.roomCode, chronicle.length, winner.title]);
 
   const WinIcon =
     winner.team === 'WEREWOLF' || winner.team === 'WHITE_WEREWOLF'
@@ -170,10 +209,24 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
       </header>
 
       <section aria-labelledby="tale-heading" className="space-y-5">
-        <h2 id="tale-heading" className="font-serif text-xl font-semibold text-parchment flex items-center gap-2">
-          <Moon aria-hidden="true" className="w-5 h-5 text-amberlamp" />
-          The tale of {state.roomCode}
-        </h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="tale-heading" className="font-serif text-xl font-semibold text-parchment flex items-center gap-2">
+            <Moon aria-hidden="true" className="w-5 h-5 text-amberlamp" />
+            The tale of {state.roomCode}
+          </h2>
+          <button
+            type="button"
+            onClick={shareTale}
+            className="h-10 px-3 rounded-lg bg-obsidian border border-hairline hover:border-amberlamp/50 text-sm text-parchment flex items-center gap-1.5 shrink-0"
+          >
+            {shared ? (
+              <Check aria-hidden="true" className="w-4 h-4 text-sage-ink" />
+            ) : (
+              <Share2 aria-hidden="true" className="w-4 h-4" />
+            )}
+            {shared ? 'Copied' : 'Share the tale'}
+          </button>
+        </div>
         {chapters(chronicle).map((ch, i) => (
           <article key={i} className="space-y-1.5">
             <h3 className="text-sm font-semibold text-amberlamp">{ch.title}</h3>

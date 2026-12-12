@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { KeyRound, Moon, Users } from 'lucide-react';
-import { CARD_BACK_IMG } from '../../shared/roles';
+import { CARD_BACK_IMG, ROLES } from '../../shared/roles';
+import { clearHistory, readHistory, type PastGame } from '../lib/history';
 import type { JoinOptions } from '../hooks/useRoom';
 
 interface HomeViewProps {
@@ -221,6 +222,51 @@ export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
           </form>
         </div>
       )}
+      {!invited && <PastGames />}
     </div>
+  );
+}
+
+/** The last few games played on this device, newest first. Stored locally only. */
+function PastGames() {
+  const [games, setGames] = useState<PastGame[]>(readHistory);
+  if (games.length === 0) return null;
+  const line = (g: PastGame) =>
+    g.myRole === undefined
+      ? 'You ran this game'
+      : `You ${g.won ? 'won' : 'lost'} as the ${ROLES[g.myRole]?.name ?? 'villager'}`;
+  return (
+    <section aria-labelledby="past-heading" className="space-y-2 pt-2">
+      <div className="flex items-center justify-between">
+        <h2 id="past-heading" className="text-sm font-semibold text-ash">
+          Your past games
+        </h2>
+        <button
+          type="button"
+          onClick={() => {
+            clearHistory();
+            setGames([]);
+          }}
+          className="h-9 px-2 text-sm text-ash hover:text-parchment"
+        >
+          Clear
+        </button>
+      </div>
+      <ul className="divide-y divide-hairline border-y border-hairline">
+        {games.slice(0, 5).map((g) => (
+          <li key={g.id} className="py-2.5 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm text-parchment truncate">{g.title}</p>
+              <p className="text-xs text-ash">
+                {line(g)} · {g.players} players
+              </p>
+            </div>
+            <time dateTime={new Date(g.endedAt).toISOString()} className="text-xs text-ash shrink-0 tabular-nums">
+              {new Date(g.endedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+            </time>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
