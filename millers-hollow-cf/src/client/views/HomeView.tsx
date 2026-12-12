@@ -15,14 +15,33 @@ function generateRoomCode() {
   return `MH-${out}`;
 }
 
+/** The name typed last time, so returning players don't retype it every game. */
+const LAST_NAME_KEY = 'mh_last_name';
+
+function readLastName() {
+  try {
+    return localStorage.getItem(LAST_NAME_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function rememberName(name: string) {
+  try {
+    localStorage.setItem(LAST_NAME_KEY, name);
+  } catch {
+    // Ignore storage errors (private mode, quota)
+  }
+}
+
 const inputCls =
   'w-full h-12 bg-obsidian border border-hairline focus:border-amberlamp rounded-xl px-3.5 text-base text-parchment placeholder:text-ash outline-none';
 
 export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
-  const [name, setName] = useState('');
+  const [name, setName] = useState(readLastName);
   const [code, setCode] = useState(initialRoomCode.toUpperCase());
   // Arriving from an invite link or QR means "join this room": hosting becomes the side door.
-  const [invited, setInvited] = useState(Boolean(initialRoomCode));
+  const invited = Boolean(initialRoomCode);
   const [recovering, setRecovering] = useState(false);
   const [recoveryCode, setRecoveryCode] = useState('');
 
@@ -32,10 +51,14 @@ export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
   const join = (e: React.FormEvent) => {
     e.preventDefault();
     if (!cleanName || !cleanCode) return;
+    rememberName(cleanName);
     onEnterRoom(cleanCode, cleanName, { intent: 'join' });
   };
 
-  const host = () => onEnterRoom(generateRoomCode(), cleanName || 'Game Master', { intent: 'create' });
+  const host = () => {
+    if (cleanName) rememberName(cleanName);
+    onEnterRoom(generateRoomCode(), cleanName || 'Game Master', { intent: 'create' });
+  };
 
   const recover = (e: React.FormEvent) => {
     e.preventDefault();
@@ -136,30 +159,19 @@ export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
             </form>
           )}
 
-          <div className="pt-3 border-t border-hairline flex flex-col items-center gap-1">
-            {!recovering && (
+          {/* An invite link only joins: hosting a game lives on the plain home page. */}
+          {!recovering && (
+            <div className="pt-3 border-t border-hairline flex justify-center">
               <button
                 type="button"
                 onClick={() => setRecovering(true)}
-                className="h-10 px-3 text-sm text-amberlamp hover:text-parchment flex items-center gap-1.5"
+                className="h-10 px-3 text-sm text-ash hover:text-parchment flex items-center gap-1.5"
               >
                 <KeyRound aria-hidden="true" className="w-4 h-4" />
                 I'm the Game Master of this room
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                setInvited(false);
-                setRecovering(false);
-                setCode('');
-                window.history.replaceState({}, '', '/');
-              }}
-              className="h-10 px-3 text-sm text-ash hover:text-parchment"
-            >
-              Host a different game instead
-            </button>
-          </div>
+            </div>
+          )}
         </div>
       ) : (
         <div className="bg-slateink border border-hairline rounded-2xl p-5 space-y-4">
