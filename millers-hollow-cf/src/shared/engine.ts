@@ -74,6 +74,8 @@ export function buildNightQueue(players: Player[], round: number, powersLost = f
     queue.push(r);
     // Right after Cupid, the two Lovers open their eyes to learn who they are bound to.
     if (r === 'cupid') queue.push('lovers');
+    // After the Piper, everyone charmed opens their eyes to see who else is.
+    if (r === 'piper') queue.push('charmed');
   }
   return queue;
 }
@@ -105,11 +107,27 @@ export function evaluateWinner(state: RoomState): RoomState['winner'] {
   const wolves = alive.filter((p) => isWolf(p));
   const nonWolves = alive.filter((p) => !isWolf(p));
 
+  if (state.angelWon) {
+    const angel = state.players.find((p) => p.role === 'angel');
+    return {
+      team: 'ANGEL',
+      title: 'The Angel Ascends',
+      reason: `${angel?.name ?? 'The Angel'} fell in the very first round, exactly as they wished, and wins alone.`,
+    };
+  }
   if (alive.length === 0) {
     return {
       team: 'NOBODY',
       title: 'Nobody Is Left in the Hollow',
       reason: 'The last villagers and the last Werewolves fell together. No side survives to claim the village.',
+    };
+  }
+  const piper = alive.find((p) => p.role === 'piper');
+  if (piper && alive.length > 1 && alive.every((p) => p.id === piper.id || p.charmed)) {
+    return {
+      team: 'PIPER',
+      title: 'The Piper Leads Them Away',
+      reason: `Every soul left in Miller’s Hollow follows ${piper.name}’s tune.`,
     };
   }
   // 1. Mixed-team Lovers take precedence if only 2 remain and are linked
@@ -175,6 +193,7 @@ function eliminatePlayers(state: RoomState, initialVictims: Victim[]): Array<{ p
     });
 
     if (isWolf(p)) state.packLost = true;
+    if (p.role === 'angel' && state.round === 1) state.angelWon = true;
 
     if (p.id === state.wildChildModelId) {
       const child = state.players.find((c) => c.role === 'wild_child' && c.alive && !c.wolfSide);
@@ -224,6 +243,20 @@ function enterDayDebate(state: RoomState) {
   state.timer.endsAtMs = null;
 }
 
+/** A vote is over: night falls, unless the Stuttering Judge signalled for a second vote today. */
+function endOfVote(state: RoomState) {
+  if (state.judgeArmed) {
+    state.judgeArmed = false;
+    state.judgeUsed = true;
+    state.phase = 'DAY_DEBATE';
+    state.timer.running = false;
+    state.timer.endsAtMs = null;
+    state.chronicle.push({ round: state.round, phase: 'DAY', text: 'The Stuttering Judge called for a second vote.' });
+    return;
+  }
+  advanceToNextNight(state);
+}
+
 function advanceToNextNight(state: RoomState) {
   state.round += 1;
   state.phase = 'NIGHT';
@@ -232,6 +265,7 @@ function advanceToNextNight(state: RoomState) {
   state.pendingNight = freshPendingNight();
   state.dawnSummary = [];
   state.dawnDeadIds = [];
+  state.ravenMarkId = null;
   state.timer.running = false;
   state.timer.endsAtMs = null;
 }
@@ -255,7 +289,7 @@ function afterDayElimination(state: RoomState): RoomState {
     state.phase = 'GAME_OVER';
     return state;
   }
-  advanceToNextNight(state);
+  endOfVote(state);
   return state;
 }
 
@@ -306,10 +340,20 @@ export function applyGmAction(
             loverId: null,
             revealed: false,
             wolfSide: false,
+            charmed: false,
           };
         }
         const assigned = shuffled[idx++];
-        return { ...p, role: assigned, alive: true, isCaptain: false, loverId: null, revealed: false, wolfSide: false };
+        return {
+          ...p,
+          role: assigned,
+          alive: true,
+          isCaptain: false,
+          loverId: null,
+          revealed: false,
+          wolfSide: false,
+          charmed: false,
+        };
       });
       state.spareCards = state.deckConfig.thief ? shuffled.slice(activePlayers.length) : [];
       state.round = 1;
@@ -322,6 +366,10 @@ export function applyGmAction(
       delete state.wildChildModelId;
       delete state.infectUsed;
       delete state.packLost;
+      delete state.ravenMarkId;
+      delete state.judgeArmed;
+      delete state.judgeUsed;
+      delete state.angelWon;
       state.captainSettled = false;
       state.nightQueue = buildNightQueue(
         state.players.filter((p) => !p.isHost),
@@ -368,12 +416,17 @@ export function applyGmAction(
         loverId: null,
         revealed: false,
         wolfSide: false,
+        charmed: false,
       }));
       delete state.elderWounded;
       delete state.powersLost;
       delete state.wildChildModelId;
       delete state.infectUsed;
       delete state.packLost;
+      delete state.ravenMarkId;
+      delete state.judgeArmed;
+      delete state.judgeUsed;
+      delete state.angelWon;
       state.spareCards = [];
       state.nightQueue = [];
       state.nightStepIndex = 0;
@@ -564,6 +617,43 @@ export function applyGmAction(
       return { nextState: state };
     }
 
+    case 'RAVEN_MARK': {
+      const blocked = notTonight(state, 'raven');
+      if (blocked) return { nextState: prevState, error: blocked };
+      if (action.playerId !== null) {
+        const t = getPlayer(state, action.playerId);
+        if (!t || !t.alive || t.isHost) return { nextState: prevState, error: 'Pick a living player.' };
+      }
+      state.pendingNight.ravenTargetId = action.playerId;
+      return { nextState: state };
+    }
+
+    case 'PIPER_TOGGLE': {
+      const blocked = notTonight(state, 'piper');
+      if (blocked) return { nextState: prevState, error: blocked };
+      const t = getPlayer(state, action.playerId);
+      if (!t || !t.alive || t.isHost || t.role === 'piper' || t.charmed) {
+        return { nextState: prevState, error: 'Pick a living player who is not charmed yet.' };
+      }
+      const picks = state.pendingNight.piperPicks ?? [];
+      const i = picks.indexOf(t.id);
+      if (i >= 0) picks.splice(i, 1);
+      else if (picks.length < 2) picks.push(t.id);
+      else return { nextState: prevState, error: 'The Piper charms two players a night.' };
+      state.pendingNight.piperPicks = picks;
+      return { nextState: state };
+    }
+
+    case 'JUDGE_SIGNAL': {
+      if (state.phase !== 'DAY_DEBATE') return { nextState: prevState, error: 'Not in Day phase.' };
+      if (!roleAlive(state, 'stuttering_judge'))
+        return { nextState: prevState, error: 'The Stuttering Judge is dead.' };
+      if (state.judgeUsed) return { nextState: prevState, error: 'The Judge has already called a second vote.' };
+      if (state.powersLost) return { nextState: prevState, error: 'The Judge has lost their power.' };
+      state.judgeArmed = !state.judgeArmed;
+      return { nextState: state };
+    }
+
     case 'DEFENDER_PROTECT': {
       const blocked = notTonight(state, 'defender');
       if (blocked) return { nextState: prevState, error: blocked };
@@ -617,6 +707,25 @@ export function applyGmAction(
             phase: 'NIGHT',
             text: `The White Werewolf turned on ${prey.name}.`,
           });
+      }
+      if (currentRole === 'piper') {
+        const picked = (state.pendingNight.piperPicks ?? [])
+          .map((id) => getPlayer(state, id))
+          .filter(Boolean) as Player[];
+        picked.forEach((p) => {
+          p.charmed = true;
+        });
+        if (picked.length > 0) {
+          state.chronicle.push({
+            round: state.round,
+            phase: 'NIGHT',
+            text: `The Piper charmed ${picked.map((p) => p.name).join(' and ')}.`,
+          });
+        }
+      }
+      if (currentRole === 'raven' && state.pendingNight.ravenTargetId) {
+        const t = getPlayer(state, state.pendingNight.ravenTargetId);
+        if (t) state.chronicle.push({ round: state.round, phase: 'NIGHT', text: `The Raven marked ${t.name}.` });
       }
       if (currentRole === 'wolf_hound') {
         const hound = state.players.find((p) => !p.isHost && p.role === 'wolf_hound');
@@ -768,6 +877,9 @@ export function applyGmAction(
       const dead = eliminatePlayers(state, victims);
       state.dawnSummary = dead.map((d) => `${d.player.name} (${ROLES[d.player.role].name}) — ${d.cause}`);
       state.dawnDeadIds = dead.map((d) => d.player.id);
+      // The Raven's mark is announced at dawn, but only on a living player.
+      const marked = pn.ravenTargetId ? getPlayer(state, pn.ravenTargetId) : null;
+      state.ravenMarkId = marked && marked.alive ? marked.id : null;
 
       if (state.pendingResolutions.length > 0) {
         state.phase = 'DAWN_RESOLVE';
@@ -819,7 +931,7 @@ export function applyGmAction(
           state.phase = 'GAME_OVER';
         } else if (fromVote) {
           // The village already voted today: the chain closes the day.
-          advanceToNextNight(state);
+          endOfVote(state);
         } else {
           enterDayDebate(state);
         }
@@ -861,7 +973,7 @@ export function applyGmAction(
           phase: 'DAY',
           text: `The village voted out ${condemned.name}, but spared the Village Idiot. ${condemned.name} can no longer vote.`,
         });
-        advanceToNextNight(state);
+        endOfVote(state);
         return { nextState: state };
       }
       eliminatePlayers(state, [{ id: action.playerId, cause: 'eliminated by Village Vote', byVillage: true }]);
@@ -908,7 +1020,7 @@ export function applyGmAction(
         phase: 'DAY',
         text: 'Day vote ended in a tie — no one was eliminated.',
       });
-      advanceToNextNight(state);
+      endOfVote(state);
       return { nextState: state };
     }
   }

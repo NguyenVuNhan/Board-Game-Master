@@ -34,8 +34,24 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
 
   const siblingWord = me.role === 'sister' ? 'Your sister' : pv.siblings.length > 1 ? 'Your brothers' : 'Your brother';
   const secrets =
-    pv.fellowWolves.length > 0 || pv.loverPartner || pv.siblings.length > 0 || me.wolfSide || pv.roleModel ? (
+    pv.fellowWolves.length > 0 ||
+    pv.loverPartner ||
+    pv.siblings.length > 0 ||
+    me.wolfSide ||
+    pv.roleModel ||
+    me.charmed ? (
       <>
+        {me.charmed && (
+          <p className="flex items-center justify-center gap-1.5 text-plum-ink">
+            <Users aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
+            Charmed by the Piper
+            {pv.charmedNames.length > 0 && (
+              <>
+                , with <strong className="text-parchment">{pv.charmedNames.join(', ')}</strong>
+              </>
+            )}
+          </p>
+        )}
         {me.wolfSide && (
           <p className="flex items-center justify-center gap-1.5 text-crimson-ink font-semibold">
             <PawPrint aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
@@ -203,6 +219,11 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
             </ul>
           ) : (
             <p className="text-sm text-sage-ink font-medium px-3.5">A peaceful night. Nobody died.</p>
+          )}
+          {state.ravenMark && (
+            <p className="text-sm text-amberlamp px-3.5">
+              The Raven marked <strong>{state.ravenMark}</strong>: two votes against them today.
+            </p>
           )}
         </section>
       )}

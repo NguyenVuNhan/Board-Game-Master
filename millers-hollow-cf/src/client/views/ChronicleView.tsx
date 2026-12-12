@@ -58,7 +58,11 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
       ? c.lover
       : winner.team === 'WHITE_WEREWOLF'
         ? c.role === 'white_werewolf'
-        : (c.wolf ? 'WEREWOLF' : 'VILLAGER') === winner.team;
+        : winner.team === 'ANGEL'
+          ? c.role === 'angel'
+          : winner.team === 'PIPER'
+            ? c.role === 'piper'
+            : (c.wolf ? 'WEREWOLF' : 'VILLAGER') === winner.team;
   const me = state.playerView?.me ?? null;
   const myEntry = me ? cast.find((c) => c.id === me.id) : undefined;
 
@@ -86,7 +90,11 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
           ? '/cards/death-card.webp'
           : winner.team === 'WHITE_WEREWOLF'
             ? '/cards/white-werewolf.webp'
-            : null;
+            : winner.team === 'ANGEL'
+              ? '/cards/angel.webp'
+              : winner.team === 'PIPER'
+                ? '/cards/piper.webp'
+                : null;
 
   const sides: Array<{ title: string; members: typeof cast }> = [
     { title: 'The pack', members: cast.filter((c) => c.wolf) },
@@ -180,7 +188,7 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
             <section key={side.title} aria-label={side.title} className="space-y-3 pt-6 border-t border-hairline">
               <div className="flex items-center gap-2.5">
                 <h2 className="font-serif text-xl font-semibold text-parchment">{side.title}</h2>
-                {winner.team !== 'LOVERS' && winner.team !== 'WHITE_WEREWOLF' && (
+                {(winner.team === 'VILLAGER' || winner.team === 'WEREWOLF' || winner.team === 'NOBODY') && (
                   <span
                     className={`px-2 py-0.5 rounded text-xs font-semibold ${
                       won(side.members[0]) ? 'bg-sage/20 text-sage-ink' : 'bg-crimson/20 text-crimson-ink'

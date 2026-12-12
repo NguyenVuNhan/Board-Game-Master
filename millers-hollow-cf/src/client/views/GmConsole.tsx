@@ -74,6 +74,16 @@ function stepInfo(step: NightStep, witchPotions: { healUsed: boolean; poisonUsed
       note: null as string | null,
     };
   }
+  if (step === 'charmed') {
+    return {
+      name: 'The Charmed',
+      img: ROLES.piper.img,
+      script:
+        'I will touch the players the Piper charmed tonight. Everyone who is charmed, open your eyes and recognise one another.',
+      closer: 'Charmed ones, close your eyes.',
+      note: null as string | null,
+    };
+  }
   const role = ROLES[step];
   // The call itself never changes, so the table can't count the Witch's potions by ear; the note is for the GM only.
   let note: string | null = null;
@@ -196,9 +206,11 @@ export function GmConsole({
     currentNightRole !== null &&
     (currentNightRole === 'lovers'
       ? p.loverId !== null
-      : currentNightRole === 'werewolf'
-        ? isWolf(p)
-        : p.role === currentNightRole);
+      : currentNightRole === 'charmed'
+        ? Boolean(p.charmed)
+        : currentNightRole === 'werewolf'
+          ? isWolf(p)
+          : p.role === currentNightRole);
   // Living players first; during a night step, the players who wake now lead the list.
   const players = gm.players
     .filter((p) => !p.isHost)
@@ -249,6 +261,7 @@ export function GmConsole({
   const stepDead =
     currentNightRole !== null &&
     currentNightRole !== 'lovers' &&
+    currentNightRole !== 'charmed' &&
     !players.some((p) => p.alive && (currentNightRole === 'werewolf' ? isWolf(p) : p.role === currentNightRole));
   const electing =
     state.phase === 'DAY_DEBATE' && !state.captainSettled && !players.some((p) => p.alive && p.isCaptain);
@@ -563,15 +576,20 @@ export function GmConsole({
           const ward = getPlayer(pn.defenderProtectedId ?? null);
           const lastWard = getPlayer(gm.lastProtectedId);
           const shieldedVictim = Boolean(wolfVictim) && wolfVictim?.id === ward?.id && !pn.littleGirlCaught;
+          const charmedNow = players.filter((p) => p.alive && p.charmed);
           const who =
             currentNightRole === 'lovers'
               ? lovers.length === 2
                 ? `${lovers[0].name} and ${lovers[1].name} are the Lovers.`
                 : null
-              : wakeLine(
-                  players.filter((p) => (currentNightRole === 'werewolf' ? isWolf(p) : p.role === currentNightRole)),
-                  currentNightRole
-                );
+              : currentNightRole === 'charmed'
+                ? charmedNow.length > 0
+                  ? `Charmed: ${charmedNow.map((p) => p.name).join(', ')}.`
+                  : null
+                : wakeLine(
+                    players.filter((p) => (currentNightRole === 'werewolf' ? isWolf(p) : p.role === currentNightRole)),
+                    currentNightRole
+                  );
 
           return (
             <section
@@ -791,6 +809,29 @@ export function GmConsole({
                     </div>
                   )}
 
+                  {(currentNightRole === 'raven' || currentNightRole === 'piper') && !allDead && (
+                    <div className="mt-3 pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-2 text-sm text-ash">
+                      <p>
+                        {currentNightRole === 'raven' ? 'Marked: ' : 'Charmed tonight: '}
+                        <strong className="text-parchment">
+                          {currentNightRole === 'raven'
+                            ? (getPlayer(pn.ravenTargetId ?? null)?.name ?? 'tap Mark on a player below, or nobody')
+                            : (pn.piperPicks ?? []).map((id) => getPlayer(id)?.name).join(' and ') ||
+                              'tap Charm on two players below'}
+                        </strong>
+                      </p>
+                      {currentNightRole === 'raven' && pn.ravenTargetId && (
+                        <button
+                          type="button"
+                          onClick={() => onGmAction({ type: 'RAVEN_MARK', playerId: null })}
+                          className="h-10 px-3 rounded-lg text-sm font-medium text-ash hover:text-parchment"
+                        >
+                          Nobody tonight
+                        </button>
+                      )}
+                    </div>
+                  )}
+
                   {currentNightRole === 'wild_child' && !allDead && (
                     <p className="mt-3 pt-3 border-t border-hairline text-sm text-ash">
                       Role model:{' '}
@@ -1000,17 +1041,40 @@ export function GmConsole({
               </button>
             </div>
           ) : (
-            <p className="text-sm text-ash">
-              Let the village debate, then count the vote below or tap Lynch on the player voted out.
-            </p>
+            <div className="space-y-2">
+              <p className="text-sm text-ash">
+                Let the village debate, then count the vote below or tap Lynch on the player voted out.
+              </p>
+              {state.ravenMark && (
+                <p className="text-sm text-amberlamp">
+                  “The Raven has marked {state.ravenMark}: two votes against them today.”
+                </p>
+              )}
+              {players.some((p) => p.alive && p.role === 'stuttering_judge') && !gm.judgeUsed && !state.powersLost && (
+                <button
+                  type="button"
+                  aria-pressed={gm.judgeArmed}
+                  onClick={() => onGmAction({ type: 'JUDGE_SIGNAL' })}
+                  className={`${chip} ${
+                    gm.judgeArmed
+                      ? 'bg-amberlamp text-obsidian border-amberlamp font-semibold'
+                      : 'bg-obsidian border-hairline text-parchment hover:border-amberlamp/50'
+                  }`}
+                >
+                  {gm.judgeArmed && <Check className="w-3.5 h-3.5" />}
+                  {gm.judgeArmed ? 'Judge signalled: a second vote follows' : 'The Judge gave their sign'}
+                </button>
+              )}
+            </div>
           )}
         </section>
       )}
 
       {state.phase === 'DAY_DEBATE' && !electing && (
         <VoteCounter
-          key={state.round}
+          key={`${state.round}-${gm.judgeUsed}`}
           players={players.filter((p) => p.alive)}
+          ravenMarkId={players.find((p) => p.name === state.ravenMark)?.id ?? null}
           scapegoat={state.powersLost ? null : (players.find((p) => p.alive && p.role === 'scapegoat') ?? null)}
           onScapegoat={() =>
             setPending({
@@ -1070,6 +1134,9 @@ export function GmConsole({
                     </span>
                     {p.isCaptain && <Crown aria-label="Captain" className="w-3.5 h-3.5 text-amberlamp shrink-0" />}
                     {p.loverId && <Heart aria-label="Lover" className="w-3.5 h-3.5 text-plum-ink shrink-0" />}
+                    {p.charmed && p.alive && (
+                      <span className="px-1.5 py-0.5 rounded bg-plum/15 text-plum-ink text-xs">Charmed</span>
+                    )}
                     {p.revealed && p.alive && (
                       <span className="px-1.5 py-0.5 rounded bg-obsidian border border-hairline text-ash text-xs">
                         Spared · no vote
@@ -1196,6 +1263,36 @@ export function GmConsole({
                     >
                       {pn.whiteTargetId === p.id && <Check className="w-3.5 h-3.5" />}
                       Kill
+                    </button>
+                  )}
+                  {canAct && currentNightRole === 'raven' && (
+                    <button
+                      type="button"
+                      aria-pressed={pn.ravenTargetId === p.id}
+                      onClick={() => onGmAction({ type: 'RAVEN_MARK', playerId: p.id })}
+                      className={`${chip} ${
+                        pn.ravenTargetId === p.id
+                          ? 'bg-amberlamp text-obsidian border-amberlamp font-semibold'
+                          : 'bg-obsidian border-amberlamp/40 hover:bg-amberlamp/15 text-amberlamp'
+                      }`}
+                    >
+                      {pn.ravenTargetId === p.id && <Check className="w-3.5 h-3.5" />}
+                      Mark
+                    </button>
+                  )}
+                  {canAct && currentNightRole === 'piper' && p.role !== 'piper' && !p.charmed && (
+                    <button
+                      type="button"
+                      aria-pressed={(pn.piperPicks ?? []).includes(p.id)}
+                      onClick={() => onGmAction({ type: 'PIPER_TOGGLE', playerId: p.id })}
+                      className={`${chip} ${
+                        (pn.piperPicks ?? []).includes(p.id)
+                          ? 'bg-plum-deep text-parchment border-plum-deep'
+                          : 'bg-obsidian border-plum/40 hover:bg-plum/15 text-plum-ink'
+                      }`}
+                    >
+                      {(pn.piperPicks ?? []).includes(p.id) && <Check className="w-3.5 h-3.5" />}
+                      Charm
                     </button>
                   )}
                   {canAct && currentNightRole === 'werewolf' && !isWolf(p) && (

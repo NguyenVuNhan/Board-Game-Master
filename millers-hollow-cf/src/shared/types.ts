@@ -17,12 +17,16 @@ export type RoleId =
   | 'accursed_wolf_father'
   | 'big_bad_wolf'
   | 'white_werewolf'
+  | 'raven'
+  | 'stuttering_judge'
+  | 'angel'
+  | 'piper'
   | 'villager';
 
 /** NOBODY: everyone died at once, so no side is left to claim the village. */
-export type Team = 'VILLAGER' | 'WEREWOLF' | 'LOVERS' | 'NOBODY' | 'WHITE_WEREWOLF';
+export type Team = 'VILLAGER' | 'WEREWOLF' | 'LOVERS' | 'NOBODY' | 'WHITE_WEREWOLF' | 'ANGEL' | 'PIPER';
 /** A night step: a role's call, or the Lovers opening their eyes after Cupid on Night 1. */
-export type NightStep = RoleId | 'lovers';
+export type NightStep = RoleId | 'lovers' | 'charmed';
 /** DEAL: cards are out, every player peeks at theirs before the GM starts Night 1. */
 export type Phase = 'LOBBY' | 'DEAL' | 'NIGHT' | 'DAWN_RESOLVE' | 'DAY_DEBATE' | 'GAME_OVER';
 
@@ -39,6 +43,8 @@ export interface Player {
   revealed?: boolean;
   /** Hunts with the pack whatever the card says: infected, a turned Wild Child, or a Wolf-Hound who chose the wolves. */
   wolfSide?: boolean;
+  /** Charmed by the Piper. */
+  charmed?: boolean;
 }
 
 export interface DeckConfig {
@@ -64,6 +70,10 @@ export interface DeckConfig {
   accursed_wolf_father?: boolean;
   big_bad_wolf?: boolean;
   white_werewolf?: boolean;
+  raven?: boolean;
+  stuttering_judge?: boolean;
+  angel?: boolean;
+  piper?: boolean;
 }
 
 export interface PendingNightActions {
@@ -81,6 +91,10 @@ export interface PendingNightActions {
   bigBadTargetId?: string | null;
   /** The Werewolf the White Werewolf turns on. */
   whiteTargetId?: string | null;
+  /** The Raven's mark: two votes against that player tomorrow. */
+  ravenTargetId?: string | null;
+  /** Tonight's two Piper charms. */
+  piperPicks?: string[];
 }
 
 export interface PendingResolution {
@@ -139,6 +153,13 @@ export interface RoomState {
   infectUsed?: boolean;
   /** Someone from the pack has died: the Big Bad Wolf no longer hunts alone. */
   packLost?: boolean;
+  /** Today's Raven mark, announced at dawn. */
+  ravenMarkId?: string | null;
+  /** The Stuttering Judge has signalled: a second vote follows this one. */
+  judgeArmed?: boolean;
+  judgeUsed?: boolean;
+  /** The Angel died in the first round and wins alone. */
+  angelWon?: boolean;
   /** GM wording, with causes. Players only learn who died and their card (see dawnDeadIds). */
   dawnSummary: string[];
   /** Who died since nightfall, in order. Absent in older saves. */
@@ -182,6 +203,8 @@ export interface ProjectedRoomState {
   captainSettled: boolean;
   /** Public: the whole table saw the Elder fall to the village. */
   powersLost: boolean;
+  /** Public: the player the Raven marked last night. */
+  ravenMark: string | null;
   deckConfig: DeckConfig;
   dawnSummary: string[];
   winner: WinnerInfo | null;
@@ -199,6 +222,8 @@ export interface ProjectedRoomState {
     elderWounded: boolean;
     wildChildModelId: string | null;
     infectUsed: boolean;
+    judgeArmed: boolean;
+    judgeUsed: boolean;
     chronicle: ChronicleEntry[];
     undoDepth: number;
     seatRequests: SeatRequest[];
@@ -215,6 +240,7 @@ export interface ProjectedRoomState {
       isCaptain: boolean;
       /** Joined the pack without a Werewolf card. */
       wolfSide: boolean;
+      charmed: boolean;
     } | null;
     fellowWolves: string[];
     loverPartner: string | null;
@@ -222,6 +248,8 @@ export interface ProjectedRoomState {
     siblings: string[];
     /** The Wild Child's chosen role model. */
     roleModel: string | null;
+    /** Everyone charmed by the Piper, shown only to the charmed. */
+    charmedNames: string[];
     roster: ProjectedPlayer[];
     chronicle: ChronicleEntry[];
   };
@@ -252,6 +280,10 @@ export type GmAction =
   | { type: 'FATHER_TOGGLE_INFECT' }
   | { type: 'BIG_BAD_TARGET'; playerId: string | null }
   | { type: 'WHITE_WOLF_TARGET'; playerId: string | null }
+  | { type: 'RAVEN_MARK'; playerId: string | null }
+  | { type: 'PIPER_TOGGLE'; playerId: string }
+  /** The Stuttering Judge gave their sign: the next vote is followed by another, the same day. */
+  | { type: 'JUDGE_SIGNAL' }
   /** The vote tied and the Scapegoat takes the blame. */
   | { type: 'SCAPEGOAT_TIE' }
   /** Wolves now equal or outnumber everyone else: the GM may call the game for the pack. */

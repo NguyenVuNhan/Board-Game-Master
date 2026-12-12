@@ -9,6 +9,8 @@ interface VoteCounterProps {
   onNobodyOut: () => void;
   /** A living Scapegoat takes the blame for a tie. */
   scapegoat?: Player | null;
+  /** The Raven's mark: two votes against this player before any hand is raised. */
+  ravenMarkId?: string | null;
   onScapegoat?: () => void;
 }
 
@@ -16,14 +18,14 @@ interface VoteCounterProps {
  * A tally for the show of hands. The Captain's vote counts double, so it is entered apart:
  * count everyone else's hands, then tap the crown on whoever the Captain chose.
  */
-export function VoteCounter({ players, onLynch, onNobodyOut, scapegoat, onScapegoat }: VoteCounterProps) {
+export function VoteCounter({ players, onLynch, onNobodyOut, scapegoat, onScapegoat, ravenMarkId }: VoteCounterProps) {
   const [votes, setVotes] = useState<Record<string, number>>({});
   const [captainPick, setCaptainPick] = useState<string | null>(null);
   const captain = players.find((p) => p.isCaptain) ?? null;
   // A spared Village Idiot has lost their vote.
   const handsAvailable = players.filter((p) => !p.revealed).length - (captain ? 1 : 0);
 
-  const tally = (id: string) => (votes[id] ?? 0) + (captainPick === id ? 2 : 0);
+  const tally = (id: string) => (votes[id] ?? 0) + (captainPick === id ? 2 : 0) + (ravenMarkId === id ? 2 : 0);
   const handsCounted = players.reduce((n, p) => n + (votes[p.id] ?? 0), 0);
   const bump = (id: string, by: number) =>
     setVotes((v) => {

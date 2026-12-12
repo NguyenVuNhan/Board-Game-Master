@@ -21,6 +21,7 @@ export function projectStateFor(
   const peekedIds = state.peeked ?? [];
   const captainSettled = state.captainSettled ?? false;
   const powersLost = state.powersLost ?? false;
+  const ravenMark = state.ravenMarkId ? (state.players.find((p) => p.id === state.ravenMarkId)?.name ?? null) : null;
 
   if (isHostView) {
     return {
@@ -32,6 +33,7 @@ export function projectStateFor(
       peekedIds,
       captainSettled,
       powersLost,
+      ravenMark,
       deckConfig: state.deckConfig,
       dawnSummary: state.dawnSummary,
       winner: state.winner,
@@ -48,6 +50,8 @@ export function projectStateFor(
         elderWounded: state.elderWounded ?? false,
         wildChildModelId: state.wildChildModelId ?? null,
         infectUsed: state.infectUsed ?? false,
+        judgeArmed: state.judgeArmed ?? false,
+        judgeUsed: state.judgeUsed ?? false,
         chronicle: state.chronicle,
         undoDepth: state.undoDepth,
         seatRequests: hostExtras.seatRequests,
@@ -96,6 +100,7 @@ export function projectStateFor(
     peekedIds,
     captainSettled,
     powersLost,
+    ravenMark,
     deckConfig: state.deckConfig,
     dawnSummary: publicDawn,
     winner: state.winner,
@@ -109,12 +114,14 @@ export function projectStateFor(
             alive: me.alive,
             isCaptain: me.isCaptain,
             wolfSide: Boolean(me.wolfSide),
+            charmed: Boolean(me.charmed),
           }
         : null,
       fellowWolves,
       loverPartner,
       siblings,
       roleModel,
+      charmedNames: me?.charmed ? nonHostPlayers.filter((p) => p.charmed && p.id !== me.id).map((p) => p.name) : [],
       roster: nonHostPlayers.map((p) => ({
         id: p.id,
         name: p.name,

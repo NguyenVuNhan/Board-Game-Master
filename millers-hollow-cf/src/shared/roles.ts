@@ -307,6 +307,70 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     tip: 'Let the village thin the pack by day, and finish the wolves yourself by night.',
     script: 'White Werewolf, open your eyes. You may kill one of the Werewolves, or spare them tonight.',
   },
+  raven: {
+    id: 'raven',
+    cardLine: 'Mark a suspect: they start the day with two votes.',
+    name: 'Raven',
+    team: 'VILLAGER',
+    teamLabel: 'Village',
+    wakeOrder: 6,
+    timing: 'Every Night',
+    weight: 2,
+    img: '/cards/raven.webp',
+    summary:
+      'Each night you may mark one player. At dawn the village learns who: that player starts the day’s vote with two votes against them.',
+    winCondition: 'Eliminate all Werewolves.',
+    tip: 'Mark the player you suspect but can’t yet prove. Two votes start a landslide.',
+    script: 'Raven, open your eyes and point to the player who will carry two votes against them tomorrow.',
+  },
+  stuttering_judge: {
+    id: 'stuttering_judge',
+    cardLine: 'Once per game, call for a second vote.',
+    name: 'Stuttering Judge',
+    team: 'VILLAGER',
+    teamLabel: 'Village',
+    wakeOrder: 2.4,
+    timing: 'Night 1, then once by day',
+    weight: 2,
+    img: '/cards/stuttering-judge.webp',
+    summary:
+      'On the first night you agree a secret sign with the Game Master. Once per game, give that sign during a vote: as soon as it ends, the village votes again, the same day.',
+    winCondition: 'Eliminate all Werewolves.',
+    tip: 'Save your second vote for a day when the first one exposed a wolf’s friend.',
+    script: 'Stuttering Judge, open your eyes and show me the sign you will make to call a second vote.',
+  },
+  angel: {
+    id: 'angel',
+    cardLine: 'Die in the first round and you win alone.',
+    name: 'Angel',
+    team: 'VILLAGER',
+    teamLabel: 'Alone, then Village',
+    wakeOrder: 99,
+    timing: 'First Round',
+    weight: 0,
+    img: '/cards/angel.webp',
+    summary:
+      'If you are eliminated during the first round, the first night or the first day’s vote, you win the game alone, at once. Survive it, and you become a simple villager.',
+    winCondition: 'Be eliminated in the first round; otherwise win with the village.',
+    tip: 'Act suspicious from the very first word, but not so much that the wolves see the trap.',
+    script: 'The Angel sleeps through the night.',
+  },
+  piper: {
+    id: 'piper',
+    cardLine: 'Charm two players a night. Charm them all to win.',
+    name: 'Piper',
+    team: 'VILLAGER',
+    teamLabel: 'Alone',
+    wakeOrder: 7,
+    timing: 'Every Night',
+    weight: -3,
+    img: '/cards/piper.webp',
+    summary:
+      'Each night you charm two players. The charmed learn who else is charmed, but not who you are. You win alone the moment every other living player is charmed.',
+    winCondition: 'Charm every other living player.',
+    tip: 'The charmed tend to trust each other. Let them protect you without knowing it.',
+    script: 'Piper, open your eyes and point to two players to charm.',
+  },
   villager: {
     id: 'villager',
     cardLine: 'No powers. Win with your wits and your vote.',
@@ -332,14 +396,26 @@ export const NIGHT_1_ORDER: RoleId[] = [
   'wolf_hound',
   'sister',
   'brother',
+  'stuttering_judge',
   'defender',
   'seer',
   'werewolf',
   'white_werewolf',
   'big_bad_wolf',
   'witch',
+  'raven',
+  'piper',
 ];
-export const NIGHT_N_ORDER: RoleId[] = ['defender', 'seer', 'werewolf', 'white_werewolf', 'big_bad_wolf', 'witch'];
+export const NIGHT_N_ORDER: RoleId[] = [
+  'defender',
+  'seer',
+  'werewolf',
+  'white_werewolf',
+  'big_bad_wolf',
+  'witch',
+  'raven',
+  'piper',
+];
 
 export const DEFAULT_DECK_CONFIG: DeckConfig = {
   werewolf: 2,
@@ -372,6 +448,10 @@ export const DECK_TOGGLE_ROLE: Record<DeckToggle, RoleId> = {
   accursed_wolf_father: 'accursed_wolf_father',
   big_bad_wolf: 'big_bad_wolf',
   white_werewolf: 'white_werewolf',
+  raven: 'raven',
+  stuttering_judge: 'stuttering_judge',
+  angel: 'angel',
+  piper: 'piper',
 };
 
 /** Cards that hunt with the pack from the deal. */
@@ -398,6 +478,8 @@ export const VILLAGE_POWERS: RoleId[] = [
   'village_idiot',
   'sister',
   'brother',
+  'raven',
+  'stuttering_judge',
 ];
 
 /**
@@ -430,6 +512,10 @@ export function computeDeckAndBalance(playerCount: number, cfg: DeckConfig) {
     'accursed_wolf_father',
     'big_bad_wolf',
     'white_werewolf',
+    'raven',
+    'stuttering_judge',
+    'angel',
+    'piper',
   ] as const;
   singles.forEach((r) => {
     if (cfg[r]) cards.push(r);

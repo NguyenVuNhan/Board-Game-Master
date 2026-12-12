@@ -35,6 +35,10 @@ const SPECIAL_ROLES: DeckToggle[] = [
   'accursed_wolf_father',
   'big_bad_wolf',
   'white_werewolf',
+  'raven',
+  'stuttering_judge',
+  'angel',
+  'piper',
 ];
 
 const MIN_PLAYERS = 4;
