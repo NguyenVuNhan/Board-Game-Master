@@ -16,9 +16,24 @@ function parseRoomFromPath(): string {
   return match ? match[1].toUpperCase() : '';
 }
 
+/** A refresh on /room/<CODE> resumes the seat saved by useRoom, so the GM keeps host rights. */
+function savedNameFor(roomCode: string): string | null {
+  if (!roomCode) return null;
+  try {
+    const raw = localStorage.getItem(`mh_session_${roomCode}`);
+    const saved = raw ? (JSON.parse(raw) as { name?: string; reconnectToken?: string }) : null;
+    return saved?.reconnectToken && saved.name ? saved.name : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function App() {
-  const [roomCode, setRoomCode] = useState<string | null>(null);
-  const [playerName, setPlayerName] = useState<string | null>(null);
+  const [roomCode, setRoomCode] = useState<string | null>(() => {
+    const code = parseRoomFromPath();
+    return savedNameFor(code) ? code : null;
+  });
+  const [playerName, setPlayerName] = useState<string | null>(() => savedNameFor(parseRoomFromPath()));
   const [ambienceOn, setAmbienceOn] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -171,7 +186,15 @@ export default function App() {
             <p className="text-sm text-ash">{joinError}</p>
             <button
               type="button"
-              onClick={leaveRoom}
+              onClick={() => {
+                // The saved seat was refused; forget it so the next refresh doesn't retry it.
+                try {
+                  localStorage.removeItem(`mh_session_${roomCode}`);
+                } catch {
+                  // Ignore storage errors
+                }
+                leaveRoom();
+              }}
               className="w-full py-3 rounded-xl bg-amberlamp text-obsidian font-semibold text-sm hover:brightness-110 transition"
             >
               Back to start
