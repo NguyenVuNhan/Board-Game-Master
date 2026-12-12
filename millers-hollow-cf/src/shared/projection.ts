@@ -1,3 +1,4 @@
+import { ROLES } from './roles';
 import type { ProjectedRoomState, RoomState, SeatRequest } from './types';
 
 /**
@@ -60,6 +61,14 @@ export function projectStateFor(
           .map((p) => p.name)
       : [];
 
+  // At the table only the dead card is turned over: how they died (poison, heartbreak) stays with the GM.
+  const publicDawn = state.dawnDeadIds
+    ? state.dawnDeadIds.flatMap((id) => {
+        const p = state.players.find((x) => x.id === id);
+        return p ? [`${p.name} (${ROLES[p.role].name})`] : [];
+      })
+    : state.dawnSummary.map((line) => line.split(' — ')[0]);
+
   const loverPartner =
     me && me.loverId && state.phase !== 'LOBBY'
       ? nonHostPlayers.find((p) => p.id === me.loverId)?.name ?? null
@@ -74,7 +83,7 @@ export function projectStateFor(
     peekedIds,
     captainSettled,
     deckConfig: state.deckConfig,
-    dawnSummary: state.dawnSummary,
+    dawnSummary: publicDawn,
     winner: state.winner,
     timer: state.timer,
     playerView: {

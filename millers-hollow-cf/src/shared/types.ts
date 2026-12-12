@@ -9,7 +9,10 @@ export type RoleId =
   | 'thief'
   | 'villager';
 
-export type Team = 'VILLAGER' | 'WEREWOLF' | 'LOVERS';
+/** NOBODY: everyone died at once, so no side is left to claim the village. */
+export type Team = 'VILLAGER' | 'WEREWOLF' | 'LOVERS' | 'NOBODY';
+/** A night step: a role's call, or the Lovers opening their eyes after Cupid on Night 1. */
+export type NightStep = RoleId | 'lovers';
 /** DEAL: cards are out, every player peeks at theirs before the GM starts Night 1. */
 export type Phase = 'LOBBY' | 'DEAL' | 'NIGHT' | 'DAWN_RESOLVE' | 'DAY_DEBATE' | 'GAME_OVER';
 
@@ -80,7 +83,7 @@ export interface RoomState {
   players: Player[];
   deckConfig: DeckConfig;
   spareCards: RoleId[];
-  nightQueue: RoleId[];
+  nightQueue: NightStep[];
   nightStepIndex: number;
   witchPotions: { healUsed: boolean; poisonUsed: boolean };
   pendingNight: PendingNightActions;
@@ -93,7 +96,10 @@ export interface RoomState {
   lastProtectedId?: string | null;
   /** The village has held (or skipped) its Captain election this game. */
   captainSettled?: boolean;
+  /** GM wording, with causes. Players only learn who died and their card (see dawnDeadIds). */
   dawnSummary: string[];
+  /** Who died since nightfall, in order. Absent in older saves. */
+  dawnDeadIds?: string[];
   winner: WinnerInfo | null;
   chronicle: ChronicleEntry[];
   undoDepth: number;
@@ -137,7 +143,7 @@ export interface ProjectedRoomState {
   gmState?: {
     players: Player[];
     spareCards: RoleId[];
-    nightQueue: RoleId[];
+    nightQueue: NightStep[];
     nightStepIndex: number;
     witchPotions: { healUsed: boolean; poisonUsed: boolean };
     pendingNight: PendingNightActions;

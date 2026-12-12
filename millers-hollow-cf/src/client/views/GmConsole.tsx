@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   ArrowRight,
@@ -15,10 +16,11 @@ import {
   Timer,
   Undo2,
   WifiOff,
+  X,
 } from 'lucide-react';
 import { wolvesHaveParity } from '../../shared/engine';
 import { ROLES } from '../../shared/roles';
-import type { GmAction, Player, ProjectedRoomState, RoleId } from '../../shared/types';
+import type { GmAction, NightStep, Player, ProjectedRoomState, RoleId } from '../../shared/types';
 import { GmRecoveryCode } from '../components/GmRecoveryCode';
 
 interface GmConsoleProps {
@@ -47,6 +49,41 @@ function formatClock(totalSec: number) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+/** A card the GM turns toward one player: the Seer's answer, or the Thief's two spares. */
+interface ShownCard {
+  heading: string;
+  cards: Array<{ role: RoleId; caption: string }>;
+}
+
+/** What the GM sees and reads for a night step. The Lovers' step borrows Cupid's card. */
+function stepInfo(step: NightStep, witchPotions: { healUsed: boolean; poisonUsed: boolean }) {
+  if (step === 'lovers') {
+    return {
+      name: 'The Lovers',
+      img: ROLES.cupid.img,
+      script:
+        'I will touch the two Lovers on the shoulder. Lovers, open your eyes and look at each other. If one of you dies, the other dies of grief.',
+      closer: 'Lovers, close your eyes.',
+    };
+  }
+  const role = ROLES[step];
+  let script = role.script;
+  if (step === 'witch') {
+    const { healUsed, poisonUsed } = witchPotions;
+    // Read the same call either way, so the table can't count the Witch's potions by ear.
+    if (healUsed && poisonUsed) script = `${role.script} (Both potions are used: pause as if she were choosing.)`;
+    else if (healUsed) script = `${role.script} (Only the poison is left.)`;
+    else if (poisonUsed) script = `${role.script} (Only the heal is left.)`;
+  }
+  const closer =
+    step === 'werewolf'
+      ? 'Werewolves, close your eyes.'
+      : step === 'cupid'
+        ? 'Cupid, close your eyes.'
+        : `${role.name}, close your eyes.`;
+  return { name: role.name, img: role.img, script, closer };
+}
+
 const chip = 'h-10 px-3 rounded-lg text-sm font-medium border transition flex items-center gap-1.5';
 
 /** "Dev is the Seer" / "Ben and Cleo are the Werewolves", so the GM knows whose eyes open. */
@@ -54,7 +91,12 @@ function wakeLine(holders: Player[], roleId: RoleId) {
   const names = holders.filter((p) => p.alive).map((p) => p.name);
   if (names.length === 0) return null;
   const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-  const role = names.length > 1 && roleId === 'werewolf' ? 'the Werewolves' : roleId === 'cupid' ? 'Cupid' : `the ${ROLES[roleId].name}`;
+  const role =
+    names.length > 1 && roleId === 'werewolf'
+      ? 'the Werewolves'
+      : roleId === 'cupid'
+        ? 'Cupid'
+        : `the ${ROLES[roleId].name}`;
   return `${list} ${names.length > 1 ? 'are' : 'is'} ${role}.`;
 }
 
@@ -73,7 +115,7 @@ function previewDawn(players: Player[], gm: NonNullable<ProjectedRoomState['gmSt
     if (p.role === 'hunter') lines.push(`${p.name} then takes a final shot.`);
     if (p.isCaptain) lines.push(`${p.name} names a new Captain.`);
   };
-  const shielded = Boolean(pn.wolfTargetId) && pn.defenderProtectedId === pn.wolfTargetId;
+  const shielded = Boolean(pn.wolfTargetId) && pn.defenderProtectedId === pn.wolfTargetId && !pn.littleGirlCaught;
   if (shielded) {
     lines.push(`${byId.get(pn.wolfTargetId!)?.name ?? 'The victim'} is protected by the Defender.`);
   } else if (pn.wolfTargetId && pn.witchHealed) {
@@ -99,25 +141,40 @@ function previewDawn(players: Player[], gm: NonNullable<ProjectedRoomState['gmSt
   return { lines, warnings };
 }
 
-export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerControl, seatRequestCount }: GmConsoleProps) {
+export function GmConsole({
+  state,
+  displaySeconds,
+  onGmAction,
+  onUndo,
+  onTimerControl,
+  seatRequestCount,
+}: GmConsoleProps) {
   const [pending, setPending] = useState<PendingConfirm | null>(null);
   const [showRecovery, setShowRecovery] = useState(false);
+  const [shown, setShown] = useState<ShownCard | null>(null);
   const gm = state.gmState!;
-  const currentNightRole = state.phase === 'NIGHT' ? gm.nightQueue[gm.nightStepIndex] : null;
+  const currentNightRole: NightStep | null =
+    state.phase === 'NIGHT' ? (gm.nightQueue[gm.nightStepIndex] ?? null) : null;
+  /** Whose eyes open on this step. */
+  const wakes = (p: Player) =>
+    p.alive &&
+    currentNightRole !== null &&
+    (currentNightRole === 'lovers' ? p.loverId !== null : p.role === currentNightRole);
   // Living players first; during a night step, the players who wake now lead the list.
   const players = gm.players
     .filter((p) => !p.isHost)
-    .sort(
-      (a, b) =>
-        Number(b.alive) - Number(a.alive) ||
-        Number(b.alive && b.role === currentNightRole) - Number(a.alive && a.role === currentNightRole)
-    );
+    .sort((a, b) => Number(b.alive) - Number(a.alive) || Number(wakes(b)) - Number(wakes(a)));
   const aliveCount = players.filter((p) => p.alive).length;
   const wolvesAlive = players.filter((p) => p.alive && p.role === 'werewolf').length;
   const offlineCount = players.filter((p) => !p.connected).length;
   const fromVote = state.chainOrigin === 'DAY';
   const pn = gm.pendingNight;
   const isLastStep = gm.nightStepIndex === gm.nightQueue.length - 1;
+  // A dead role's step is a bluff call: read it, pause, and offer no buttons.
+  const stepDead =
+    currentNightRole !== null &&
+    currentNightRole !== 'lovers' &&
+    !players.some((p) => p.alive && p.role === currentNightRole);
   const electing =
     state.phase === 'DAY_DEBATE' && !state.captainSettled && !players.some((p) => p.alive && p.isCaptain);
 
@@ -163,12 +220,24 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
 
   const phaseBadge =
     state.phase === 'DEAL'
-      ? { text: 'Deal', cls: 'bg-amberlamp/20 text-amberlamp border-amberlamp/40' }
+      ? {
+          text: 'Deal',
+          cls: 'bg-amberlamp/20 text-amberlamp border-amberlamp/40',
+        }
       : state.phase === 'NIGHT'
-      ? { text: `Night ${state.round}`, cls: 'bg-plum/20 text-plum-ink border-plum/40' }
-      : state.phase === 'DAWN_RESOLVE'
-      ? { text: `${fromVote ? 'Day' : 'Dawn'} ${state.round}`, cls: 'bg-crimson/20 text-crimson-ink border-crimson/40' }
-      : { text: `Day ${state.round}`, cls: 'bg-amberlamp/20 text-amberlamp border-amberlamp/40' };
+        ? {
+            text: `Night ${state.round}`,
+            cls: 'bg-plum/20 text-plum-ink border-plum/40',
+          }
+        : state.phase === 'DAWN_RESOLVE'
+          ? {
+              text: `${fromVote ? 'Day' : 'Dawn'} ${state.round}`,
+              cls: 'bg-crimson/20 text-crimson-ink border-crimson/40',
+            }
+          : {
+              text: `Day ${state.round}`,
+              cls: 'bg-amberlamp/20 text-amberlamp border-amberlamp/40',
+            };
 
   const bottomBarVisible = Boolean(pending) || state.phase === 'NIGHT';
 
@@ -349,17 +418,26 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
       {state.phase === 'NIGHT' &&
         currentNightRole &&
         (() => {
-          const role = ROLES[currentNightRole];
-          const holders = players.filter((p) => p.role === currentNightRole);
-          const allDead = holders.length > 0 && holders.every((p) => !p.alive);
+          const role = stepInfo(currentNightRole, gm.witchPotions);
+          const allDead = stepDead;
+          const lovers = players.filter((p) => p.loverId !== null);
+          const noWolfDealt = !players.some((p) => p.role === 'werewolf') && gm.spareCards.includes('werewolf');
           const lg = players.find((p) => p.role === 'little_girl' && p.alive);
           const seerTarget = getPlayer(pn.seerCheckedId);
           const wolfVictim = getPlayer(pn.wolfTargetId);
           const poisonVictim = getPlayer(pn.witchPoisonId);
           const ward = getPlayer(pn.defenderProtectedId ?? null);
           const lastWard = getPlayer(gm.lastProtectedId);
-          const shieldedVictim = Boolean(wolfVictim) && wolfVictim?.id === ward?.id;
-          const who = wakeLine(holders, currentNightRole);
+          const shieldedVictim = Boolean(wolfVictim) && wolfVictim?.id === ward?.id && !pn.littleGirlCaught;
+          const who =
+            currentNightRole === 'lovers'
+              ? lovers.length === 2
+                ? `${lovers[0].name} and ${lovers[1].name} are the Lovers.`
+                : null
+              : wakeLine(
+                  players.filter((p) => p.role === currentNightRole),
+                  currentNightRole
+                );
 
           return (
             <section
@@ -401,7 +479,18 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                     </button>
                   </div>
                   {who && <p className="text-sm text-amberlamp mt-1">{who}</p>}
+                  {gm.nightStepIndex === 0 && (
+                    <p className="text-base text-parchment/90 italic mt-2 leading-relaxed">
+                      “Night falls on Miller's Hollow. Everyone, close your eyes.”
+                    </p>
+                  )}
                   <p className="text-base text-parchment/90 italic mt-2 leading-relaxed">“{role.script}”</p>
+                  <p className="text-sm text-ash italic mt-1.5">Then: “{role.closer}”</p>
+                  {currentNightRole === 'lovers' && lovers.length < 2 && (
+                    <p className="text-sm text-amberlamp mt-1.5">
+                      Cupid did not link two Lovers. Go back with Undo, or read the call and move on.
+                    </p>
+                  )}
                   {allDead && (
                     <p className="text-sm text-ash mt-1.5">
                       Read the call aloud anyway and pause, so nobody learns this role is gone.
@@ -410,6 +499,22 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
 
                   {currentNightRole === 'thief' && !allDead && (
                     <div className="mt-3 pt-3 border-t border-hairline flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setShown({
+                            heading: 'The spare cards',
+                            cards: gm.spareCards.map((c) => ({
+                              role: c,
+                              caption: ROLES[c].name,
+                            })),
+                          })
+                        }
+                        className="h-11 px-3 rounded-lg bg-amberlamp text-obsidian text-sm font-semibold flex items-center gap-1.5"
+                      >
+                        <Smartphone aria-hidden="true" className="w-4 h-4" />
+                        Show the Thief
+                      </button>
                       {gm.spareCards.map((c, idx) => (
                         <button
                           key={`${c}-${idx}`}
@@ -421,7 +526,7 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                           Take {ROLES[c].name}
                         </button>
                       ))}
-                      {!gm.spareCards.every((c) => c === 'werewolf') && (
+                      {!gm.spareCards.every((c) => c === 'werewolf') && !noWolfDealt && (
                         <button
                           type="button"
                           onClick={() => onGmAction({ type: 'NEXT_NIGHT_STEP' })}
@@ -429,6 +534,11 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                         >
                           Keep the Thief card
                         </button>
+                      )}
+                      {noWolfDealt && (
+                        <p className="w-full text-sm text-amberlamp">
+                          No Werewolf was dealt, so the Thief must take the Werewolf card.
+                        </p>
                       )}
                     </div>
                   )}
@@ -451,6 +561,24 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                             : `the ${ROLES[seerTarget.role].name} (Village)`}
                         </strong>
                       </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setShown({
+                            heading: seerTarget.name,
+                            cards: [
+                              {
+                                role: seerTarget.role,
+                                caption: ROLES[seerTarget.role].name,
+                              },
+                            ],
+                          })
+                        }
+                        className="ml-auto h-10 px-3 rounded-lg bg-amberlamp text-obsidian text-sm font-semibold flex items-center gap-1.5 shrink-0"
+                      >
+                        <Smartphone aria-hidden="true" className="w-4 h-4" />
+                        Show the Seer
+                      </button>
                     </p>
                   )}
 
@@ -500,7 +628,11 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                         <p>
                           Werewolf victim:{' '}
                           <strong className={wolfVictim && !shieldedVictim ? 'text-crimson-ink' : 'text-parchment'}>
-                            {!wolfVictim ? 'none' : shieldedVictim ? `none (the Defender saved ${wolfVictim.name})` : wolfVictim.name}
+                            {!wolfVictim
+                              ? 'none'
+                              : shieldedVictim
+                                ? `none (the Defender saved ${wolfVictim.name})`
+                                : wolfVictim.name}
                           </strong>
                         </p>
                         <button
@@ -515,7 +647,11 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                           }`}
                         >
                           {pn.witchHealed && <Check className="w-3.5 h-3.5" />}
-                          {gm.witchPotions.healUsed ? 'Heal potion used' : pn.witchHealed ? 'Healing' : 'Use heal potion'}
+                          {gm.witchPotions.healUsed
+                            ? 'Heal potion used'
+                            : pn.witchHealed
+                              ? 'Healing'
+                              : 'Use heal potion'}
                         </button>
                       </div>
                       <div className="flex items-center justify-between gap-2 min-h-10">
@@ -525,14 +661,19 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                             {gm.witchPotions.poisonUsed
                               ? 'already used'
                               : poisonVictim
-                              ? `on ${poisonVictim.name}`
-                              : 'tap Poison on a player below'}
+                                ? `on ${poisonVictim.name}`
+                                : 'tap Poison on a player below'}
                           </span>
                         </p>
                         {pn.witchPoisonId && (
                           <button
                             type="button"
-                            onClick={() => onGmAction({ type: 'WITCH_SET_POISON', playerId: null })}
+                            onClick={() =>
+                              onGmAction({
+                                type: 'WITCH_SET_POISON',
+                                playerId: null,
+                              })
+                            }
                             className="h-10 px-3 rounded-lg text-sm font-medium text-plum-ink hover:bg-plum/15"
                           >
                             Clear poison
@@ -573,7 +714,10 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
               </p>
               {!fromVote && state.dawnSummary.length > 0 && (
                 <div className="pt-2 space-y-1">
-                  <h3 className="text-sm font-semibold text-ash">Announce last night's deaths first</h3>
+                  <h3 className="text-sm font-semibold text-ash">
+                    “The sun rises. Everyone, open your eyes.” Name the dead and turn their cards over. Keep how they
+                    died to yourself.
+                  </h3>
                   {deathList}
                 </div>
               )}
@@ -593,6 +737,11 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
           </h2>
           <div className="space-y-1.5">
             <h3 className="text-sm font-semibold text-ash">Last night</h3>
+            {state.dawnSummary.length > 0 && (
+              <p className="text-sm text-ash">
+                Read only the names and their cards. The causes are for you: players see just who died.
+              </p>
+            )}
             {state.dawnSummary.length > 0 ? (
               deathList
             ) : (
@@ -627,7 +776,8 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
           const isCupidPick = state.phase === 'NIGHT' && pn.cupidPicked.includes(p.id);
           const isInspected = state.phase === 'NIGHT' && pn.seerCheckedId === p.id;
           const isWard = state.phase === 'NIGHT' && pn.defenderProtectedId === p.id;
-          const wakesNow = p.alive && currentNightRole !== null && p.role === currentNightRole;
+          const wakesNow = wakes(p);
+          const canAct = state.phase === 'NIGHT' && !stepDead;
           const looked = state.peekedIds.includes(p.id);
           return (
             <li
@@ -636,12 +786,12 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                 !p.alive
                   ? 'bg-obsidian border-hairline'
                   : isWolfTarget
-                  ? 'bg-crimson/5 border-crimson'
-                  : isPoisonTarget
-                  ? 'bg-plum/5 border-plum'
-                  : wakesNow
-                  ? 'bg-slateink border-amberlamp/60'
-                  : 'bg-slateink border-hairline'
+                    ? 'bg-crimson/5 border-crimson'
+                    : isPoisonTarget
+                      ? 'bg-plum/5 border-plum'
+                      : wakesNow
+                        ? 'bg-slateink border-amberlamp/60'
+                        : 'bg-slateink border-hairline'
               }`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
@@ -695,7 +845,7 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                       {looked ? 'Looked' : 'Not yet'}
                     </span>
                   )}
-                  {state.phase === 'NIGHT' && currentNightRole === 'cupid' && (
+                  {canAct && currentNightRole === 'cupid' && (
                     <button
                       type="button"
                       aria-pressed={isCupidPick}
@@ -710,7 +860,7 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                       {isCupidPick ? 'Linked' : 'Link'}
                     </button>
                   )}
-                  {state.phase === 'NIGHT' && currentNightRole === 'seer' && p.role !== 'seer' && (
+                  {canAct && currentNightRole === 'seer' && p.role !== 'seer' && (
                     <button
                       type="button"
                       aria-pressed={isInspected}
@@ -725,7 +875,7 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                       {isInspected ? 'Inspected' : 'Inspect'}
                     </button>
                   )}
-                  {state.phase === 'NIGHT' && currentNightRole === 'defender' && (
+                  {canAct && currentNightRole === 'defender' && (
                     <button
                       type="button"
                       aria-pressed={isWard}
@@ -741,7 +891,7 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                       {p.id === gm.lastProtectedId ? 'Last night' : isWard ? 'Protected' : 'Protect'}
                     </button>
                   )}
-                  {state.phase === 'NIGHT' && currentNightRole === 'werewolf' && p.role !== 'werewolf' && (
+                  {canAct && currentNightRole === 'werewolf' && p.role !== 'werewolf' && (
                     <button
                       type="button"
                       aria-pressed={isWolfTarget}
@@ -756,11 +906,16 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                       Target
                     </button>
                   )}
-                  {state.phase === 'NIGHT' && currentNightRole === 'witch' && !gm.witchPotions.poisonUsed && (
+                  {canAct && currentNightRole === 'witch' && !gm.witchPotions.poisonUsed && (
                     <button
                       type="button"
                       aria-pressed={isPoisonTarget}
-                      onClick={() => onGmAction({ type: 'WITCH_SET_POISON', playerId: p.id })}
+                      onClick={() =>
+                        onGmAction({
+                          type: 'WITCH_SET_POISON',
+                          playerId: p.id,
+                        })
+                      }
                       className={`${chip} ${
                         isPoisonTarget
                           ? 'bg-plum-deep text-parchment border-plum-deep'
@@ -782,13 +937,19 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                                 detail: `${p.name}'s card is revealed to everyone.`,
                                 confirmLabel: `Shoot ${p.name}`,
                                 tone: 'crimson',
-                                action: { type: 'RESOLVE_CHAIN', targetId: p.id },
+                                action: {
+                                  type: 'RESOLVE_CHAIN',
+                                  targetId: p.id,
+                                },
                               }
                             : {
                                 title: `Make ${p.name} Captain?`,
                                 confirmLabel: `Make ${p.name} Captain`,
                                 tone: 'amber',
-                                action: { type: 'RESOLVE_CHAIN', targetId: p.id },
+                                action: {
+                                  type: 'RESOLVE_CHAIN',
+                                  targetId: p.id,
+                                },
                               }
                         )
                       }
@@ -852,6 +1013,46 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
         </div>
       )}
 
+      {/* Full-screen card to turn toward one player; nothing else of the console shows. */}
+      {shown &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Showing ${shown.heading}`}
+            className="fixed inset-0 z-50 bg-black flex flex-col items-center justify-center gap-6 p-6"
+            onClick={() => setShown(null)}
+          >
+            <p className="font-serif text-2xl font-semibold text-parchment text-center">{shown.heading}</p>
+            <div className="flex gap-4 justify-center">
+              {shown.cards.map((c, i) => (
+                <figure key={i} className="text-center space-y-2">
+                  <img
+                    src={ROLES[c.role].img}
+                    alt=""
+                    className={`${shown.cards.length > 1 ? 'w-36' : 'w-56'} aspect-[3/4] rounded-xl object-cover border border-hairline`}
+                  />
+                  <figcaption
+                    className={`font-serif text-xl font-semibold ${c.role === 'werewolf' ? 'text-crimson-ink' : 'text-parchment'}`}
+                  >
+                    {c.caption}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+            <button
+              type="button"
+              autoFocus
+              onClick={() => setShown(null)}
+              className="h-12 px-6 rounded-xl bg-slateink border border-hairline text-sm font-medium text-parchment flex items-center gap-2"
+            >
+              <X aria-hidden="true" className="w-4 h-4" />
+              Done
+            </button>
+          </div>,
+          document.body
+        )}
+
       {/* Bottom bar: a pending confirmation, or at night the step's primary action under the thumb. */}
       {bottomBarVisible && (
         <div
@@ -913,7 +1114,9 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                       <span className="font-mono text-amberlamp tabular-nums">
                         {gm.nightStepIndex + 1}/{gm.nightQueue.length}
                       </span>{' '}
-                      <span className="text-parchment font-medium">{ROLES[currentNightRole].name}</span>
+                      <span className="text-parchment font-medium">
+                        {stepInfo(currentNightRole, gm.witchPotions).name}
+                      </span>
                     </p>
                     {seatRequestCount > 0 && (
                       <button

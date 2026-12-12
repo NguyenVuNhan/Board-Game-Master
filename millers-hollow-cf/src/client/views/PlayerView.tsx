@@ -158,12 +158,16 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
       )}
 
       {(state.phase === 'DAY_DEBATE' || (state.phase === 'DAWN_RESOLVE' && !fromVote)) && (
-        <section aria-labelledby="last-night" className="bg-slateink border border-hairline rounded-xl p-3.5 space-y-1.5">
-          <h2 id="last-night" className="text-sm font-semibold text-ash">
+        <section
+          aria-labelledby="last-night"
+          className="bg-slateink border border-hairline rounded-xl overflow-hidden space-y-1.5 pb-3.5"
+        >
+          <img src="/cards/dawn-banner.webp" alt="" className="w-full h-24 object-cover" />
+          <h2 id="last-night" className="text-sm font-semibold text-ash px-3.5 pt-2">
             Last night
           </h2>
           {state.dawnSummary.length > 0 ? (
-            <ul className="space-y-1">
+            <ul className="space-y-1 px-3.5">
               {state.dawnSummary.map((line, i) => (
                 <li key={i} className="text-sm text-crimson-ink font-medium flex items-center gap-2">
                   <Skull aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
@@ -172,8 +176,25 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-sage-ink font-medium">A peaceful night. Nobody died.</p>
+            <p className="text-sm text-sage-ink font-medium px-3.5">A peaceful night. Nobody died.</p>
           )}
+        </section>
+      )}
+
+      {!me.alive && (
+        <section
+          aria-labelledby="you-died"
+          className="bg-slateink border border-crimson/40 rounded-xl p-3.5 flex items-center gap-3.5"
+        >
+          <img src="/cards/death-card.webp" alt="" className="w-20 aspect-[3/4] rounded-lg object-cover shrink-0" />
+          <div className="space-y-1">
+            <h2 id="you-died" className="font-serif text-lg font-semibold text-parchment">
+              You have died
+            </h2>
+            <p className="text-sm text-ash">
+              Your card is face up for everyone. Stay at the table, but no more words, hints or votes.
+            </p>
+          </div>
         </section>
       )}
 

@@ -185,6 +185,17 @@ export const DEFAULT_DECK_CONFIG: DeckConfig = {
   thief: false,
 };
 
+/**
+ * The box's guidance: 2 Werewolves for 8–11 players, 3 for 12–17, 4 for 18.
+ * Below 8 (outside the official range) a single wolf keeps the pack from starting level with the village.
+ */
+export function recommendedWolves(playerCount: number) {
+  if (playerCount <= 7) return 1;
+  if (playerCount <= 11) return 2;
+  if (playerCount <= 17) return 3;
+  return 4;
+}
+
 export function computeDeckAndBalance(playerCount: number, cfg: DeckConfig) {
   const cards: RoleId[] = [];
   for (let i = 0; i < cfg.werewolf; i++) cards.push('werewolf');

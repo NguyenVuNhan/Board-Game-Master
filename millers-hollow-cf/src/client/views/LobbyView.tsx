@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Check, Info, Minus, Plus, QrCode, Shuffle, X } from 'lucide-react';
-import { computeDeckAndBalance, ROLES } from '../../shared/roles';
+import { computeDeckAndBalance, recommendedWolves, ROLES } from '../../shared/roles';
 import type { DeckConfig, GmAction, ProjectedRoomState, RoleId } from '../../shared/types';
 
 interface LobbyViewProps {
@@ -59,6 +59,11 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
       : deck.tone === 'amber'
       ? 'text-amberlamp'
       : 'text-sage-ink';
+
+  const suggestedWolves = recommendedWolves(players.length);
+  const wolves = state.deckConfig.werewolf;
+  // Wolves level with the village at the deal means the game is decided before it starts.
+  const startsLevel = !tooFew && wolves * 2 >= players.length;
 
   const updateDeck = (patch: Partial<DeckConfig>) => {
     onGmAction({ type: 'CONFIGURE_DECK', deckConfig: { ...state.deckConfig, ...patch } });
@@ -238,6 +243,26 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
               )}
             </div>
           </div>
+
+          {!tooFew && (wolves !== suggestedWolves || startsLevel) && (
+            <div className="-mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+              <p className={startsLevel ? 'text-crimson-ink' : 'text-ash'}>
+                {startsLevel
+                  ? `${wolves} Werewolves against ${players.length - wolves} villagers: the pack starts level with the village. `
+                  : ''}
+                Suggested for {players.length} players: {suggestedWolves} {suggestedWolves === 1 ? 'Werewolf' : 'Werewolves'}.
+              </p>
+              {isHost && wolves !== suggestedWolves && (
+                <button
+                  type="button"
+                  onClick={() => updateDeck({ werewolf: suggestedWolves })}
+                  className="h-10 px-3 rounded-lg bg-obsidian border border-hairline hover:border-amberlamp/50 text-sm text-parchment shrink-0"
+                >
+                  Use {suggestedWolves}
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Special Roles */}
           <ul className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-4 divide-y divide-hairline sm:divide-y-0">

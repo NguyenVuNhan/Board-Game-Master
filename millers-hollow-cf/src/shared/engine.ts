@@ -1,5 +1,5 @@
 import { computeDeckAndBalance, DEFAULT_DECK_CONFIG, NIGHT_1_ORDER, NIGHT_N_ORDER, ROLES } from './roles';
-import type { GmAction, PendingNightActions, Player, RoleId, RoomState } from './types';
+import type { GmAction, NightStep, PendingNightActions, Player, RoleId, RoomState } from './types';
 
 export function freshPendingNight(): PendingNightActions {
   return {
@@ -50,10 +50,28 @@ export function fisherYates<T>(items: T[], rng: () => number = Math.random): T[]
   return arr;
 }
 
-export function buildNightQueue(players: Player[], round: number): RoleId[] {
+export function buildNightQueue(players: Player[], round: number): NightStep[] {
   const order = round === 1 ? NIGHT_1_ORDER : NIGHT_N_ORDER;
   const presentRoles = new Set(players.map((p) => p.role));
-  return order.filter((r) => presentRoles.has(r));
+  const queue: NightStep[] = [];
+  for (const r of order) {
+    if (!presentRoles.has(r)) continue;
+    queue.push(r);
+    // Right after Cupid, the two Lovers open their eyes to learn who they are bound to.
+    if (r === 'cupid') queue.push('lovers');
+  }
+  return queue;
+}
+
+/** A role acts at night only while someone holding it is alive; a dead role's call is a bluff. */
+function roleAlive(state: RoomState, role: RoleId) {
+  return state.players.some((p) => !p.isHost && p.alive && p.role === role);
+}
+
+function notTonight(state: RoomState, role: RoleId): string | null {
+  if (state.phase !== 'NIGHT') return 'Not in Night phase.';
+  if (!roleAlive(state, role)) return `The ${ROLES[role].name} is dead and can no longer act.`;
+  return null;
 }
 
 /** True once the pack can no longer be outvoted: living wolves equal or outnumber everyone else. */
@@ -68,6 +86,13 @@ export function evaluateWinner(state: RoomState): RoomState['winner'] {
   const wolves = alive.filter((p) => p.role === 'werewolf');
   const nonWolves = alive.filter((p) => p.role !== 'werewolf');
 
+  if (alive.length === 0) {
+    return {
+      team: 'NOBODY',
+      title: 'Nobody Is Left in the Hollow',
+      reason: 'The last villagers and the last Werewolves fell together. No side survives to claim the village.',
+    };
+  }
   // 1. Mixed-team Lovers take precedence if only 2 remain and are linked
   if (alive.length === 2 && alive[0].loverId === alive[1].id) {
     const mixed = (alive[0].role === 'werewolf') !== (alive[1].role === 'werewolf');
@@ -154,6 +179,7 @@ function advanceToNextNight(state: RoomState) {
   state.nightStepIndex = 0;
   state.pendingNight = freshPendingNight();
   state.dawnSummary = [];
+  state.dawnDeadIds = [];
   state.timer.running = false;
   state.timer.endsAtMs = null;
 }
@@ -219,6 +245,7 @@ export function applyGmAction(
       state.pendingResolutions = [];
       delete state.chainOrigin;
       state.dawnSummary = [];
+      state.dawnDeadIds = [];
       state.winner = null;
       // Also used to restart mid-game: a fresh deal must not inherit a running clock.
       state.timer.running = false;
@@ -264,12 +291,14 @@ export function applyGmAction(
       delete state.captainSettled;
       delete state.lastProtectedId;
       state.dawnSummary = [];
+      delete state.dawnDeadIds;
       state.winner = null;
       state.chronicle = [];
       return { nextState: state };
     }
 
     case 'THIEF_SWAP': {
+      if (state.phase !== 'NIGHT') return { nextState: prevState, error: 'Not in Night phase.' };
       const thief = state.players.find((p) => !p.isHost && p.role === 'thief');
       const chosen = state.spareCards[action.spareIndex];
       if (!thief || !chosen) return { nextState: prevState, error: 'Invalid Thief swap.' };
@@ -288,6 +317,10 @@ export function applyGmAction(
     }
 
     case 'CUPID_TOGGLE': {
+      const blocked = notTonight(state, 'cupid');
+      if (blocked) return { nextState: prevState, error: blocked };
+      const target = getPlayer(state, action.playerId);
+      if (!target || !target.alive || target.isHost) return { nextState: prevState, error: 'Pick a living player.' };
       const picked = state.pendingNight.cupidPicked;
       const existing = picked.indexOf(action.playerId);
       if (existing >= 0) picked.splice(existing, 1);
@@ -300,19 +333,17 @@ export function applyGmAction(
         const a = getPlayer(state, picked[0]);
         const b = getPlayer(state, picked[1]);
         if (a && b) {
+          // The chronicle line is written once, when the GM moves past Cupid.
           a.loverId = b.id;
           b.loverId = a.id;
-          state.chronicle.push({
-            round: state.round,
-            phase: 'NIGHT',
-            text: `Cupid bound ${a.name} and ${b.name} as Lovers.`,
-          });
         }
       }
       return { nextState: state };
     }
 
     case 'SEER_INSPECT': {
+      const blocked = notTonight(state, 'seer');
+      if (blocked) return { nextState: prevState, error: blocked };
       const target = getPlayer(state, action.playerId);
       if (!target || !target.alive || target.isHost) return { nextState: prevState, error: 'Pick a living player.' };
       if (target.role === 'seer') return { nextState: prevState, error: 'The Seer already knows their own card.' };
@@ -321,6 +352,8 @@ export function applyGmAction(
     }
 
     case 'WOLF_TARGET': {
+      const blocked = notTonight(state, 'werewolf');
+      if (blocked) return { nextState: prevState, error: blocked };
       const prey = getPlayer(state, action.playerId);
       if (!prey || !prey.alive || prey.isHost) return { nextState: prevState, error: 'Pick a living player.' };
       if (prey.role === 'werewolf') return { nextState: prevState, error: 'The pack never hunts its own.' };
@@ -330,6 +363,7 @@ export function applyGmAction(
     }
 
     case 'TOGGLE_LITTLE_GIRL_CAUGHT': {
+      if (state.phase !== 'NIGHT') return { nextState: prevState, error: 'Not in Night phase.' };
       const lg = state.players.find((p) => !p.isHost && p.alive && p.role === 'little_girl');
       if (!lg) return { nextState: prevState, error: 'Little Girl is not alive.' };
       state.pendingNight.littleGirlCaught = !state.pendingNight.littleGirlCaught;
@@ -338,9 +372,14 @@ export function applyGmAction(
     }
 
     case 'WITCH_TOGGLE_HEAL': {
+      const blocked = notTonight(state, 'witch');
+      if (blocked) return { nextState: prevState, error: blocked };
       if (state.witchPotions.healUsed) return { nextState: prevState, error: 'Heal potion already used.' };
       if (!state.pendingNight.wolfTargetId) return { nextState: prevState, error: 'No werewolf target to heal.' };
-      if (state.pendingNight.defenderProtectedId === state.pendingNight.wolfTargetId) {
+      if (
+        state.pendingNight.defenderProtectedId === state.pendingNight.wolfTargetId &&
+        !state.pendingNight.littleGirlCaught
+      ) {
         return { nextState: prevState, error: 'Nobody to heal: the Defender already protected the victim.' };
       }
       state.pendingNight.witchHealed = !state.pendingNight.witchHealed;
@@ -348,6 +387,12 @@ export function applyGmAction(
     }
 
     case 'WITCH_SET_POISON': {
+      if (action.playerId !== null) {
+        const blocked = notTonight(state, 'witch');
+        if (blocked) return { nextState: prevState, error: blocked };
+        const target = getPlayer(state, action.playerId);
+        if (!target || !target.alive || target.isHost) return { nextState: prevState, error: 'Pick a living player.' };
+      }
       if (state.witchPotions.poisonUsed && action.playerId !== null) {
         return { nextState: prevState, error: 'Poison potion already used.' };
       }
@@ -356,6 +401,8 @@ export function applyGmAction(
     }
 
     case 'DEFENDER_PROTECT': {
+      const blocked = notTonight(state, 'defender');
+      if (blocked) return { nextState: prevState, error: blocked };
       const ward = getPlayer(state, action.playerId);
       if (!ward || !ward.alive || ward.isHost) return { nextState: prevState, error: 'Pick a living player.' };
       if (ward.id === state.lastProtectedId) {
@@ -379,6 +426,29 @@ export function applyGmAction(
           nextState: prevState,
           error: 'Both spare cards are Werewolves — Thief must swap into a Werewolf.',
         };
+      }
+      // With the only Werewolf card left among the spares, the game has no pack: the Thief takes it.
+      if (
+        currentRole === 'thief' &&
+        roleAlive(state, 'thief') &&
+        !roleAlive(state, 'werewolf') &&
+        state.spareCards.includes('werewolf')
+      ) {
+        return {
+          nextState: prevState,
+          error: 'No Werewolf was dealt. The Thief must take the Werewolf card.',
+        };
+      }
+
+      if (currentRole === 'cupid') {
+        const [a, b] = state.pendingNight.cupidPicked.map((id) => getPlayer(state, id));
+        if (a && b && !state.chronicle.some((e) => e.text.startsWith('Cupid bound '))) {
+          state.chronicle.push({
+            round: state.round,
+            phase: 'NIGHT',
+            text: `Cupid bound ${a.name} and ${b.name} as Lovers.`,
+          });
+        }
       }
 
       if (currentRole === 'seer' && state.pendingNight.seerCheckedId) {
@@ -411,7 +481,9 @@ export function applyGmAction(
       // Resolve Dawn
       const victims: Array<{ id: string; cause: string }> = [];
       const pn = state.pendingNight;
-      const shielded = Boolean(pn.wolfTargetId) && pn.defenderProtectedId === pn.wolfTargetId;
+      // The Defender's shield never covers a Little Girl caught peeking.
+      const shielded =
+        Boolean(pn.wolfTargetId) && pn.defenderProtectedId === pn.wolfTargetId && !pn.littleGirlCaught;
       if (pn.defenderProtectedId) {
         const ward = getPlayer(state, pn.defenderProtectedId);
         if (ward) {
@@ -450,6 +522,7 @@ export function applyGmAction(
 
       const dead = eliminatePlayers(state, victims);
       state.dawnSummary = dead.map((d) => `${d.player.name} (${ROLES[d.player.role].name}) — ${d.cause}`);
+      state.dawnDeadIds = dead.map((d) => d.player.id);
 
       if (state.pendingResolutions.length > 0) {
         state.phase = 'DAWN_RESOLVE';
@@ -477,9 +550,10 @@ export function applyGmAction(
         const dead = eliminatePlayers(state, [{ id: target.id, cause: 'shot by the Hunter' }]);
         // After a vote the shot belongs to the day, not to "last night".
         if (!fromVote) {
-          dead.forEach((d) =>
-            state.dawnSummary.push(`${d.player.name} (${ROLES[d.player.role].name}) — ${d.cause}`)
-          );
+          dead.forEach((d) => {
+            state.dawnSummary.push(`${d.player.name} (${ROLES[d.player.role].name}) — ${d.cause}`);
+            state.dawnDeadIds = [...(state.dawnDeadIds ?? []), d.player.id];
+          });
         }
       } else if (res.type === 'CAPTAIN_SUCCESSION') {
         state.players.forEach((p) => {

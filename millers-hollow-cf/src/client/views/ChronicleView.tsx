@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Heart, Moon, PawPrint, Sun } from 'lucide-react';
+import { Heart, Moon, PawPrint, Skull, Sun } from 'lucide-react';
 import { ROLES } from '../../shared/roles';
 import type { ChronicleEntry, GmAction, ProjectedRoomState, RoleId, Team } from '../../shared/types';
 
@@ -53,9 +53,23 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
   const me = state.playerView?.me ?? null;
   const myEntry = me ? cast.find((c) => c.id === me.id) : undefined;
 
-  const WinIcon = winner.team === 'WEREWOLF' ? PawPrint : winner.team === 'LOVERS' ? Heart : Sun;
+  const WinIcon =
+    winner.team === 'WEREWOLF' ? PawPrint : winner.team === 'LOVERS' ? Heart : winner.team === 'NOBODY' ? Skull : Sun;
   const winTone =
-    winner.team === 'WEREWOLF' ? 'text-crimson-ink' : winner.team === 'LOVERS' ? 'text-plum-ink' : 'text-amberlamp';
+    winner.team === 'WEREWOLF' || winner.team === 'NOBODY'
+      ? 'text-crimson-ink'
+      : winner.team === 'LOVERS'
+      ? 'text-plum-ink'
+      : 'text-amberlamp';
+
+  const winArt =
+    winner.team === 'WEREWOLF'
+      ? '/cards/pack-victory.webp'
+      : winner.team === 'VILLAGER'
+      ? '/cards/village-victory.webp'
+      : winner.team === 'NOBODY'
+      ? '/cards/death-card.webp'
+      : null;
 
   const sides: Array<{ title: string; members: typeof cast }> = [
     { title: 'The pack', members: cast.filter((c) => c.role === 'werewolf') },
@@ -65,6 +79,13 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
   return (
     <div className="max-w-2xl mx-auto space-y-8">
       <header className="bg-slateink border border-amberlamp/50 rounded-2xl p-6 text-center space-y-3">
+        {winArt && (
+          <img
+            src={winArt}
+            alt=""
+            className="w-full max-w-xs mx-auto aspect-[3/4] max-h-80 rounded-xl object-cover border border-hairline"
+          />
+        )}
         <WinIcon aria-hidden="true" className={`w-8 h-8 mx-auto ${winTone}`} />
         <h1 className="font-serif text-2xl sm:text-3xl font-bold text-parchment">{winner.title}</h1>
         <p className="text-base text-ash">{winner.reason}</p>
