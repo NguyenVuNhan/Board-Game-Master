@@ -7,6 +7,7 @@ import {
   Crown,
   Heart,
   Moon,
+  RotateCcw,
   Shield,
   Skull,
   Smartphone,
@@ -243,6 +244,23 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
               <Undo2 className="w-3.5 h-3.5" />
               Undo
               {gm.undoDepth > 0 && <span className="font-mono text-ash tabular-nums">{gm.undoDepth}</span>}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setPending({
+                  title: 'Restart with new roles?',
+                  detail:
+                    'Everyone gets a new card from the same deck and the game starts again from the deal. This game is lost, and every player sees the reset.',
+                  confirmLabel: 'Deal new cards',
+                  tone: 'crimson',
+                  action: { type: 'START_GAME' },
+                })
+              }
+              className="h-10 px-3 rounded-lg bg-obsidian border border-hairline hover:border-crimson/60 text-sm text-parchment flex items-center gap-1.5 transition"
+            >
+              <RotateCcw aria-hidden="true" className="w-3.5 h-3.5" />
+              Restart
             </button>
             {gm.recoveryCode && (
               <button

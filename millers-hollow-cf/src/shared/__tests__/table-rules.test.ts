@@ -66,3 +66,38 @@ describe('game over', () => {
     expect(projectStateFor(s, 'w1').playerView!.roster.filter((p) => p.revealedLover)).toHaveLength(2);
   });
 });
+
+describe('restart', () => {
+  it('re-deals every role mid-game and starts over from the deal', () => {
+    const s0 = table();
+    s0.deckConfig = { werewolf: 2, seer: true, witch: false, hunter: false, cupid: false, little_girl: false, thief: false };
+    // A deterministic deal, then a game in progress.
+    let rolls = 0;
+    const rngA = () => [0.1, 0.7, 0.3, 0.9, 0.5][rolls++ % 5];
+    const dealt = applyGmAction(s0, { type: 'START_GAME' }, rngA).nextState;
+    const midGame = structuredClone(dealt);
+    midGame.phase = 'DAY_DEBATE';
+    midGame.round = 3;
+    midGame.players[1].alive = false;
+    midGame.witchPotions = { healUsed: true, poisonUsed: true };
+    midGame.timer.running = true;
+    midGame.timer.endsAtMs = Date.now() + 60_000;
+    midGame.lastProtectedId = 'v1';
+    midGame.chronicle.push({ round: 3, phase: 'DAY', text: 'Something happened.' });
+
+    rolls = 0;
+    const rngB = () => [0.9, 0.1, 0.8, 0.2, 0.6][rolls++ % 5];
+    const restarted = applyGmAction(midGame, { type: 'START_GAME' }, rngB).nextState;
+    expect(restarted.phase).toBe('DEAL');
+    expect(restarted.round).toBe(1);
+    expect(restarted.players.filter((p) => !p.isHost).every((p) => p.alive)).toBe(true);
+    expect(restarted.witchPotions).toEqual({ healUsed: false, poisonUsed: false });
+    expect(restarted.timer.running).toBe(false);
+    expect(restarted.lastProtectedId).toBeUndefined();
+    expect(restarted.chronicle).toHaveLength(1);
+    // Same deck, same seats, new roles.
+    const roles = (s: RoomState) => s.players.filter((p) => !p.isHost).map((p) => p.role);
+    expect([...roles(restarted)].sort()).toEqual([...roles(dealt)].sort());
+    expect(roles(restarted)).not.toEqual(roles(dealt));
+  });
+});

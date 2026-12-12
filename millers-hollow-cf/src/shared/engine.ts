@@ -213,6 +213,10 @@ export function applyGmAction(
       delete state.chainOrigin;
       state.dawnSummary = [];
       state.winner = null;
+      // Also used to restart mid-game: a fresh deal must not inherit a running clock.
+      state.timer.running = false;
+      state.timer.endsAtMs = null;
+      state.timer.remainingSeconds = state.timer.baseSeconds;
       state.chronicle = [
         { round: 1, phase: 'SETUP', text: `Roles dealt to ${activePlayers.length} players.` },
       ];
