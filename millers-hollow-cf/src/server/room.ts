@@ -1,6 +1,6 @@
 import { Server, type Connection } from 'partyserver';
 import { applyGmAction, createInitialRoomState } from '../shared/engine';
-import { projectStateFor } from '../shared/projection';
+import { projectStateFor, type HostExtras } from '../shared/projection';
 import type { ClientMsg, RoomState, SeatRequest, ServerMsg } from '../shared/types';
 import type { Env } from './index';
 
@@ -14,6 +14,14 @@ interface ConnAttachment {
 }
 
 const IDLE_PURGE_MS = 6 * 60 * 60 * 1000; // 6 hours
+const RECOVERY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const RECOVERY_MAX_FAILS = 10;
+const RECOVERY_WINDOW_MS = 10 * 60 * 1000;
+
+function newRecoveryCode() {
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  return Array.from(bytes, (b) => RECOVERY_ALPHABET[b % RECOVERY_ALPHABET.length]).join('');
+}
 
 export class WerewolfRoom extends Server<Env> {
   static options = { hibernate: true };
@@ -21,6 +29,9 @@ export class WerewolfRoom extends Server<Env> {
   private initialized = false;
   private state!: RoomState;
   private tokens = new Map<string, string>(); // reconnectToken -> playerId
+  /** Kept outside RoomState so undo can never roll it back to a code that was already used. */
+  private recoveryCode: string | null = null;
+  private recoveryFails: number[] = [];
 
   private ensureInit() {
     if (this.initialized) return;
@@ -36,7 +47,15 @@ export class WerewolfRoom extends Server<Env> {
         seq INTEGER PRIMARY KEY AUTOINCREMENT,
         prev_state_json TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS room_secret (
+        k TEXT PRIMARY KEY,
+        v TEXT NOT NULL
+      );
     `);
+    const secret = sql.exec("SELECT v FROM room_secret WHERE k = 'gm_recovery'").toArray()[0] as
+      | { v: string }
+      | undefined;
+    this.recoveryCode = secret?.v ?? null;
 
     const row = sql.exec('SELECT state_json, tokens_json FROM room_meta WHERE id = 1').toArray()[0] as
       | { state_json: string; tokens_json: string }
@@ -50,7 +69,17 @@ export class WerewolfRoom extends Server<Env> {
       this.state = createInitialRoomState(this.name.toUpperCase());
       this.saveMeta();
     }
+    // Rooms created before recovery codes existed get one on first load.
+    if (this.state.hostId && !this.recoveryCode) this.rotateRecoveryCode();
     this.initialized = true;
+  }
+
+  private rotateRecoveryCode() {
+    this.recoveryCode = newRecoveryCode();
+    this.ctx.storage.sql.exec(
+      "INSERT INTO room_secret (k, v) VALUES ('gm_recovery', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v",
+      this.recoveryCode
+    );
   }
 
   private saveMeta() {
@@ -131,8 +160,11 @@ export class WerewolfRoom extends Server<Env> {
       if (conn.id === except?.id) continue;
       const att = this.attachmentOf(conn);
       if (!att?.playerId) continue;
-      const forHost = att.playerId === this.state.hostId ? requests : [];
-      this.send(conn, { type: 'STATE', state: projectStateFor(this.state, att.playerId, forHost) });
+      const extras: HostExtras | undefined =
+        att.playerId === this.state.hostId
+          ? { seatRequests: requests, recoveryCode: this.recoveryCode }
+          : undefined;
+      this.send(conn, { type: 'STATE', state: projectStateFor(this.state, att.playerId, extras) });
     }
   }
 
@@ -205,7 +237,8 @@ export class WerewolfRoom extends Server<Env> {
     }
 
     if (msg.type === 'JOIN') {
-      this.handleJoin(sender, msg.name, msg.reconnectToken);
+      if (msg.recoveryCode) this.recoverHost(sender, msg.recoveryCode);
+      else this.handleJoin(sender, msg.name, msg.reconnectToken);
       return;
     }
 
@@ -358,7 +391,10 @@ export class WerewolfRoom extends Server<Env> {
     const playerId = crypto.randomUUID();
     const token = crypto.randomUUID();
     const isHost = this.state.hostId === null;
-    if (isHost) this.state.hostId = playerId;
+    if (isHost) {
+      this.state.hostId = playerId;
+      this.rotateRecoveryCode();
+    }
 
     this.state.players.push({
       id: playerId,
@@ -375,6 +411,52 @@ export class WerewolfRoom extends Server<Env> {
     sender.serializeAttachment({ playerId } satisfies ConnAttachment);
     this.saveMeta();
     this.send(sender, { type: 'SESSION', playerId, reconnectToken: token, isHost });
+    this.broadcastProjected();
+  }
+
+  /** A new device proves it is the GM with the recovery code; the old device loses the host seat. */
+  private recoverHost(sender: Connection, rawCode: string) {
+    const now = Date.now();
+    this.recoveryFails = this.recoveryFails.filter((t) => now - t < RECOVERY_WINDOW_MS);
+    if (this.recoveryFails.length >= RECOVERY_MAX_FAILS) {
+      this.send(sender, {
+        type: 'ERROR',
+        code: 'RECOVERY_FAILED',
+        message: 'Too many wrong codes. Wait 10 minutes, then try again.',
+      });
+      return;
+    }
+    const code = rawCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const host = this.state.players.find((p) => p.id === this.state.hostId);
+    if (!host || !this.recoveryCode || code !== this.recoveryCode) {
+      this.recoveryFails.push(now);
+      this.send(sender, {
+        type: 'ERROR',
+        code: 'RECOVERY_FAILED',
+        message: "That code doesn't match. Check the code saved from the GM's old device.",
+      });
+      return;
+    }
+
+    // Retire every other device holding the host seat.
+    for (const [tok, id] of this.tokens) if (id === host.id) this.tokens.delete(tok);
+    for (const conn of this.getConnections()) {
+      if (conn.id !== sender.id && this.attachmentOf(conn)?.playerId === host.id) {
+        conn.serializeAttachment({} satisfies ConnAttachment);
+        this.send(conn, {
+          type: 'ERROR',
+          code: 'HOST_MOVED',
+          message: 'The Game Master seat moved to another device.',
+        });
+      }
+    }
+    const token = crypto.randomUUID();
+    this.tokens.set(token, host.id);
+    host.connected = true;
+    this.rotateRecoveryCode(); // a code works once
+    sender.serializeAttachment({ playerId: host.id } satisfies ConnAttachment);
+    this.saveMeta();
+    this.send(sender, { type: 'SESSION', playerId: host.id, reconnectToken: token, isHost: true });
     this.broadcastProjected();
   }
 

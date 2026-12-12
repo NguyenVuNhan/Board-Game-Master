@@ -1,14 +1,21 @@
-import { Hourglass } from 'lucide-react';
+import { useState } from 'react';
+import { Hourglass, KeyRound } from 'lucide-react';
 
 interface JoinRefusalProps {
   roomCode: string;
   code: string;
   message: string;
+  /** Feedback from a failed recovery-code attempt. */
+  detail?: string;
+  onRecover: (recoveryCode: string) => void;
   onLeave: () => void;
 }
 
 /** What a device sees when the room won't seat it straight away. */
-export function JoinRefusal({ roomCode, code, message, onLeave }: JoinRefusalProps) {
+export function JoinRefusal({ roomCode, code, message, detail, onRecover, onLeave }: JoinRefusalProps) {
+  const [recoveryOpen, setRecoveryOpen] = useState(Boolean(detail));
+  const [recoveryCode, setRecoveryCode] = useState('');
+
   if (code === 'SEAT_REQUESTED') {
     return (
       <div className="max-w-sm mx-auto mt-16 bg-slateink border border-amberlamp/40 rounded-2xl p-6 text-center space-y-4">
@@ -25,6 +32,59 @@ export function JoinRefusal({ roomCode, code, message, onLeave }: JoinRefusalPro
         >
           Cancel
         </button>
+
+        <div className="pt-3 border-t border-hairline text-left">
+          {!recoveryOpen ? (
+            <button
+              type="button"
+              onClick={() => setRecoveryOpen(true)}
+              aria-expanded={false}
+              className="h-10 w-full text-xs font-medium text-amberlamp hover:text-parchment flex items-center justify-center gap-1.5"
+            >
+              <KeyRound aria-hidden="true" className="w-3.5 h-3.5" />
+              I'm the Game Master on a new device
+            </button>
+          ) : (
+            <form
+              className="space-y-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (recoveryCode.trim()) onRecover(recoveryCode);
+              }}
+            >
+              <label htmlFor="recovery-code" className="block text-xs font-medium text-parchment">
+                Recovery code from your old device
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="recovery-code"
+                  value={recoveryCode}
+                  onChange={(e) => setRecoveryCode(e.target.value.toUpperCase())}
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  maxLength={12}
+                  aria-describedby={detail ? 'recovery-error' : undefined}
+                  aria-invalid={Boolean(detail)}
+                  placeholder="8 letters or digits"
+                  className="flex-1 min-w-0 h-11 px-3 rounded-lg bg-obsidian border border-hairline focus:border-amberlamp text-sm font-mono tracking-widest text-parchment placeholder:text-ash placeholder:tracking-normal placeholder:font-sans outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={!recoveryCode.trim()}
+                  className="h-11 px-4 rounded-lg bg-amberlamp text-obsidian text-sm font-semibold hover:brightness-110 disabled:bg-hairline disabled:text-ash disabled:cursor-not-allowed transition"
+                >
+                  Take over
+                </button>
+              </div>
+              {detail && (
+                <p id="recovery-error" role="alert" className="text-xs text-crimson-ink">
+                  {detail}
+                </p>
+              )}
+            </form>
+          )}
+        </div>
       </div>
     );
   }
@@ -34,6 +94,8 @@ export function JoinRefusal({ roomCode, code, message, onLeave }: JoinRefusalPro
       ? `Removed from ${roomCode}`
       : code === 'SEAT_DENIED'
       ? 'Seat request turned down'
+      : code === 'HOST_MOVED'
+      ? 'You are no longer the Game Master here'
       : `Can't join ${roomCode}`;
 
   return (

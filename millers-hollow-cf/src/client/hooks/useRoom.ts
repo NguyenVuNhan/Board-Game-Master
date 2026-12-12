@@ -12,12 +12,24 @@ function sessionKey(roomCode: string) {
   return `mh_session_${roomCode.toUpperCase()}`;
 }
 
+/** A device waiting for the GM to hand it a seat remembers its name, so a refresh keeps it in line. */
+export function pendingKey(roomCode: string) {
+  return `mh_pending_${roomCode.toUpperCase()}`;
+}
+
+export interface JoinRefusalInfo {
+  code: string;
+  message: string;
+  /** A failed recovery-code attempt, shown on the waiting screen without leaving it. */
+  detail?: string;
+}
+
 export function useRoom(roomCode: string | null, playerName: string | null) {
   const [state, setState] = useState<ProjectedRoomState | null>(null);
   const [status, setStatus] = useState<'idle' | 'connecting' | 'connected' | 'reconnecting' | 'error'>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   /** A server refusal before this socket ever received a room state (seat request pending, kicked, room full). */
-  const [joinError, setJoinError] = useState<{ code: string; message: string } | null>(null);
+  const [joinError, setJoinError] = useState<JoinRefusalInfo | null>(null);
   const hasStateRef = useRef(false);
   const socketRef = useRef<PartySocket | null>(null);
 
@@ -65,6 +77,11 @@ export function useRoom(roomCode: string | null, playerName: string | null) {
           // The GM may hand a waiting device its seat: leave the waiting screen.
           setJoinError(null);
           try {
+            localStorage.removeItem(pendingKey(normalizedRoom));
+          } catch {
+            // Ignore storage errors
+          }
+          try {
             localStorage.setItem(
               sessionKey(normalizedRoom),
               JSON.stringify({
@@ -81,8 +98,34 @@ export function useRoom(roomCode: string | null, playerName: string | null) {
           setState(msg.state);
           setErrorMsg(null);
         } else if (msg.type === 'ERROR') {
-          if (hasStateRef.current) setErrorMsg(msg.message);
-          else setJoinError({ code: msg.code, message: msg.message });
+          if (msg.code === 'HOST_MOVED') {
+            // This device no longer holds the GM seat: drop the stale console.
+            hasStateRef.current = false;
+            setState(null);
+            try {
+              localStorage.removeItem(sessionKey(normalizedRoom));
+            } catch {
+              // Ignore storage errors
+            }
+            setJoinError({ code: msg.code, message: msg.message });
+          } else if (msg.code === 'RECOVERY_FAILED') {
+            setJoinError((prev) => ({
+              code: prev?.code ?? 'SEAT_REQUESTED',
+              message: prev?.message ?? '',
+              detail: msg.message,
+            }));
+          } else if (hasStateRef.current) {
+            setErrorMsg(msg.message);
+          } else {
+            if (msg.code === 'SEAT_REQUESTED') {
+              try {
+                localStorage.setItem(pendingKey(normalizedRoom), playerName);
+              } catch {
+                // Ignore storage errors
+              }
+            }
+            setJoinError({ code: msg.code, message: msg.message });
+          }
         }
       } catch {
         // Ignore malformed server message
@@ -117,6 +160,12 @@ export function useRoom(roomCode: string | null, playerName: string | null) {
 
   const sendUndo = useCallback(() => send({ type: 'UNDO' }), [send]);
 
+  /** Claim the GM seat from this device with the recovery code saved from the old one. */
+  const recoverHost = useCallback(
+    (code: string) => send({ type: 'JOIN', name: playerName ?? 'Game Master', recoveryCode: code }),
+    [send, playerName]
+  );
+
   const sendSeatAssign = useCallback(
     (requestId: string, playerId: string) => send({ type: 'SEAT_ASSIGN', requestId, playerId }),
     [send]
@@ -140,5 +189,6 @@ export function useRoom(roomCode: string | null, playerName: string | null) {
     sendTimerControl,
     sendSeatAssign,
     sendSeatDeny,
+    recoverHost,
   };
 }

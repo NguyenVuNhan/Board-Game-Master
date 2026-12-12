@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Copy, Info, Moon, Volume2, VolumeX, WifiOff } from 'lucide-react';
 import type { RoleId } from '../shared/types';
-import { useRoom } from './hooks/useRoom';
+import { pendingKey, useRoom } from './hooks/useRoom';
 import { playDawnChime, startNightAmbience, stopNightAmbience } from './lib/ambience';
 import { RoleInfoDrawer } from './components/RoleInfoDrawer';
 import { ShareModal } from './components/ShareModal';
@@ -12,19 +12,24 @@ import { PlayerView } from './views/PlayerView';
 import { ChronicleView } from './views/ChronicleView';
 import { JoinRefusal } from './components/JoinRefusal';
 import { SeatRequests } from './components/SeatRequests';
+import { GmRecoveryCode } from './components/GmRecoveryCode';
 
 function parseRoomFromPath(): string {
   const match = window.location.pathname.match(/^\/room\/([A-Za-z0-9-]+)$/);
   return match ? match[1].toUpperCase() : '';
 }
 
-/** A refresh on /room/<CODE> resumes the seat saved by useRoom, so the GM keeps host rights. */
+/**
+ * A refresh on /room/<CODE> resumes the seat saved by useRoom, so the GM keeps host rights,
+ * or puts a device that was waiting for a seat straight back in line.
+ */
 function savedNameFor(roomCode: string): string | null {
   if (!roomCode) return null;
   try {
     const raw = localStorage.getItem(`mh_session_${roomCode}`);
     const saved = raw ? (JSON.parse(raw) as { name?: string; reconnectToken?: string }) : null;
-    return saved?.reconnectToken && saved.name ? saved.name : null;
+    if (saved?.reconnectToken && saved.name) return saved.name;
+    return localStorage.getItem(pendingKey(roomCode));
   } catch {
     return null;
   }
@@ -57,6 +62,7 @@ export default function App() {
     sendTimerControl,
     sendSeatAssign,
     sendSeatDeny,
+    recoverHost,
   } = useRoom(
     roomCode,
     playerName
@@ -198,10 +204,13 @@ export default function App() {
             roomCode={roomCode}
             code={joinError.code}
             message={joinError.message}
+            detail={joinError.detail}
+            onRecover={recoverHost}
             onLeave={() => {
               // The saved seat was refused or abandoned; forget it so the next refresh doesn't retry it.
               try {
                 localStorage.removeItem(`mh_session_${roomCode}`);
+                localStorage.removeItem(pendingKey(roomCode));
               } catch {
                 // Ignore storage errors
               }
@@ -258,6 +267,9 @@ export default function App() {
                 displaySeconds={displaySeconds}
                 onExplainRole={(id) => openRoleInfo(id)}
               />
+            )}
+            {state.isHostView && state.gmState?.recoveryCode && (
+              <GmRecoveryCode code={state.gmState.recoveryCode} />
             )}
           </>
         )}

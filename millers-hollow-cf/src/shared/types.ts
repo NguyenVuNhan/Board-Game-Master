@@ -128,6 +128,8 @@ export interface ProjectedRoomState {
     chronicle: ChronicleEntry[];
     undoDepth: number;
     seatRequests: SeatRequest[];
+    /** Lets the GM take the host seat back from a new device if their phone dies. Host-only. */
+    recoveryCode: string | null;
   };
   /** Present for Players (and also populated in GAME_OVER) */
   playerView?: {
@@ -164,7 +166,7 @@ export type GmAction =
   | { type: 'SKIP_VOTE_TO_NIGHT' };
 
 export type ClientMsg =
-  | { type: 'JOIN'; name: string; reconnectToken?: string }
+  | { type: 'JOIN'; name: string; reconnectToken?: string; recoveryCode?: string }
   | { type: 'GM_ACTION'; action: GmAction }
   | { type: 'TIMER_CONTROL'; op: 'START' | 'PAUSE' | 'RESET'; seconds?: number }
   | { type: 'UNDO' }
