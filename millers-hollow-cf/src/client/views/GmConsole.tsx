@@ -441,9 +441,17 @@ export function GmConsole({
               {aliveCount - wolvesAlive === 1 ? 'villager' : 'villagers'}
             </h2>
             <p className="text-sm text-ash">
-              The village can no longer outvote the pack. End now, unless a potion, a Hunter's shot or a Captain's
-              double vote can still turn it.
+              House rule: the village can no longer outvote the pack, so many tables end here. The official rules play
+              on until the last villager falls. End now unless a potion, a Hunter's shot or a Captain's double vote can
+              still turn it.
             </p>
+            {players.some((p) => p.alive && p.loverId && p.role === 'werewolf') &&
+              players.some((p) => p.alive && p.loverId && p.role !== 'werewolf') && (
+                <p className="text-sm text-plum-ink">
+                  A Werewolf and a villager are Lovers and both alive: they win together if they are the last two. Ending
+                  now takes that from them.
+                </p>
+              )}
           </div>
           <button
             type="button"

@@ -109,7 +109,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     name: 'Defender',
     team: 'VILLAGER',
     teamLabel: 'Village',
-    wakeOrder: 3.5,
+    wakeOrder: 2.5,
     timing: 'Every Night',
     weight: 5,
     img: '/cards/defender.webp',
@@ -171,8 +171,9 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
   },
 };
 
-export const NIGHT_1_ORDER: RoleId[] = ['thief', 'cupid', 'seer', 'defender', 'werewolf', 'witch'];
-export const NIGHT_N_ORDER: RoleId[] = ['seer', 'defender', 'werewolf', 'witch'];
+// Official call order: the Defender is called before the Seer.
+export const NIGHT_1_ORDER: RoleId[] = ['thief', 'cupid', 'defender', 'seer', 'werewolf', 'witch'];
+export const NIGHT_N_ORDER: RoleId[] = ['defender', 'seer', 'werewolf', 'witch'];
 
 export const DEFAULT_DECK_CONFIG: DeckConfig = {
   werewolf: 2,
