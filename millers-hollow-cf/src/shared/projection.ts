@@ -41,6 +41,7 @@ export function projectStateFor(
         witchPotions: state.witchPotions,
         pendingNight: state.pendingNight,
         pendingResolutions: state.pendingResolutions,
+        lastProtectedId: state.lastProtectedId ?? null,
         chronicle: state.chronicle,
         undoDepth: state.undoDepth,
         seatRequests: hostExtras.seatRequests,

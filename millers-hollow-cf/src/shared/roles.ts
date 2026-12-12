@@ -103,6 +103,22 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     tip: 'Linking two outspoken players creates unforgettable mid-game twists.',
     script: 'Cupid, open your eyes and choose two souls to bind together as Lovers.',
   },
+  defender: {
+    id: 'defender',
+    cardLine: 'Each night, shield one player from the wolves.',
+    name: 'Defender',
+    team: 'VILLAGER',
+    teamLabel: 'Village',
+    wakeOrder: 3.5,
+    timing: 'Every Night',
+    weight: 5,
+    img: '/cards/defender.webp',
+    summary:
+      'Each night, choose one player to protect. If the Werewolves attack that player, nobody dies. You may protect yourself, but never the same player two nights in a row. Your shield does not stop the Witch’s poison.',
+    winCondition: 'Eliminate all Werewolves.',
+    tip: 'Guarding the player who just spoke up most convincingly often saves the Seer before anyone knows who they are.',
+    script: 'Defender, open your eyes and point to the player you will protect tonight.',
+  },
   little_girl: {
     id: 'little_girl',
     cardLine: 'Peek while the wolves hunt. Get caught and you die.',
@@ -155,8 +171,8 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
   },
 };
 
-export const NIGHT_1_ORDER: RoleId[] = ['thief', 'cupid', 'seer', 'werewolf', 'witch'];
-export const NIGHT_N_ORDER: RoleId[] = ['seer', 'werewolf', 'witch'];
+export const NIGHT_1_ORDER: RoleId[] = ['thief', 'cupid', 'seer', 'defender', 'werewolf', 'witch'];
+export const NIGHT_N_ORDER: RoleId[] = ['seer', 'defender', 'werewolf', 'witch'];
 
 export const DEFAULT_DECK_CONFIG: DeckConfig = {
   werewolf: 2,
@@ -165,13 +181,14 @@ export const DEFAULT_DECK_CONFIG: DeckConfig = {
   hunter: true,
   cupid: true,
   little_girl: false,
+  defender: false,
   thief: false,
 };
 
 export function computeDeckAndBalance(playerCount: number, cfg: DeckConfig) {
   const cards: RoleId[] = [];
   for (let i = 0; i < cfg.werewolf; i++) cards.push('werewolf');
-  (['seer', 'witch', 'hunter', 'cupid', 'little_girl', 'thief'] as const).forEach((r) => {
+  (['seer', 'witch', 'hunter', 'cupid', 'little_girl', 'thief', 'defender'] as const).forEach((r) => {
     if (cfg[r]) cards.push(r);
   });
 

@@ -7,6 +7,7 @@ import {
   Crown,
   Heart,
   Moon,
+  Shield,
   Skull,
   Smartphone,
   Sun,
@@ -70,7 +71,10 @@ function previewDawn(players: Player[], gm: NonNullable<ProjectedRoomState['gmSt
     if (p.role === 'hunter') lines.push(`${p.name} then takes a final shot.`);
     if (p.isCaptain) lines.push(`${p.name} names a new Captain.`);
   };
-  if (pn.wolfTargetId && pn.witchHealed) {
+  const shielded = Boolean(pn.wolfTargetId) && pn.defenderProtectedId === pn.wolfTargetId;
+  if (shielded) {
+    lines.push(`${byId.get(pn.wolfTargetId!)?.name ?? 'The victim'} is protected by the Defender.`);
+  } else if (pn.wolfTargetId && pn.witchHealed) {
     lines.push(`${byId.get(pn.wolfTargetId)?.name ?? 'The victim'} is saved by the Witch.`);
   } else if (pn.wolfTargetId) {
     kill(pn.wolfTargetId, pn.littleGirlCaught ? 'caught peeking at the Werewolves' : 'devoured by the Werewolves');
@@ -85,6 +89,9 @@ function previewDawn(players: Player[], gm: NonNullable<ProjectedRoomState['gmSt
   }
   if (gm.nightQueue.includes('seer') && alive('seer') && !pn.seerCheckedId) {
     warnings.push('The Seer has not inspected anyone.');
+  }
+  if (gm.nightQueue.includes('defender') && alive('defender') && !pn.defenderProtectedId) {
+    warnings.push('The Defender has not protected anyone.');
   }
   if (alive('werewolf') && !pn.wolfTargetId) warnings.push('The Werewolves have not chosen a victim.');
   return { lines, warnings };
@@ -295,6 +302,9 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
           const seerTarget = getPlayer(pn.seerCheckedId);
           const wolfVictim = getPlayer(pn.wolfTargetId);
           const poisonVictim = getPlayer(pn.witchPoisonId);
+          const ward = getPlayer(pn.defenderProtectedId ?? null);
+          const lastWard = getPlayer(gm.lastProtectedId);
+          const shieldedVictim = Boolean(wolfVictim) && wolfVictim?.id === ward?.id;
           const who = wakeLine(holders, currentNightRole);
 
           return (
@@ -390,6 +400,20 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                     </p>
                   )}
 
+                  {currentNightRole === 'defender' && !allDead && (
+                    <p className="mt-3 pt-3 border-t border-hairline text-sm text-ash">
+                      Protected:{' '}
+                      <strong className={ward ? 'text-sage-ink' : 'text-parchment'}>
+                        {ward ? ward.name : 'tap Protect on a player below'}
+                      </strong>
+                      {lastWard && lastWard.alive && (
+                        <span className="block mt-1">
+                          {lastWard.name} was protected last night and can't be chosen again.
+                        </span>
+                      )}
+                    </p>
+                  )}
+
                   {currentNightRole === 'werewolf' && (
                     <div className="mt-3 pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-2 text-sm text-ash">
                       <p>
@@ -421,14 +445,14 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p>
                           Werewolf victim:{' '}
-                          <strong className={wolfVictim ? 'text-crimson-ink' : 'text-parchment'}>
-                            {wolfVictim ? wolfVictim.name : 'none'}
+                          <strong className={wolfVictim && !shieldedVictim ? 'text-crimson-ink' : 'text-parchment'}>
+                            {!wolfVictim ? 'none' : shieldedVictim ? `none (the Defender saved ${wolfVictim.name})` : wolfVictim.name}
                           </strong>
                         </p>
                         <button
                           type="button"
                           aria-pressed={pn.witchHealed}
-                          disabled={gm.witchPotions.healUsed || !wolfVictim}
+                          disabled={gm.witchPotions.healUsed || !wolfVictim || shieldedVictim}
                           onClick={() => onGmAction({ type: 'WITCH_TOGGLE_HEAL' })}
                           className={`${chip} ${
                             pn.witchHealed
@@ -548,6 +572,7 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
           const isPoisonTarget = state.phase === 'NIGHT' && pn.witchPoisonId === p.id;
           const isCupidPick = state.phase === 'NIGHT' && pn.cupidPicked.includes(p.id);
           const isInspected = state.phase === 'NIGHT' && pn.seerCheckedId === p.id;
+          const isWard = state.phase === 'NIGHT' && pn.defenderProtectedId === p.id;
           const wakesNow = p.alive && currentNightRole !== null && p.role === currentNightRole;
           const looked = state.peekedIds.includes(p.id);
           return (
@@ -582,6 +607,9 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                     </span>
                     {p.isCaptain && <Crown aria-label="Captain" className="w-3.5 h-3.5 text-amberlamp shrink-0" />}
                     {p.loverId && <Heart aria-label="Lover" className="w-3.5 h-3.5 text-plum-ink shrink-0" />}
+                    {isWard && currentNightRole !== 'defender' && (
+                      <Shield aria-label="Protected tonight" className="w-3.5 h-3.5 text-sage-ink shrink-0" />
+                    )}
                     {wakesNow && (
                       <span className="px-1.5 py-0.5 rounded bg-amberlamp/15 text-amberlamp text-xs font-medium">
                         Wakes now
@@ -641,6 +669,22 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                     >
                       {isInspected && <Check className="w-3.5 h-3.5" />}
                       {isInspected ? 'Inspected' : 'Inspect'}
+                    </button>
+                  )}
+                  {state.phase === 'NIGHT' && currentNightRole === 'defender' && (
+                    <button
+                      type="button"
+                      aria-pressed={isWard}
+                      disabled={p.id === gm.lastProtectedId}
+                      onClick={() => onGmAction({ type: 'DEFENDER_PROTECT', playerId: p.id })}
+                      className={`${chip} ${
+                        isWard
+                          ? 'bg-sage text-obsidian border-sage font-semibold'
+                          : 'bg-obsidian border-sage/50 hover:bg-sage/15 text-sage-ink disabled:border-hairline disabled:text-ash disabled:hover:bg-obsidian disabled:cursor-not-allowed'
+                      }`}
+                    >
+                      {isWard ? <Check className="w-3.5 h-3.5" /> : <Shield className="w-3.5 h-3.5" />}
+                      {p.id === gm.lastProtectedId ? 'Last night' : isWard ? 'Protected' : 'Protect'}
                     </button>
                   )}
                   {state.phase === 'NIGHT' && currentNightRole === 'werewolf' && p.role !== 'werewolf' && (

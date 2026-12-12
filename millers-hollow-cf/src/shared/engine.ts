@@ -9,6 +9,7 @@ export function freshPendingNight(): PendingNightActions {
     littleGirlCaught: false,
     witchHealed: false,
     witchPoisonId: null,
+    defenderProtectedId: null,
   };
 }
 
@@ -199,6 +200,7 @@ export function applyGmAction(
       // Everyone looks at their card first; the GM opens Night 1 once the table is ready.
       state.phase = 'DEAL';
       state.peeked = [];
+      delete state.lastProtectedId;
       state.captainSettled = false;
       state.nightQueue = buildNightQueue(
         state.players.filter((p) => !p.isHost),
@@ -249,6 +251,7 @@ export function applyGmAction(
       delete state.chainOrigin;
       delete state.peeked;
       delete state.captainSettled;
+      delete state.lastProtectedId;
       state.dawnSummary = [];
       state.winner = null;
       state.chronicle = [];
@@ -326,6 +329,9 @@ export function applyGmAction(
     case 'WITCH_TOGGLE_HEAL': {
       if (state.witchPotions.healUsed) return { nextState: prevState, error: 'Heal potion already used.' };
       if (!state.pendingNight.wolfTargetId) return { nextState: prevState, error: 'No werewolf target to heal.' };
+      if (state.pendingNight.defenderProtectedId === state.pendingNight.wolfTargetId) {
+        return { nextState: prevState, error: 'Nobody to heal: the Defender already protected the victim.' };
+      }
       state.pendingNight.witchHealed = !state.pendingNight.witchHealed;
       return { nextState: state };
     }
@@ -335,6 +341,16 @@ export function applyGmAction(
         return { nextState: prevState, error: 'Poison potion already used.' };
       }
       state.pendingNight.witchPoisonId = action.playerId;
+      return { nextState: state };
+    }
+
+    case 'DEFENDER_PROTECT': {
+      const ward = getPlayer(state, action.playerId);
+      if (!ward || !ward.alive || ward.isHost) return { nextState: prevState, error: 'Pick a living player.' };
+      if (ward.id === state.lastProtectedId) {
+        return { nextState: prevState, error: `${ward.name} was protected last night. Pick someone else.` };
+      }
+      state.pendingNight.defenderProtectedId = action.playerId;
       return { nextState: state };
     }
 
@@ -384,6 +400,21 @@ export function applyGmAction(
       // Resolve Dawn
       const victims: Array<{ id: string; cause: string }> = [];
       const pn = state.pendingNight;
+      const shielded = Boolean(pn.wolfTargetId) && pn.defenderProtectedId === pn.wolfTargetId;
+      if (pn.defenderProtectedId) {
+        const ward = getPlayer(state, pn.defenderProtectedId);
+        if (ward) {
+          state.chronicle.push({
+            round: state.round,
+            phase: 'NIGHT',
+            text: shielded
+              ? `The Defender shielded ${ward.name}, and the Werewolves' attack failed.`
+              : `The Defender protected ${ward.name}.`,
+          });
+        }
+      }
+      // Remember tonight's choice: the Defender can't repeat it tomorrow (skipping clears it).
+      state.lastProtectedId = pn.defenderProtectedId ?? null;
       if (pn.witchHealed && pn.wolfTargetId) {
         state.witchPotions.healUsed = true;
         const saved = getPlayer(state, pn.wolfTargetId);
@@ -394,7 +425,7 @@ export function applyGmAction(
             text: `Witch healed ${saved.name} from the Werewolves.`,
           });
         }
-      } else if (pn.wolfTargetId) {
+      } else if (pn.wolfTargetId && !shielded) {
         victims.push({
           id: pn.wolfTargetId,
           cause: pn.littleGirlCaught ? 'caught peeking at the Werewolves' : 'devoured by Werewolves',

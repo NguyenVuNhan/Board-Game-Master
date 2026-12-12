@@ -17,6 +17,7 @@ const SPECIAL_ROLES: Array<keyof Omit<DeckConfig, 'werewolf'>> = [
   'cupid',
   'little_girl',
   'thief',
+  'defender',
 ];
 
 const MIN_PLAYERS = 4;
@@ -242,7 +243,7 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
           <ul className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-4 divide-y divide-hairline sm:divide-y-0">
             {SPECIAL_ROLES.map((roleId) => {
               const r = ROLES[roleId];
-              const active = state.deckConfig[roleId];
+              const active = Boolean(state.deckConfig[roleId]);
               return (
                 <li key={roleId} className="flex items-center gap-1 py-1.5">
                   <button

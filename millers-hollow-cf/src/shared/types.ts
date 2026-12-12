@@ -5,6 +5,7 @@ export type RoleId =
   | 'hunter'
   | 'cupid'
   | 'little_girl'
+  | 'defender'
   | 'thief'
   | 'villager';
 
@@ -30,6 +31,8 @@ export interface DeckConfig {
   hunter: boolean;
   cupid: boolean;
   little_girl: boolean;
+  /** Absent in rooms created before the Defender existed: treat as off. */
+  defender?: boolean;
   thief: boolean;
 }
 
@@ -40,6 +43,8 @@ export interface PendingNightActions {
   littleGirlCaught: boolean;
   witchHealed: boolean;
   witchPoisonId: string | null;
+  /** Who the Defender shields from the werewolves tonight. Absent in older saves. */
+  defenderProtectedId?: string | null;
 }
 
 export interface PendingResolution {
@@ -84,6 +89,8 @@ export interface RoomState {
   chainOrigin?: 'NIGHT' | 'DAY';
   /** Players who have looked at their card during DEAL. Public: it reveals nothing about roles. */
   peeked?: string[];
+  /** The Defender may not shield the same player two nights running. */
+  lastProtectedId?: string | null;
   /** The village has held (or skipped) its Captain election this game. */
   captainSettled?: boolean;
   dawnSummary: string[];
@@ -135,6 +142,7 @@ export interface ProjectedRoomState {
     witchPotions: { healUsed: boolean; poisonUsed: boolean };
     pendingNight: PendingNightActions;
     pendingResolutions: PendingResolution[];
+    lastProtectedId: string | null;
     chronicle: ChronicleEntry[];
     undoDepth: number;
     seatRequests: SeatRequest[];
@@ -171,6 +179,7 @@ export type GmAction =
   | { type: 'TOGGLE_LITTLE_GIRL_CAUGHT' }
   | { type: 'WITCH_TOGGLE_HEAL' }
   | { type: 'WITCH_SET_POISON'; playerId: string | null }
+  | { type: 'DEFENDER_PROTECT'; playerId: string }
   | { type: 'NEXT_NIGHT_STEP' }
   | { type: 'RESOLVE_CHAIN'; targetId: string }
   | { type: 'TOGGLE_CAPTAIN'; playerId: string }

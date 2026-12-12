@@ -44,7 +44,7 @@ export function RoleInfoDrawer({
         <div className="px-5 py-4 border-b border-hairline flex items-center justify-between">
           <div>
             <h2 id="grimoire-title" className="font-serif text-lg font-semibold text-parchment">Role Grimoire</h2>
-            <p className="text-xs text-ash">Base-game roles and the order they wake</p>
+            <p className="text-xs text-ash">Every role and the order they wake</p>
           </div>
           <button
             type="button"
@@ -81,7 +81,7 @@ export function RoleInfoDrawer({
                 : 'border-transparent text-ash hover:text-parchment'
             }`}
           >
-            All Base Roles ({Object.keys(ROLES).length})
+            All roles ({Object.keys(ROLES).length})
           </button>
         </div>
 
