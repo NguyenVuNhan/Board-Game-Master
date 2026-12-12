@@ -1,11 +1,16 @@
 import { Server, type Connection } from 'partyserver';
 import { applyGmAction, createInitialRoomState } from '../shared/engine';
 import { projectStateFor } from '../shared/projection';
-import type { ClientMsg, RoomState, ServerMsg } from '../shared/types';
+import type { ClientMsg, RoomState, SeatRequest, ServerMsg } from '../shared/types';
 import type { Env } from './index';
 
+/**
+ * Lives on the socket so it survives hibernation. A seated socket carries playerId;
+ * a device waiting for the GM to hand it a seat mid-game carries seatRequest instead.
+ */
 interface ConnAttachment {
-  playerId: string;
+  playerId?: string;
+  seatRequest?: SeatRequest;
 }
 
 const IDLE_PURGE_MS = 6 * 60 * 60 * 1000; // 6 hours
@@ -89,11 +94,45 @@ export class WerewolfRoom extends Server<Env> {
     conn.send(JSON.stringify(msg));
   }
 
-  private broadcastProjected() {
+  private attachmentOf(conn: Connection): ConnAttachment | null {
+    return conn.deserializeAttachment() as ConnAttachment | null;
+  }
+
+  /** True while any socket other than `except` is seated as this player (a second tab counts). */
+  private isPlayerOnline(playerId: string, except?: Connection) {
     for (const conn of this.getConnections()) {
-      const att = conn.deserializeAttachment() as ConnAttachment | null;
+      if (conn.id === except?.id) continue;
+      if (this.attachmentOf(conn)?.playerId === playerId) return true;
+    }
+    return false;
+  }
+
+  private findSeatRequest(requestId: string) {
+    for (const conn of this.getConnections()) {
+      const req = this.attachmentOf(conn)?.seatRequest;
+      if (req?.requestId === requestId) return { conn, req };
+    }
+    return null;
+  }
+
+  private pendingSeatRequests(except?: Connection): SeatRequest[] {
+    const out: SeatRequest[] = [];
+    for (const conn of this.getConnections()) {
+      if (conn.id === except?.id) continue;
+      const req = this.attachmentOf(conn)?.seatRequest;
+      if (req) out.push(req);
+    }
+    return out;
+  }
+
+  private broadcastProjected(except?: Connection) {
+    const requests = this.pendingSeatRequests(except);
+    for (const conn of this.getConnections()) {
+      if (conn.id === except?.id) continue;
+      const att = this.attachmentOf(conn);
       if (!att?.playerId) continue;
-      this.send(conn, { type: 'STATE', state: projectStateFor(this.state, att.playerId) });
+      const forHost = att.playerId === this.state.hostId ? requests : [];
+      this.send(conn, { type: 'STATE', state: projectStateFor(this.state, att.playerId, forHost) });
     }
   }
 
@@ -114,14 +153,18 @@ export class WerewolfRoom extends Server<Env> {
 
   onClose(conn: Connection) {
     this.ensureInit();
-    const att = conn.deserializeAttachment() as ConnAttachment | null;
+    const att = this.attachmentOf(conn);
     if (att?.playerId) {
       const player = this.state.players.find((p) => p.id === att.playerId);
-      if (player) {
+      // Another tab of the same player may still be open.
+      if (player && !this.isPlayerOnline(player.id, conn)) {
         player.connected = false;
         this.saveMeta();
-        this.broadcastProjected();
+        this.broadcastProjected(conn);
       }
+    } else if (att?.seatRequest) {
+      // The waiting device left: drop its request from the GM's list.
+      this.broadcastProjected(conn);
     }
     this.scheduleNextAlarm();
   }
@@ -179,6 +222,25 @@ export class WerewolfRoom extends Server<Env> {
         code: 'FORBIDDEN',
         message: 'Only the Game Master can perform this action.',
       });
+      return;
+    }
+
+    if (msg.type === 'SEAT_ASSIGN') {
+      this.assignSeat(sender, msg.requestId, msg.playerId);
+      return;
+    }
+
+    if (msg.type === 'SEAT_DENY') {
+      const found = this.findSeatRequest(msg.requestId);
+      if (found) {
+        found.conn.serializeAttachment({} satisfies ConnAttachment);
+        this.send(found.conn, {
+          type: 'ERROR',
+          code: 'SEAT_DENIED',
+          message: 'The Game Master turned down this seat request.',
+        });
+      }
+      this.broadcastProjected();
       return;
     }
 
@@ -248,28 +310,39 @@ export class WerewolfRoom extends Server<Env> {
     if (reconnectToken && this.tokens.has(reconnectToken)) {
       const existingId = this.tokens.get(reconnectToken)!;
       const existing = this.state.players.find((p) => p.id === existingId);
-      if (existing) {
-        existing.connected = true;
-        sender.serializeAttachment({ playerId: existing.id } satisfies ConnAttachment);
-        this.saveMeta();
+      if (!existing) {
+        // Tokens are only orphaned by a kick (undo puts the player back and the token works again).
         this.send(sender, {
-          type: 'SESSION',
-          playerId: existing.id,
-          reconnectToken,
-          isHost: existing.id === this.state.hostId,
+          type: 'ERROR',
+          code: 'KICKED',
+          message: 'The Game Master removed you from this room.',
         });
-        this.broadcastProjected();
         return;
       }
+      existing.connected = true;
+      sender.serializeAttachment({ playerId: existing.id } satisfies ConnAttachment);
+      this.saveMeta();
+      this.send(sender, {
+        type: 'SESSION',
+        playerId: existing.id,
+        reconnectToken,
+        isHost: existing.id === this.state.hostId,
+      });
+      this.broadcastProjected();
+      return;
     }
 
-    // 2. Reject brand-new joins mid-game
+    // 2. Mid-game, a device without a seat waits for the GM to hand it one (lost phone, new browser).
     if (this.state.phase !== 'LOBBY') {
+      const prior = this.attachmentOf(sender)?.seatRequest;
+      const seatRequest: SeatRequest = { requestId: prior?.requestId ?? crypto.randomUUID(), name: cleanName };
+      sender.serializeAttachment({ seatRequest } satisfies ConnAttachment);
       this.send(sender, {
         type: 'ERROR',
-        code: 'GAME_IN_PROGRESS',
-        message: 'Game already started. Reconnect from your original device.',
+        code: 'SEAT_REQUESTED',
+        message: 'This game has already started. The Game Master can give you back your seat.',
       });
+      this.broadcastProjected();
       return;
     }
 
@@ -302,6 +375,39 @@ export class WerewolfRoom extends Server<Env> {
     sender.serializeAttachment({ playerId } satisfies ConnAttachment);
     this.saveMeta();
     this.send(sender, { type: 'SESSION', playerId, reconnectToken: token, isHost });
+    this.broadcastProjected();
+  }
+
+  /** GM hands an offline player's seat to a waiting device; the old device's token stops working. */
+  private assignSeat(gmConn: Connection, requestId: string, playerId: string) {
+    const found = this.findSeatRequest(requestId);
+    if (!found) {
+      this.send(gmConn, { type: 'ERROR', code: 'SEAT_GONE', message: 'That device is no longer waiting.' });
+      this.broadcastProjected();
+      return;
+    }
+    const player = this.state.players.find((p) => p.id === playerId);
+    if (!player || player.isHost) {
+      this.send(gmConn, { type: 'ERROR', code: 'SEAT_INVALID', message: 'Pick one of the players.' });
+      return;
+    }
+    if (this.isPlayerOnline(player.id)) {
+      this.send(gmConn, {
+        type: 'ERROR',
+        code: 'SEAT_TAKEN',
+        message: `${player.name} is still connected on another device.`,
+      });
+      return;
+    }
+
+    for (const [tok, id] of this.tokens) if (id === player.id) this.tokens.delete(tok);
+    const token = crypto.randomUUID();
+    this.tokens.set(token, player.id);
+    player.connected = true;
+
+    found.conn.serializeAttachment({ playerId: player.id } satisfies ConnAttachment);
+    this.saveMeta();
+    this.send(found.conn, { type: 'SESSION', playerId: player.id, reconnectToken: token, isHost: false });
     this.broadcastProjected();
   }
 }

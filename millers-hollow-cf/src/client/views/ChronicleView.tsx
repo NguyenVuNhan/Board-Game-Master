@@ -7,6 +7,14 @@ interface ChronicleViewProps {
   onGmAction: (action: GmAction) => void;
 }
 
+const PHASE_LABEL: Record<string, string> = {
+  SETUP: 'Deal',
+  NIGHT: 'Night',
+  DAWN_RESOLVE: 'Dawn',
+  DAY: 'Day',
+  DAY_DEBATE: 'Day',
+};
+
 export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
   const winner = state.winner!;
   const cast = state.isHostView
@@ -89,7 +97,7 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
               className="flex items-start gap-2.5 pb-2 border-b border-hairline/60 last:border-0 last:pb-0"
             >
               <span className="px-1.5 py-0.5 rounded bg-obsidian font-mono text-[11px] text-amberlamp shrink-0 tabular-nums">
-                R{ev.round} · {ev.phase}
+                {PHASE_LABEL[ev.phase] ?? 'Round'} {ev.round}
               </span>
               <span className="text-parchment/90 leading-relaxed">{ev.text}</span>
             </li>

@@ -10,6 +10,8 @@ import { LobbyView } from './views/LobbyView';
 import { GmConsole } from './views/GmConsole';
 import { PlayerView } from './views/PlayerView';
 import { ChronicleView } from './views/ChronicleView';
+import { JoinRefusal } from './components/JoinRefusal';
+import { SeatRequests } from './components/SeatRequests';
 
 function parseRoomFromPath(): string {
   const match = window.location.pathname.match(/^\/room\/([A-Za-z0-9-]+)$/);
@@ -44,7 +46,18 @@ export default function App() {
 
   const initialRoomFromUrl = parseRoomFromPath();
   const toastTimer = useRef<number | null>(null);
-  const { state, status, errorMsg, joinError, clearError, sendGmAction, sendUndo, sendTimerControl } = useRoom(
+  const {
+    state,
+    status,
+    errorMsg,
+    joinError,
+    clearError,
+    sendGmAction,
+    sendUndo,
+    sendTimerControl,
+    sendSeatAssign,
+    sendSeatDeny,
+  } = useRoom(
     roomCode,
     playerName
   );
@@ -181,25 +194,20 @@ export default function App() {
         {!roomCode || !playerName ? (
           <HomeView initialRoomCode={initialRoomFromUrl} onEnterRoom={handleEnterRoom} />
         ) : joinError ? (
-          <div role="alert" className="max-w-sm mx-auto mt-16 bg-slateink border border-crimson/50 rounded-2xl p-6 text-center space-y-4">
-            <h1 className="font-serif text-xl font-semibold text-parchment">Can't join {roomCode}</h1>
-            <p className="text-sm text-ash">{joinError}</p>
-            <button
-              type="button"
-              onClick={() => {
-                // The saved seat was refused; forget it so the next refresh doesn't retry it.
-                try {
-                  localStorage.removeItem(`mh_session_${roomCode}`);
-                } catch {
-                  // Ignore storage errors
-                }
-                leaveRoom();
-              }}
-              className="w-full py-3 rounded-xl bg-amberlamp text-obsidian font-semibold text-sm hover:brightness-110 transition"
-            >
-              Back to start
-            </button>
-          </div>
+          <JoinRefusal
+            roomCode={roomCode}
+            code={joinError.code}
+            message={joinError.message}
+            onLeave={() => {
+              // The saved seat was refused or abandoned; forget it so the next refresh doesn't retry it.
+              try {
+                localStorage.removeItem(`mh_session_${roomCode}`);
+              } catch {
+                // Ignore storage errors
+              }
+              leaveRoom();
+            }}
+          />
         ) : !state ? (
           <div role="status" className="max-w-sm mx-auto mt-16 text-center text-sm text-ash space-y-4">
             <p>
@@ -217,29 +225,41 @@ export default function App() {
               </button>
             )}
           </div>
-        ) : state.phase === 'LOBBY' ? (
-          <LobbyView
-            state={state}
-            onGmAction={sendGmAction}
-            onOpenShare={() => setShareOpen(true)}
-            onInspectRole={(id) => openRoleInfo(id)}
-          />
-        ) : state.phase === 'GAME_OVER' ? (
-          <ChronicleView state={state} onGmAction={sendGmAction} />
-        ) : state.isHostView ? (
-          <GmConsole
-            state={state}
-            displaySeconds={displaySeconds}
-            onGmAction={sendGmAction}
-            onUndo={sendUndo}
-            onTimerControl={sendTimerControl}
-          />
         ) : (
-          <PlayerView
-            state={state}
-            displaySeconds={displaySeconds}
-            onExplainRole={(id) => openRoleInfo(id)}
-          />
+          <>
+            {state.isHostView && state.gmState && state.gmState.seatRequests.length > 0 && (
+              <SeatRequests
+                requests={state.gmState.seatRequests}
+                players={state.gmState.players}
+                onAssign={sendSeatAssign}
+                onDeny={sendSeatDeny}
+              />
+            )}
+            {state.phase === 'LOBBY' ? (
+              <LobbyView
+                state={state}
+                onGmAction={sendGmAction}
+                onOpenShare={() => setShareOpen(true)}
+                onInspectRole={(id) => openRoleInfo(id)}
+              />
+            ) : state.phase === 'GAME_OVER' ? (
+              <ChronicleView state={state} onGmAction={sendGmAction} />
+            ) : state.isHostView ? (
+              <GmConsole
+                state={state}
+                displaySeconds={displaySeconds}
+                onGmAction={sendGmAction}
+                onUndo={sendUndo}
+                onTimerControl={sendTimerControl}
+              />
+            ) : (
+              <PlayerView
+                state={state}
+                displaySeconds={displaySeconds}
+                onExplainRole={(id) => openRoleInfo(id)}
+              />
+            )}
+          </>
         )}
       </main>
 

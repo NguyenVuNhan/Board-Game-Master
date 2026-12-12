@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Crosshair, Crown, Heart, Moon, Skull, Sun, Timer, Undo2 } from 'lucide-react';
+import { ArrowRight, Check, Crosshair, Crown, Heart, Moon, Skull, Sun, Timer, Undo2, WifiOff } from 'lucide-react';
 import { ROLES } from '../../shared/roles';
 import type { GmAction, ProjectedRoomState } from '../../shared/types';
 
@@ -26,6 +26,8 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
     .sort((a, b) => Number(b.alive) - Number(a.alive));
   const aliveCount = players.filter((p) => p.alive).length;
   const wolvesAlive = players.filter((p) => p.alive && p.role === 'werewolf').length;
+  const offlineCount = players.filter((p) => !p.connected).length;
+  const fromVote = state.chainOrigin === 'DAY';
   const currentNightRole = state.phase === 'NIGHT' ? gm.nightQueue[gm.nightStepIndex] : null;
   const pn = gm.pendingNight;
   const isLastStep = gm.nightStepIndex === gm.nightQueue.length - 1;
@@ -38,7 +40,7 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
     state.phase === 'NIGHT'
       ? { text: `Night ${state.round}`, cls: 'bg-plum/20 text-plum-ink border-plum/40' }
       : state.phase === 'DAWN_RESOLVE'
-      ? { text: `Dawn ${state.round}`, cls: 'bg-crimson/20 text-crimson-ink border-crimson/40' }
+      ? { text: `${fromVote ? 'Day' : 'Dawn'} ${state.round}`, cls: 'bg-crimson/20 text-crimson-ink border-crimson/40' }
       : { text: `Day ${state.round}`, cls: 'bg-amberlamp/20 text-amberlamp border-amberlamp/40' };
 
   return (
@@ -54,6 +56,12 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
           <p className="text-xs text-ash tabular-nums">
             <strong className="text-parchment">{aliveCount}</strong> alive ·{' '}
             <strong className="text-crimson-ink">{wolvesAlive}</strong> {wolvesAlive === 1 ? 'wolf' : 'wolves'}
+            {offlineCount > 0 && (
+              <>
+                {' · '}
+                <strong className="text-parchment">{offlineCount}</strong> offline
+              </>
+            )}
           </p>
         </div>
 
@@ -286,7 +294,21 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                 {isHunter
                   ? 'Ask the Hunter who they shoot, then tap Shoot on that player. This must happen before play continues.'
                   : 'Ask the dying Captain who inherits the badge, then tap Make Captain on that player.'}
+                {fromVote && ' Unless that ends the game, night falls right after.'}
               </p>
+              {!fromVote && state.dawnSummary.length > 0 && (
+                <div className="pt-2 space-y-1">
+                  <h3 className="text-xs font-semibold text-ash">Announce last night's deaths first</h3>
+                  <ul className="space-y-1">
+                    {state.dawnSummary.map((line, i) => (
+                      <li key={i} className="text-sm text-crimson-ink font-medium flex items-center gap-2">
+                        <Skull aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
+                        {line}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </section>
           );
         })()}
@@ -362,6 +384,12 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                     </span>
                     {p.isCaptain && <Crown aria-label="Captain" className="w-3.5 h-3.5 text-amberlamp shrink-0" />}
                     {p.loverId && <Heart aria-label="Lover" className="w-3.5 h-3.5 text-plum-ink shrink-0" />}
+                    {!p.connected && (
+                      <span className="flex items-center gap-1 text-[11px] text-ash shrink-0">
+                        <WifiOff aria-hidden="true" className="w-3 h-3" />
+                        offline
+                      </span>
+                    )}
                   </div>
                   <div
                     className={`text-[11px] truncate ${

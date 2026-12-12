@@ -1,4 +1,4 @@
-import { Crown, Heart, PawPrint, Timer } from 'lucide-react';
+import { Crown, Heart, PawPrint, Skull, Timer } from 'lucide-react';
 import { ROLES } from '../../shared/roles';
 import type { ProjectedRoomState, RoleId } from '../../shared/types';
 import { HoldRevealCard } from '../components/HoldRevealCard';
@@ -29,7 +29,7 @@ export function PlayerView({ state, displaySeconds, onExplainRole }: PlayerViewP
     state.phase === 'NIGHT'
       ? `Night ${state.round} · Eyes closed`
       : state.phase === 'DAWN_RESOLVE'
-      ? `Dawn ${state.round} · Hold on`
+      ? `${state.chainOrigin === 'DAY' ? 'Day' : 'Dawn'} ${state.round} · Hold on`
       : `Day ${state.round} · Debate`;
 
   return (
@@ -58,6 +58,26 @@ export function PlayerView({ state, displaySeconds, onExplainRole }: PlayerViewP
           <span role="timer" aria-label="Debate timer">{formatClock(displaySeconds)}</span>
         </div>
       </div>
+
+      {(state.phase === 'DAY_DEBATE' || (state.phase === 'DAWN_RESOLVE' && state.chainOrigin !== 'DAY')) && (
+        <section aria-labelledby="last-night" className="bg-slateink border border-hairline rounded-xl p-3.5 space-y-1.5">
+          <h2 id="last-night" className="text-xs font-semibold text-ash">
+            Last night
+          </h2>
+          {state.dawnSummary.length > 0 ? (
+            <ul className="space-y-1">
+              {state.dawnSummary.map((line, i) => (
+                <li key={i} className="text-sm text-crimson-ink font-medium flex items-center gap-2">
+                  <Skull aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
+                  {line}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-sage-ink font-medium">A peaceful night. Nobody died.</p>
+          )}
+        </section>
+      )}
 
       <HoldRevealCard playerName={me.name} roleId={me.role} onExplainRole={onExplainRole} />
 

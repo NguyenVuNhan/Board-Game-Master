@@ -79,6 +79,8 @@ export interface RoomState {
   witchPotions: { healUsed: boolean; poisonUsed: boolean };
   pendingNight: PendingNightActions;
   pendingResolutions: PendingResolution[];
+  /** Where the current DAWN_RESOLVE chain began: a night death or a day vote. Absent in older saves = NIGHT. */
+  chainOrigin?: 'NIGHT' | 'DAY';
   dawnSummary: string[];
   winner: WinnerInfo | null;
   chronicle: ChronicleEntry[];
@@ -97,11 +99,19 @@ export interface ProjectedPlayer {
   revealedRole: RoleId | null;
 }
 
+/** A device asking the GM for a seat after the deal (lost phone, new browser). */
+export interface SeatRequest {
+  requestId: string;
+  name: string;
+}
+
 export interface ProjectedRoomState {
   roomCode: string;
   isHostView: boolean;
   phase: Phase;
   round: number;
+  /** Public: everyone saw whether the chain came from the night or the vote. */
+  chainOrigin: 'NIGHT' | 'DAY';
   deckConfig: DeckConfig;
   dawnSummary: string[];
   winner: WinnerInfo | null;
@@ -117,6 +127,7 @@ export interface ProjectedRoomState {
     pendingResolutions: PendingResolution[];
     chronicle: ChronicleEntry[];
     undoDepth: number;
+    seatRequests: SeatRequest[];
   };
   /** Present for Players (and also populated in GAME_OVER) */
   playerView?: {
@@ -156,7 +167,10 @@ export type ClientMsg =
   | { type: 'JOIN'; name: string; reconnectToken?: string }
   | { type: 'GM_ACTION'; action: GmAction }
   | { type: 'TIMER_CONTROL'; op: 'START' | 'PAUSE' | 'RESET'; seconds?: number }
-  | { type: 'UNDO' };
+  | { type: 'UNDO' }
+  /** GM only: hand an offline player's seat to a waiting device, or turn the request down. */
+  | { type: 'SEAT_ASSIGN'; requestId: string; playerId: string }
+  | { type: 'SEAT_DENY'; requestId: string };
 
 export type ServerMsg =
   | { type: 'SESSION'; playerId: string; reconnectToken: string; isHost: boolean }

@@ -1,11 +1,16 @@
-import type { ProjectedRoomState, RoomState } from './types';
+import type { ProjectedRoomState, RoomState, SeatRequest } from './types';
 
 /**
  * Strictly filters RoomState per viewer so non-GM players NEVER receive
  * other alive players' secret roles, Witch potion flags, or pending night targets.
  */
-export function projectStateFor(state: RoomState, viewerId: string): ProjectedRoomState {
+export function projectStateFor(
+  state: RoomState,
+  viewerId: string,
+  seatRequests: SeatRequest[] = []
+): ProjectedRoomState {
   const isHostView = viewerId === state.hostId;
+  const chainOrigin = state.chainOrigin ?? 'NIGHT';
 
   if (isHostView) {
     return {
@@ -13,6 +18,7 @@ export function projectStateFor(state: RoomState, viewerId: string): ProjectedRo
       isHostView: true,
       phase: state.phase,
       round: state.round,
+      chainOrigin,
       deckConfig: state.deckConfig,
       dawnSummary: state.dawnSummary,
       winner: state.winner,
@@ -27,6 +33,7 @@ export function projectStateFor(state: RoomState, viewerId: string): ProjectedRo
         pendingResolutions: state.pendingResolutions,
         chronicle: state.chronicle,
         undoDepth: state.undoDepth,
+        seatRequests,
       },
     };
   }
@@ -51,6 +58,7 @@ export function projectStateFor(state: RoomState, viewerId: string): ProjectedRo
     isHostView: false,
     phase: state.phase,
     round: state.round,
+    chainOrigin,
     deckConfig: state.deckConfig,
     dawnSummary: state.dawnSummary,
     winner: state.winner,

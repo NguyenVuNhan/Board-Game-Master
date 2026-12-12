@@ -107,7 +107,8 @@ function eliminatePlayers(
     newlyDead.push({ player: p, cause: item.cause });
     state.chronicle.push({
       round: state.round,
-      phase: state.phase,
+      // A chain set off by the vote still happens in daylight.
+      phase: state.phase === 'DAWN_RESOLVE' && state.chainOrigin === 'DAY' ? 'DAY' : state.phase,
       text: `${p.name} (${ROLES[p.role].name}) died — ${item.cause}.`,
     });
 
@@ -204,6 +205,7 @@ export function applyGmAction(
       state.witchPotions = { healUsed: false, poisonUsed: false };
       state.pendingNight = freshPendingNight();
       state.pendingResolutions = [];
+      delete state.chainOrigin;
       state.dawnSummary = [];
       state.winner = null;
       state.chronicle = [
@@ -227,6 +229,7 @@ export function applyGmAction(
       state.nightStepIndex = 0;
       state.pendingNight = freshPendingNight();
       state.pendingResolutions = [];
+      delete state.chainOrigin;
       state.dawnSummary = [];
       state.winner = null;
       state.chronicle = [];
@@ -383,6 +386,7 @@ export function applyGmAction(
 
       if (state.pendingResolutions.length > 0) {
         state.phase = 'DAWN_RESOLVE';
+        state.chainOrigin = 'NIGHT';
         return { nextState: state };
       }
       const winner = evaluateWinner(state);
@@ -400,12 +404,16 @@ export function applyGmAction(
       if (!res) return { nextState: prevState, error: 'No pending chain resolution.' };
       const target = getPlayer(state, action.targetId);
       if (!target || !target.alive) return { nextState: prevState, error: 'Target must be alive.' };
+      const fromVote = state.chainOrigin === 'DAY';
 
       if (res.type === 'HUNTER_SHOT') {
         const dead = eliminatePlayers(state, [{ id: target.id, cause: 'shot by the Hunter' }]);
-        dead.forEach((d) =>
-          state.dawnSummary.push(`${d.player.name} (${ROLES[d.player.role].name}) — ${d.cause}`)
-        );
+        // After a vote the shot belongs to the day, not to "last night".
+        if (!fromVote) {
+          dead.forEach((d) =>
+            state.dawnSummary.push(`${d.player.name} (${ROLES[d.player.role].name}) — ${d.cause}`)
+          );
+        }
       } else if (res.type === 'CAPTAIN_SUCCESSION') {
         state.players.forEach((p) => {
           p.isCaptain = false;
@@ -423,9 +431,13 @@ export function applyGmAction(
         if (winner) {
           state.winner = winner;
           state.phase = 'GAME_OVER';
-        } else if (state.phase === 'DAWN_RESOLVE') {
+        } else if (fromVote) {
+          // The village already voted today: the chain closes the day.
+          advanceToNextNight(state);
+        } else {
           enterDayDebate(state);
         }
+        delete state.chainOrigin;
       }
       return { nextState: state };
     }
@@ -450,9 +462,14 @@ export function applyGmAction(
 
     case 'LYNCH_PLAYER': {
       if (state.phase !== 'DAY_DEBATE') return { nextState: prevState, error: 'Not in Day phase.' };
+      const condemned = getPlayer(state, action.playerId);
+      if (!condemned || !condemned.alive || condemned.isHost) {
+        return { nextState: prevState, error: 'Only a living player can be voted out.' };
+      }
       eliminatePlayers(state, [{ id: action.playerId, cause: 'eliminated by Village Vote' }]);
       if (state.pendingResolutions.length > 0) {
         state.phase = 'DAWN_RESOLVE';
+        state.chainOrigin = 'DAY';
         return { nextState: state };
       }
       const winner = evaluateWinner(state);

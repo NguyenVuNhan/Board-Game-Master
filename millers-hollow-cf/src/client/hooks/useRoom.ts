@@ -16,8 +16,8 @@ export function useRoom(roomCode: string | null, playerName: string | null) {
   const [state, setState] = useState<ProjectedRoomState | null>(null);
   const [status, setStatus] = useState<'idle' | 'connecting' | 'connected' | 'reconnecting' | 'error'>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  /** A server refusal before this socket ever received a room state (game in progress, room full). */
-  const [joinError, setJoinError] = useState<string | null>(null);
+  /** A server refusal before this socket ever received a room state (seat request pending, kicked, room full). */
+  const [joinError, setJoinError] = useState<{ code: string; message: string } | null>(null);
   const hasStateRef = useRef(false);
   const socketRef = useRef<PartySocket | null>(null);
 
@@ -62,6 +62,8 @@ export function useRoom(roomCode: string | null, playerName: string | null) {
       try {
         const msg = JSON.parse(String(ev.data)) as ServerMsg;
         if (msg.type === 'SESSION') {
+          // The GM may hand a waiting device its seat: leave the waiting screen.
+          setJoinError(null);
           try {
             localStorage.setItem(
               sessionKey(normalizedRoom),
@@ -80,7 +82,7 @@ export function useRoom(roomCode: string | null, playerName: string | null) {
           setErrorMsg(null);
         } else if (msg.type === 'ERROR') {
           if (hasStateRef.current) setErrorMsg(msg.message);
-          else setJoinError(msg.message);
+          else setJoinError({ code: msg.code, message: msg.message });
         }
       } catch {
         // Ignore malformed server message
@@ -115,11 +117,28 @@ export function useRoom(roomCode: string | null, playerName: string | null) {
 
   const sendUndo = useCallback(() => send({ type: 'UNDO' }), [send]);
 
+  const sendSeatAssign = useCallback(
+    (requestId: string, playerId: string) => send({ type: 'SEAT_ASSIGN', requestId, playerId }),
+    [send]
+  );
+  const sendSeatDeny = useCallback((requestId: string) => send({ type: 'SEAT_DENY', requestId }), [send]);
+
   const sendTimerControl = useCallback(
     (op: 'START' | 'PAUSE' | 'RESET', seconds?: number) =>
       send({ type: 'TIMER_CONTROL', op, seconds }),
     [send]
   );
 
-  return { state, status, errorMsg, joinError, clearError: () => setErrorMsg(null), sendGmAction, sendUndo, sendTimerControl };
+  return {
+    state,
+    status,
+    errorMsg,
+    joinError,
+    clearError: () => setErrorMsg(null),
+    sendGmAction,
+    sendUndo,
+    sendTimerControl,
+    sendSeatAssign,
+    sendSeatDeny,
+  };
 }
