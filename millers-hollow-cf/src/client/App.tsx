@@ -1,0 +1,213 @@
+import { useEffect, useState } from 'react';
+import { Copy, Info, Moon, Volume2, VolumeX } from 'lucide-react';
+import type { RoleId } from '../shared/types';
+import { useRoom } from './hooks/useRoom';
+import { playDawnChime, startNightAmbience, stopNightAmbience } from './lib/ambience';
+import { RoleInfoDrawer } from './components/RoleInfoDrawer';
+import { ShareModal } from './components/ShareModal';
+import { HomeView } from './views/HomeView';
+import { LobbyView } from './views/LobbyView';
+import { GmConsole } from './views/GmConsole';
+import { PlayerView } from './views/PlayerView';
+import { ChronicleView } from './views/ChronicleView';
+
+function parseRoomFromPath(): string {
+  const match = window.location.pathname.match(/^\/room\/([A-Za-z0-9-]+)$/);
+  return match ? match[1].toUpperCase() : '';
+}
+
+export default function App() {
+  const [roomCode, setRoomCode] = useState<string | null>(null);
+  const [playerName, setPlayerName] = useState<string | null>(null);
+  const [ambienceOn, setAmbienceOn] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<'CURRENT' | 'ALL'>('ALL');
+  const [drawerRoleId, setDrawerRoleId] = useState<RoleId>('werewolf');
+  const [toast, setToast] = useState<string | null>(null);
+  const [displaySeconds, setDisplaySeconds] = useState(240);
+
+  const initialRoomFromUrl = parseRoomFromPath();
+  const { state, status, errorMsg, clearError, sendGmAction, sendUndo, sendTimerControl } = useRoom(
+    roomCode,
+    playerName
+  );
+
+  // Sync live countdown clock against server endsAtMs
+  useEffect(() => {
+    if (!state) return;
+    const sync = () => {
+      if (state.timer.running && state.timer.endsAtMs) {
+        const left = Math.max(0, Math.ceil((state.timer.endsAtMs - Date.now()) / 1000));
+        setDisplaySeconds(left);
+      } else {
+        setDisplaySeconds(state.timer.remainingSeconds);
+      }
+    };
+    sync();
+    if (!state.timer.running) return;
+    const id = window.setInterval(sync, 500);
+    return () => window.clearInterval(id);
+  }, [state]);
+
+  // Play gentle dawn chime when transitioning into Day
+  useEffect(() => {
+    if (state?.phase === 'DAY_DEBATE') playDawnChime();
+  }, [state?.phase]);
+
+  useEffect(() => {
+    if (errorMsg) {
+      showToast(errorMsg);
+      clearError();
+    }
+  }, [errorMsg, clearError]);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 2600);
+  };
+
+  const handleEnterRoom = (code: string, name: string) => {
+    window.history.pushState({}, '', `/room/${code}`);
+    setRoomCode(code);
+    setPlayerName(name);
+  };
+
+  const handleCopyInvite = () => {
+    if (!roomCode) return;
+    const url = `${window.location.origin}/room/${roomCode}`;
+    navigator.clipboard?.writeText(url).then(() => showToast(`Copied invite link (${roomCode})`));
+  };
+
+  const openRoleInfo = (roleId?: RoleId) => {
+    if (roleId) {
+      setDrawerRoleId(roleId);
+      setDrawerTab('CURRENT');
+    } else if (state?.playerView?.me?.role && state.phase !== 'LOBBY') {
+      setDrawerRoleId(state.playerView.me.role);
+      setDrawerTab('CURRENT');
+    } else {
+      setDrawerTab('ALL');
+    }
+    setDrawerOpen(true);
+  };
+
+  const toggleAmbience = () => {
+    if (ambienceOn) {
+      stopNightAmbience();
+      setAmbienceOn(false);
+    } else if (startNightAmbience()) {
+      setAmbienceOn(true);
+      showToast('Night ambience active');
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-obsidian text-parchment">
+      <header className="sticky top-0 z-30 bg-obsidian/95 border-b border-hairline">
+        <div className="max-w-5xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-slateink border border-amberlamp/40 flex items-center justify-center shrink-0">
+              <Moon className="w-4 h-4 text-amberlamp" />
+            </div>
+            <span className="font-serif text-base sm:text-lg font-semibold truncate">
+              Miller's Hollow
+            </span>
+            {roomCode && (
+              <button
+                type="button"
+                onClick={handleCopyInvite}
+                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-slateink border border-hairline hover:border-amberlamp/50 text-xs font-mono text-ash hover:text-parchment transition"
+              >
+                <span>{roomCode}</span>
+                <Copy className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={toggleAmbience}
+              aria-label="Toggle night ambience"
+              className={`h-9 px-2.5 rounded-lg bg-slateink border flex items-center gap-1.5 text-xs font-medium transition ${
+                ambienceOn
+                  ? 'border-amberlamp/60 text-amberlamp'
+                  : 'border-hairline text-ash hover:text-parchment'
+              }`}
+            >
+              {ambienceOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+              <span className="hidden sm:inline">{ambienceOn ? 'Ambience On' : 'Ambience'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openRoleInfo()}
+              aria-label="Open Role Grimoire"
+              className="h-9 px-2.5 rounded-lg bg-slateink border border-amberlamp/40 hover:bg-amberlamp/15 text-amberlamp flex items-center gap-1.5 text-xs font-medium transition"
+            >
+              <Info className="w-4 h-4" />
+              <span className="hidden sm:inline">Roles</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-5 py-5 pb-16">
+        {!roomCode || !playerName ? (
+          <HomeView initialRoomCode={initialRoomFromUrl} onEnterRoom={handleEnterRoom} />
+        ) : !state ? (
+          <div className="max-w-sm mx-auto mt-16 text-center text-sm text-ash">
+            {status === 'error' ? 'Connection failed. Retrying...' : `Connecting to room ${roomCode}...`}
+          </div>
+        ) : state.phase === 'LOBBY' ? (
+          <LobbyView
+            state={state}
+            onGmAction={sendGmAction}
+            onOpenShare={() => setShareOpen(true)}
+            onInspectRole={(id) => openRoleInfo(id)}
+          />
+        ) : state.phase === 'GAME_OVER' ? (
+          <ChronicleView state={state} onGmAction={sendGmAction} />
+        ) : state.isHostView ? (
+          <GmConsole
+            state={state}
+            displaySeconds={displaySeconds}
+            onGmAction={sendGmAction}
+            onUndo={sendUndo}
+            onTimerControl={sendTimerControl}
+          />
+        ) : (
+          <PlayerView
+            state={state}
+            displaySeconds={displaySeconds}
+            onExplainRole={(id) => openRoleInfo(id)}
+          />
+        )}
+      </main>
+
+      <RoleInfoDrawer
+        open={drawerOpen}
+        tab={drawerTab}
+        selectedRoleId={drawerRoleId}
+        onSelectRole={setDrawerRoleId}
+        onChangeTab={setDrawerTab}
+        onClose={() => setDrawerOpen(false)}
+      />
+
+      {roomCode && (
+        <ShareModal
+          open={shareOpen}
+          roomCode={roomCode}
+          onCopy={handleCopyInvite}
+          onClose={() => setShareOpen(false)}
+        />
+      )}
+
+      {toast && (
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slateink border border-amberlamp/50 text-parchment text-xs font-medium shadow-xl">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}

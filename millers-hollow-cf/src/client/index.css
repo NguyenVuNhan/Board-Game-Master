@@ -1,0 +1,66 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.card-scene {
+  perspective: 1100px;
+}
+
+.card-inner {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  transform-style: preserve-3d;
+  transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.card-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.card-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid #262b32;
+  background: #0e1012;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+}
+
+.card-face-front {
+  transform: rotateY(180deg);
+}
+
+@keyframes lanternPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgba(217, 155, 67, 0.28), 0 0 24px rgba(217, 155, 67, 0.08);
+  }
+  50% {
+    box-shadow: 0 0 0 1px rgba(217, 155, 67, 0.55), 0 0 32px rgba(217, 155, 67, 0.16);
+  }
+}
+
+.lantern-active {
+  animation: lanternPulse 3.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lantern-active {
+    animation: none !important;
+  }
+  .card-inner {
+    transition: transform 0.15s ease !important;
+  }
+}

@@ -1,0 +1,164 @@
+export type RoleId =
+  | 'werewolf'
+  | 'seer'
+  | 'witch'
+  | 'hunter'
+  | 'cupid'
+  | 'little_girl'
+  | 'thief'
+  | 'villager';
+
+export type Team = 'VILLAGER' | 'WEREWOLF' | 'LOVERS';
+export type Phase = 'LOBBY' | 'NIGHT' | 'DAWN_RESOLVE' | 'DAY_DEBATE' | 'GAME_OVER';
+
+export interface Player {
+  id: string;
+  name: string;
+  role: RoleId;
+  alive: boolean;
+  isCaptain: boolean;
+  loverId: string | null;
+  connected: boolean;
+  isHost: boolean;
+}
+
+export interface DeckConfig {
+  werewolf: number;
+  seer: boolean;
+  witch: boolean;
+  hunter: boolean;
+  cupid: boolean;
+  little_girl: boolean;
+  thief: boolean;
+}
+
+export interface PendingNightActions {
+  cupidPicked: string[];
+  seerCheckedId: string | null;
+  wolfTargetId: string | null;
+  littleGirlCaught: boolean;
+  witchHealed: boolean;
+  witchPoisonId: string | null;
+}
+
+export interface PendingResolution {
+  type: 'HUNTER_SHOT' | 'CAPTAIN_SUCCESSION';
+  playerId: string;
+}
+
+export interface ChronicleEntry {
+  round: number;
+  phase: string;
+  text: string;
+}
+
+export interface WinnerInfo {
+  team: Team;
+  title: string;
+  reason: string;
+}
+
+export interface TimerState {
+  baseSeconds: number;
+  autoDecrease: boolean;
+  remainingSeconds: number;
+  running: boolean;
+  endsAtMs: number | null;
+}
+
+export interface RoomState {
+  roomCode: string;
+  hostId: string | null;
+  phase: Phase;
+  round: number;
+  players: Player[];
+  deckConfig: DeckConfig;
+  spareCards: RoleId[];
+  nightQueue: RoleId[];
+  nightStepIndex: number;
+  witchPotions: { healUsed: boolean; poisonUsed: boolean };
+  pendingNight: PendingNightActions;
+  pendingResolutions: PendingResolution[];
+  dawnSummary: string[];
+  winner: WinnerInfo | null;
+  chronicle: ChronicleEntry[];
+  undoDepth: number;
+  timer: TimerState;
+}
+
+/** Anti-cheat projected state sent to non-GM players */
+export interface ProjectedPlayer {
+  id: string;
+  name: string;
+  alive: boolean;
+  isCaptain: boolean;
+  connected: boolean;
+  isHost: boolean;
+  revealedRole: RoleId | null;
+}
+
+export interface ProjectedRoomState {
+  roomCode: string;
+  isHostView: boolean;
+  phase: Phase;
+  round: number;
+  deckConfig: DeckConfig;
+  dawnSummary: string[];
+  winner: WinnerInfo | null;
+  timer: TimerState;
+  /** Present only for GM view (full authoritative data) */
+  gmState?: {
+    players: Player[];
+    spareCards: RoleId[];
+    nightQueue: RoleId[];
+    nightStepIndex: number;
+    witchPotions: { healUsed: boolean; poisonUsed: boolean };
+    pendingNight: PendingNightActions;
+    pendingResolutions: PendingResolution[];
+    chronicle: ChronicleEntry[];
+    undoDepth: number;
+  };
+  /** Present for Players (and also populated in GAME_OVER) */
+  playerView?: {
+    me: {
+      id: string;
+      name: string;
+      role: RoleId;
+      alive: boolean;
+      isCaptain: boolean;
+    } | null;
+    fellowWolves: string[];
+    loverPartner: string | null;
+    roster: ProjectedPlayer[];
+    chronicle: ChronicleEntry[];
+  };
+}
+
+export type GmAction =
+  | { type: 'CONFIGURE_DECK'; deckConfig: DeckConfig }
+  | { type: 'START_GAME' }
+  | { type: 'RESET_TO_LOBBY' }
+  | { type: 'KICK_PLAYER'; playerId: string }
+  | { type: 'THIEF_SWAP'; spareIndex: number }
+  | { type: 'CUPID_TOGGLE'; playerId: string }
+  | { type: 'SEER_INSPECT'; playerId: string }
+  | { type: 'WOLF_TARGET'; playerId: string }
+  | { type: 'TOGGLE_LITTLE_GIRL_CAUGHT' }
+  | { type: 'WITCH_TOGGLE_HEAL' }
+  | { type: 'WITCH_SET_POISON'; playerId: string | null }
+  | { type: 'NEXT_NIGHT_STEP' }
+  | { type: 'RESOLVE_CHAIN'; targetId: string }
+  | { type: 'TOGGLE_CAPTAIN'; playerId: string }
+  | { type: 'LYNCH_PLAYER'; playerId: string }
+  | { type: 'SKIP_VOTE_TO_NIGHT' };
+
+export type ClientMsg =
+  | { type: 'JOIN'; name: string; reconnectToken?: string }
+  | { type: 'GM_ACTION'; action: GmAction }
+  | { type: 'TIMER_CONTROL'; op: 'START' | 'PAUSE' | 'RESET'; seconds?: number }
+  | { type: 'UNDO' };
+
+export type ServerMsg =
+  | { type: 'SESSION'; playerId: string; reconnectToken: string; isHost: boolean }
+  | { type: 'STATE'; state: ProjectedRoomState }
+  | { type: 'ERROR'; code: string; message: string };

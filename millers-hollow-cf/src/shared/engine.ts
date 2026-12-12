@@ -1,0 +1,479 @@
+import { computeDeckAndBalance, DEFAULT_DECK_CONFIG, NIGHT_1_ORDER, NIGHT_N_ORDER, ROLES } from './roles';
+import type { GmAction, PendingNightActions, Player, RoleId, RoomState } from './types';
+
+export function freshPendingNight(): PendingNightActions {
+  return {
+    cupidPicked: [],
+    seerCheckedId: null,
+    wolfTargetId: null,
+    littleGirlCaught: false,
+    witchHealed: false,
+    witchPoisonId: null,
+  };
+}
+
+export function createInitialRoomState(roomCode: string): RoomState {
+  return {
+    roomCode,
+    hostId: null,
+    phase: 'LOBBY',
+    round: 0,
+    players: [],
+    deckConfig: { ...DEFAULT_DECK_CONFIG },
+    spareCards: [],
+    nightQueue: [],
+    nightStepIndex: 0,
+    witchPotions: { healUsed: false, poisonUsed: false },
+    pendingNight: freshPendingNight(),
+    pendingResolutions: [],
+    dawnSummary: [],
+    winner: null,
+    chronicle: [],
+    undoDepth: 0,
+    timer: {
+      baseSeconds: 240,
+      autoDecrease: true,
+      remainingSeconds: 240,
+      running: false,
+      endsAtMs: null,
+    },
+  };
+}
+
+export function fisherYates<T>(items: T[], rng: () => number = Math.random): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+export function buildNightQueue(players: Player[], round: number): RoleId[] {
+  const order = round === 1 ? NIGHT_1_ORDER : NIGHT_N_ORDER;
+  const presentRoles = new Set(players.map((p) => p.role));
+  return order.filter((r) => presentRoles.has(r));
+}
+
+export function evaluateWinner(state: RoomState): RoomState['winner'] {
+  const alive = state.players.filter((p) => p.alive);
+  const wolves = alive.filter((p) => p.role === 'werewolf');
+  const nonWolves = alive.filter((p) => p.role !== 'werewolf');
+
+  // 1. Mixed-team Lovers take precedence if only 2 remain and are linked
+  if (alive.length === 2 && alive[0].loverId === alive[1].id) {
+    const mixed = (alive[0].role === 'werewolf') !== (alive[1].role === 'werewolf');
+    if (mixed) {
+      return {
+        team: 'LOVERS',
+        title: 'The Star-Crossed Lovers Prevail',
+        reason: `${alive[0].name} and ${alive[1].name} outlasted both Village and Pack.`,
+      };
+    }
+  }
+  if (wolves.length === 0) {
+    return {
+      team: 'VILLAGER',
+      title: 'The Village Survives',
+      reason: 'All Werewolves have been banished from Miller’s Hollow.',
+    };
+  }
+  if (nonWolves.length === 0) {
+    return {
+      team: 'WEREWOLF',
+      title: 'The Werewolves Claim the Hollow',
+      reason: 'The last innocent villager has fallen beneath the moon.',
+    };
+  }
+  return null;
+}
+
+function getPlayer(state: RoomState, id: string): Player | undefined {
+  return state.players.find((p) => p.id === id);
+}
+
+function eliminatePlayers(
+  state: RoomState,
+  initialVictims: Array<{ id: string; cause: string }>
+): Array<{ player: Player; cause: string }> {
+  const newlyDead: Array<{ player: Player; cause: string }> = [];
+  const queue = [...initialVictims];
+
+  while (queue.length > 0) {
+    const item = queue.shift()!;
+    const p = getPlayer(state, item.id);
+    if (!p || !p.alive) continue;
+    p.alive = false;
+    newlyDead.push({ player: p, cause: item.cause });
+    state.chronicle.push({
+      round: state.round,
+      phase: state.phase,
+      text: `${p.name} (${ROLES[p.role].name}) died — ${item.cause}.`,
+    });
+
+    if (p.loverId) {
+      const partner = getPlayer(state, p.loverId);
+      if (partner && partner.alive) {
+        queue.push({ id: partner.id, cause: `heartbreak over ${p.name}` });
+      }
+    }
+    if (p.role === 'hunter') {
+      state.pendingResolutions.push({ type: 'HUNTER_SHOT', playerId: p.id });
+    }
+    if (p.isCaptain) {
+      p.isCaptain = false;
+      state.pendingResolutions.push({ type: 'CAPTAIN_SUCCESSION', playerId: p.id });
+    }
+  }
+  return newlyDead;
+}
+
+function enterDayDebate(state: RoomState) {
+  state.phase = 'DAY_DEBATE';
+  const nextSecs = state.timer.autoDecrease
+    ? Math.max(90, state.timer.baseSeconds - (state.round - 1) * 30)
+    : state.timer.baseSeconds;
+  state.timer.remainingSeconds = nextSecs;
+  state.timer.running = false;
+  state.timer.endsAtMs = null;
+}
+
+function advanceToNextNight(state: RoomState) {
+  state.round += 1;
+  state.phase = 'NIGHT';
+  state.nightQueue = buildNightQueue(state.players, state.round);
+  state.nightStepIndex = 0;
+  state.pendingNight = freshPendingNight();
+  state.dawnSummary = [];
+  state.timer.running = false;
+  state.timer.endsAtMs = null;
+}
+
+export function applyGmAction(
+  prevState: RoomState,
+  action: GmAction,
+  rng: () => number = Math.random
+): { nextState: RoomState; error?: string } {
+  const state: RoomState = structuredClone(prevState);
+
+  switch (action.type) {
+    case 'CONFIGURE_DECK': {
+      if (state.phase !== 'LOBBY') return { nextState: prevState, error: 'Deck can only be edited in Lobby.' };
+      state.deckConfig = { ...action.deckConfig };
+      return { nextState: state };
+    }
+
+    case 'KICK_PLAYER': {
+      if (state.phase !== 'LOBBY') return { nextState: prevState, error: 'Cannot kick mid-game.' };
+      if (action.playerId === state.hostId) return { nextState: prevState, error: 'Cannot kick the Game Master.' };
+      state.players = state.players.filter((p) => p.id !== action.playerId);
+      return { nextState: state };
+    }
+
+    case 'START_GAME': {
+      // Non-host players receive roles; GM controls the game
+      const activePlayers = state.players.filter((p) => !p.isHost);
+      if (activePlayers.length < 4) {
+        return { nextState: prevState, error: 'Need at least 4 players (plus GM) to deal roles.' };
+      }
+      const deck = computeDeckAndBalance(activePlayers.length, state.deckConfig);
+      if (deck.overCapacity) {
+        return { nextState: prevState, error: 'Too many special roles for current player count.' };
+      }
+      if (state.deckConfig.werewolf < 1) {
+        return { nextState: prevState, error: 'Include at least 1 Werewolf.' };
+      }
+
+      const shuffled = fisherYates(deck.cards, rng);
+      let idx = 0;
+      state.players = state.players.map((p) => {
+        if (p.isHost) {
+          return { ...p, role: 'villager', alive: false, isCaptain: false, loverId: null };
+        }
+        const assigned = shuffled[idx++];
+        return { ...p, role: assigned, alive: true, isCaptain: false, loverId: null };
+      });
+      state.spareCards = state.deckConfig.thief ? shuffled.slice(activePlayers.length) : [];
+      state.round = 1;
+      state.phase = 'NIGHT';
+      state.nightQueue = buildNightQueue(
+        state.players.filter((p) => !p.isHost),
+        1
+      );
+      state.nightStepIndex = 0;
+      state.witchPotions = { healUsed: false, poisonUsed: false };
+      state.pendingNight = freshPendingNight();
+      state.pendingResolutions = [];
+      state.dawnSummary = [];
+      state.winner = null;
+      state.chronicle = [
+        { round: 1, phase: 'SETUP', text: `Roles dealt to ${activePlayers.length} players.` },
+      ];
+      return { nextState: state };
+    }
+
+    case 'RESET_TO_LOBBY': {
+      state.phase = 'LOBBY';
+      state.round = 0;
+      state.players = state.players.map((p) => ({
+        ...p,
+        role: 'villager',
+        alive: true,
+        isCaptain: false,
+        loverId: null,
+      }));
+      state.spareCards = [];
+      state.nightQueue = [];
+      state.nightStepIndex = 0;
+      state.pendingNight = freshPendingNight();
+      state.pendingResolutions = [];
+      state.dawnSummary = [];
+      state.winner = null;
+      state.chronicle = [];
+      return { nextState: state };
+    }
+
+    case 'THIEF_SWAP': {
+      const thief = state.players.find((p) => !p.isHost && p.role === 'thief');
+      const chosen = state.spareCards[action.spareIndex];
+      if (!thief || !chosen) return { nextState: prevState, error: 'Invalid Thief swap.' };
+      thief.role = chosen;
+      state.spareCards[action.spareIndex] = 'thief';
+      state.chronicle.push({
+        round: state.round,
+        phase: 'NIGHT',
+        text: `Thief (${thief.name}) swapped into ${ROLES[chosen].name}.`,
+      });
+      state.nightQueue = buildNightQueue(
+        state.players.filter((p) => !p.isHost),
+        1
+      );
+      return { nextState: state };
+    }
+
+    case 'CUPID_TOGGLE': {
+      const picked = state.pendingNight.cupidPicked;
+      const existing = picked.indexOf(action.playerId);
+      if (existing >= 0) picked.splice(existing, 1);
+      else if (picked.length < 2) picked.push(action.playerId);
+
+      state.players.forEach((p) => {
+        p.loverId = null;
+      });
+      if (picked.length === 2) {
+        const a = getPlayer(state, picked[0]);
+        const b = getPlayer(state, picked[1]);
+        if (a && b) {
+          a.loverId = b.id;
+          b.loverId = a.id;
+          state.chronicle.push({
+            round: state.round,
+            phase: 'NIGHT',
+            text: `Cupid bound ${a.name} and ${b.name} as Lovers.`,
+          });
+        }
+      }
+      return { nextState: state };
+    }
+
+    case 'SEER_INSPECT': {
+      state.pendingNight.seerCheckedId = action.playerId;
+      return { nextState: state };
+    }
+
+    case 'WOLF_TARGET': {
+      state.pendingNight.littleGirlCaught = false;
+      state.pendingNight.wolfTargetId = action.playerId;
+      return { nextState: state };
+    }
+
+    case 'TOGGLE_LITTLE_GIRL_CAUGHT': {
+      const lg = state.players.find((p) => !p.isHost && p.alive && p.role === 'little_girl');
+      if (!lg) return { nextState: prevState, error: 'Little Girl is not alive.' };
+      state.pendingNight.littleGirlCaught = !state.pendingNight.littleGirlCaught;
+      state.pendingNight.wolfTargetId = state.pendingNight.littleGirlCaught ? lg.id : null;
+      return { nextState: state };
+    }
+
+    case 'WITCH_TOGGLE_HEAL': {
+      if (state.witchPotions.healUsed) return { nextState: prevState, error: 'Heal potion already used.' };
+      if (!state.pendingNight.wolfTargetId) return { nextState: prevState, error: 'No werewolf target to heal.' };
+      state.pendingNight.witchHealed = !state.pendingNight.witchHealed;
+      return { nextState: state };
+    }
+
+    case 'WITCH_SET_POISON': {
+      if (state.witchPotions.poisonUsed && action.playerId !== null) {
+        return { nextState: prevState, error: 'Poison potion already used.' };
+      }
+      state.pendingNight.witchPoisonId = action.playerId;
+      return { nextState: state };
+    }
+
+    case 'NEXT_NIGHT_STEP': {
+      if (state.phase !== 'NIGHT') return { nextState: prevState, error: 'Not in Night phase.' };
+      const currentRole = state.nightQueue[state.nightStepIndex];
+
+      // Enforce Thief rule: if both spare cards are Werewolves, Thief must pick one
+      if (
+        currentRole === 'thief' &&
+        state.spareCards.length === 2 &&
+        state.spareCards.every((c) => c === 'werewolf')
+      ) {
+        return {
+          nextState: prevState,
+          error: 'Both spare cards are Werewolves — Thief must swap into a Werewolf.',
+        };
+      }
+
+      if (currentRole === 'seer' && state.pendingNight.seerCheckedId) {
+        const target = getPlayer(state, state.pendingNight.seerCheckedId);
+        if (target) {
+          state.chronicle.push({
+            round: state.round,
+            phase: 'NIGHT',
+            text: `Seer inspected ${target.name} (${ROLES[target.role].name}).`,
+          });
+        }
+      }
+      if (currentRole === 'werewolf' && state.pendingNight.wolfTargetId) {
+        const target = getPlayer(state, state.pendingNight.wolfTargetId);
+        if (target) {
+          const suffix = state.pendingNight.littleGirlCaught ? ' (caught Little Girl peeking)' : '';
+          state.chronicle.push({
+            round: state.round,
+            phase: 'NIGHT',
+            text: `Werewolves targeted ${target.name}${suffix}.`,
+          });
+        }
+      }
+
+      if (state.nightStepIndex + 1 < state.nightQueue.length) {
+        state.nightStepIndex += 1;
+        return { nextState: state };
+      }
+
+      // Resolve Dawn
+      const victims: Array<{ id: string; cause: string }> = [];
+      const pn = state.pendingNight;
+      if (pn.witchHealed && pn.wolfTargetId) {
+        state.witchPotions.healUsed = true;
+        const saved = getPlayer(state, pn.wolfTargetId);
+        if (saved) {
+          state.chronicle.push({
+            round: state.round,
+            phase: 'NIGHT',
+            text: `Witch healed ${saved.name} from the Werewolves.`,
+          });
+        }
+      } else if (pn.wolfTargetId) {
+        victims.push({
+          id: pn.wolfTargetId,
+          cause: pn.littleGirlCaught ? 'caught peeking at the Werewolves' : 'devoured by Werewolves',
+        });
+      }
+
+      if (pn.witchPoisonId) {
+        state.witchPotions.poisonUsed = true;
+        victims.push({ id: pn.witchPoisonId, cause: 'poisoned by the Witch' });
+      }
+
+      const dead = eliminatePlayers(state, victims);
+      state.dawnSummary = dead.map((d) => `${d.player.name} (${ROLES[d.player.role].name}) — ${d.cause}`);
+
+      if (state.pendingResolutions.length > 0) {
+        state.phase = 'DAWN_RESOLVE';
+        return { nextState: state };
+      }
+      const winner = evaluateWinner(state);
+      if (winner) {
+        state.winner = winner;
+        state.phase = 'GAME_OVER';
+        return { nextState: state };
+      }
+      enterDayDebate(state);
+      return { nextState: state };
+    }
+
+    case 'RESOLVE_CHAIN': {
+      const res = state.pendingResolutions.shift();
+      if (!res) return { nextState: prevState, error: 'No pending chain resolution.' };
+      const target = getPlayer(state, action.targetId);
+      if (!target || !target.alive) return { nextState: prevState, error: 'Target must be alive.' };
+
+      if (res.type === 'HUNTER_SHOT') {
+        const dead = eliminatePlayers(state, [{ id: target.id, cause: 'shot by the Hunter' }]);
+        dead.forEach((d) =>
+          state.dawnSummary.push(`${d.player.name} (${ROLES[d.player.role].name}) — ${d.cause}`)
+        );
+      } else if (res.type === 'CAPTAIN_SUCCESSION') {
+        state.players.forEach((p) => {
+          p.isCaptain = false;
+        });
+        target.isCaptain = true;
+        state.chronicle.push({
+          round: state.round,
+          phase: 'DAY',
+          text: `${target.name} inherited the Captain badge.`,
+        });
+      }
+
+      if (state.pendingResolutions.length === 0) {
+        const winner = evaluateWinner(state);
+        if (winner) {
+          state.winner = winner;
+          state.phase = 'GAME_OVER';
+        } else if (state.phase === 'DAWN_RESOLVE') {
+          enterDayDebate(state);
+        }
+      }
+      return { nextState: state };
+    }
+
+    case 'TOGGLE_CAPTAIN': {
+      const target = getPlayer(state, action.playerId);
+      if (!target || !target.alive) return { nextState: prevState, error: 'Captain must be alive.' };
+      const was = target.isCaptain;
+      state.players.forEach((p) => {
+        p.isCaptain = false;
+      });
+      if (!was) {
+        target.isCaptain = true;
+        state.chronicle.push({
+          round: state.round,
+          phase: 'DAY',
+          text: `${target.name} was elected Captain (2x vote).`,
+        });
+      }
+      return { nextState: state };
+    }
+
+    case 'LYNCH_PLAYER': {
+      if (state.phase !== 'DAY_DEBATE') return { nextState: prevState, error: 'Not in Day phase.' };
+      eliminatePlayers(state, [{ id: action.playerId, cause: 'eliminated by Village Vote' }]);
+      if (state.pendingResolutions.length > 0) {
+        state.phase = 'DAWN_RESOLVE';
+        return { nextState: state };
+      }
+      const winner = evaluateWinner(state);
+      if (winner) {
+        state.winner = winner;
+        state.phase = 'GAME_OVER';
+        return { nextState: state };
+      }
+      advanceToNextNight(state);
+      return { nextState: state };
+    }
+
+    case 'SKIP_VOTE_TO_NIGHT': {
+      if (state.phase !== 'DAY_DEBATE') return { nextState: prevState, error: 'Not in Day phase.' };
+      state.chronicle.push({
+        round: state.round,
+        phase: 'DAY',
+        text: 'Day vote ended in a tie — no one was eliminated.',
+      });
+      advanceToNextNight(state);
+      return { nextState: state };
+    }
+  }
+}

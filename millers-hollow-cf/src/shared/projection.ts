@@ -1,0 +1,83 @@
+import type { ProjectedRoomState, RoomState } from './types';
+
+/**
+ * Strictly filters RoomState per viewer so non-GM players NEVER receive
+ * other alive players' secret roles, Witch potion flags, or pending night targets.
+ */
+export function projectStateFor(state: RoomState, viewerId: string): ProjectedRoomState {
+  const isHostView = viewerId === state.hostId;
+
+  if (isHostView) {
+    return {
+      roomCode: state.roomCode,
+      isHostView: true,
+      phase: state.phase,
+      round: state.round,
+      deckConfig: state.deckConfig,
+      dawnSummary: state.dawnSummary,
+      winner: state.winner,
+      timer: state.timer,
+      gmState: {
+        players: state.players,
+        spareCards: state.spareCards,
+        nightQueue: state.nightQueue,
+        nightStepIndex: state.nightStepIndex,
+        witchPotions: state.witchPotions,
+        pendingNight: state.pendingNight,
+        pendingResolutions: state.pendingResolutions,
+        chronicle: state.chronicle,
+        undoDepth: state.undoDepth,
+      },
+    };
+  }
+
+  const me = state.players.find((p) => p.id === viewerId) || null;
+  const nonHostPlayers = state.players.filter((p) => !p.isHost);
+
+  const fellowWolves =
+    me && me.role === 'werewolf' && state.phase !== 'LOBBY'
+      ? nonHostPlayers
+          .filter((p) => p.role === 'werewolf' && p.id !== me.id)
+          .map((p) => p.name)
+      : [];
+
+  const loverPartner =
+    me && me.loverId && state.phase !== 'LOBBY'
+      ? nonHostPlayers.find((p) => p.id === me.loverId)?.name ?? null
+      : null;
+
+  return {
+    roomCode: state.roomCode,
+    isHostView: false,
+    phase: state.phase,
+    round: state.round,
+    deckConfig: state.deckConfig,
+    dawnSummary: state.dawnSummary,
+    winner: state.winner,
+    timer: state.timer,
+    playerView: {
+      me: me
+        ? {
+            id: me.id,
+            name: me.name,
+            role: me.role,
+            alive: me.alive,
+            isCaptain: me.isCaptain,
+          }
+        : null,
+      fellowWolves,
+      loverPartner,
+      roster: nonHostPlayers.map((p) => ({
+        id: p.id,
+        name: p.name,
+        alive: p.alive,
+        isCaptain: p.isCaptain,
+        connected: p.connected,
+        isHost: p.isHost,
+        // Never leak alive players' roles unless game is over
+        revealedRole: !p.alive || state.phase === 'GAME_OVER' ? p.role : null,
+      })),
+      chronicle: state.phase === 'GAME_OVER' ? state.chronicle : [],
+    },
+  };
+}

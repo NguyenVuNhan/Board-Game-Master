@@ -1,0 +1,192 @@
+import type { DeckConfig, RoleId } from './types';
+
+export interface RoleDefinition {
+  id: RoleId;
+  name: string;
+  team: 'VILLAGER' | 'WEREWOLF';
+  teamLabel: string;
+  wakeOrder: number;
+  timing: string;
+  weight: number;
+  img: string;
+  summary: string;
+  winCondition: string;
+  tip: string;
+  script: string;
+}
+
+export const CARD_BACK_IMG = '/cards/card-back.webp';
+
+export const ROLES: Record<RoleId, RoleDefinition> = {
+  werewolf: {
+    id: 'werewolf',
+    name: 'Werewolf',
+    team: 'WEREWOLF',
+    teamLabel: 'Werewolf Pack',
+    wakeOrder: 4,
+    timing: 'Every Night',
+    weight: -6,
+    img: '/cards/werewolf.webp',
+    summary:
+      'Each night, awaken with your pack to silently choose one villager to devour. Blend in during daytime debates.',
+    winCondition: 'Eliminate all Villagers.',
+    tip: 'Coordinate alibis subtly during the day—never defend a fellow wolf too aggressively.',
+    script:
+      'Werewolves, open your eyes, recognize one another, and silently choose tonight’s victim.',
+  },
+  seer: {
+    id: 'seer',
+    name: 'Seer',
+    team: 'VILLAGER',
+    teamLabel: 'Village',
+    wakeOrder: 3,
+    timing: 'Every Night',
+    weight: 7,
+    img: '/cards/seer.webp',
+    summary: 'Each night, choose one player to inspect and learn their true secret identity.',
+    winCondition: 'Eliminate all Werewolves.',
+    tip: 'Avoid revealing yourself on Day 1—gather 2 nights of intel before leading the village vote.',
+    script:
+      'Seer, open your eyes and point to one player whose true nature you wish to uncover.',
+  },
+  witch: {
+    id: 'witch',
+    name: 'Witch',
+    team: 'VILLAGER',
+    teamLabel: 'Village',
+    wakeOrder: 5,
+    timing: 'Every Night',
+    weight: 6,
+    img: '/cards/witch.webp',
+    summary:
+      'You hold two single-use potions: a Healing Potion to revive tonight’s Werewolf victim (including yourself) and a Poison Potion to eliminate any player. Both may be used on the same night.',
+    winCondition: 'Eliminate all Werewolves.',
+    tip: 'Saving the Night 1 victim is often high value, while holding Poison until mid-game prevents accidental friendly fire.',
+    script:
+      'Witch, open your eyes. I will show you tonight’s victim. Will you use your Healing Potion or Poison Potion?',
+  },
+  hunter: {
+    id: 'hunter',
+    name: 'Hunter',
+    team: 'VILLAGER',
+    teamLabel: 'Village',
+    wakeOrder: 99,
+    timing: 'On Death',
+    weight: 3,
+    img: '/cards/hunter.webp',
+    summary:
+      'If you are eliminated at any time—by Werewolves, Witch poison, or village vote—you immediately fire your final shot to eliminate one other player.',
+    winCondition: 'Eliminate all Werewolves.',
+    tip: 'Keep a clear shortlist of suspects during debates so you never waste your retaliatory shot.',
+    script:
+      'The Hunter falls! With their dying breath, they raise their rifle to take one player down with them.',
+  },
+  cupid: {
+    id: 'cupid',
+    name: 'Cupid',
+    team: 'VILLAGER',
+    teamLabel: 'Village',
+    wakeOrder: 2,
+    timing: 'Night 1 Only',
+    weight: 1,
+    img: '/cards/cupid.webp',
+    summary:
+      'On Night 1, link two players (you may include yourself) as Lovers. If one Lover dies, the other dies immediately of heartbreak. A mixed Villager–Werewolf couple forms a secret 3rd team.',
+    winCondition: 'Eliminate all Werewolves (or survive as mixed Lovers if self-linked).',
+    tip: 'Linking two outspoken players creates unforgettable mid-game twists.',
+    script: 'Cupid, open your eyes and choose two souls to bind together as Lovers.',
+  },
+  little_girl: {
+    id: 'little_girl',
+    name: 'Little Girl',
+    team: 'VILLAGER',
+    teamLabel: 'Village',
+    wakeOrder: 4.5,
+    timing: 'During Werewolves',
+    weight: 3,
+    img: '/cards/little-girl.webp',
+    summary:
+      'While the Werewolves are awake, you may secretly peek through your fingers. If the Werewolves catch you peeking, you die immediately instead of their chosen victim.',
+    winCondition: 'Eliminate all Werewolves.',
+    tip: 'Wait for a quiet moment before peeking, and never blurt out what you saw without cover.',
+    script:
+      'During the Werewolves’ turn, the Little Girl may dare to peek—if caught, she becomes the victim.',
+  },
+  thief: {
+    id: 'thief',
+    name: 'Thief',
+    team: 'VILLAGER',
+    teamLabel: 'Neutral / Village',
+    wakeOrder: 1,
+    timing: 'Night 1 Only',
+    weight: 1,
+    img: '/cards/thief.webp',
+    summary:
+      'Adds 2 extra cards to the deal. On Night 1, inspect both spare cards and optionally swap into one. If both spare cards are Werewolves, you must choose a Werewolf.',
+    winCondition: 'Follows the win condition of your chosen role.',
+    tip: 'Even if you keep your original card, you now know two roles that are NOT in play.',
+    script:
+      'Thief, open your eyes and inspect the two spare cards on the table. Choose whether to swap your fate.',
+  },
+  villager: {
+    id: 'villager',
+    name: 'Simple Villager',
+    team: 'VILLAGER',
+    teamLabel: 'Village',
+    wakeOrder: 99,
+    timing: 'Day Only',
+    weight: 1,
+    img: '/cards/villager.webp',
+    summary:
+      'No nocturnal powers—your weapons are sharp observation, voting patterns, and persuasive daytime debate.',
+    winCondition: 'Eliminate all Werewolves.',
+    tip: 'Track who consistently deflects suspicion or jumps late onto vote wagons.',
+    script: 'Simple Villagers sleep through the night and rely on their wits at dawn.',
+  },
+};
+
+export const NIGHT_1_ORDER: RoleId[] = ['thief', 'cupid', 'seer', 'werewolf', 'witch'];
+export const NIGHT_N_ORDER: RoleId[] = ['seer', 'werewolf', 'witch'];
+
+export const DEFAULT_DECK_CONFIG: DeckConfig = {
+  werewolf: 2,
+  seer: true,
+  witch: true,
+  hunter: true,
+  cupid: true,
+  little_girl: false,
+  thief: false,
+};
+
+export function computeDeckAndBalance(playerCount: number, cfg: DeckConfig) {
+  const cards: RoleId[] = [];
+  for (let i = 0; i < cfg.werewolf; i++) cards.push('werewolf');
+  (['seer', 'witch', 'hunter', 'cupid', 'little_girl', 'thief'] as const).forEach((r) => {
+    if (cfg[r]) cards.push(r);
+  });
+
+  const targetTotal = playerCount + (cfg.thief ? 2 : 0);
+  const villagersNeeded = Math.max(0, targetTotal - cards.length);
+  for (let i = 0; i < villagersNeeded; i++) cards.push('villager');
+
+  const score = cards.reduce((sum, r) => sum + ROLES[r].weight, 0);
+  let label = 'Balanced';
+  let tone: 'sage' | 'crimson' | 'amber' = 'sage';
+  if (score < -2) {
+    label = 'Wolf-Favored';
+    tone = 'crimson';
+  } else if (score > 8) {
+    label = 'Village-Favored';
+    tone = 'amber';
+  }
+
+  return {
+    cards,
+    villagersNeeded,
+    targetTotal,
+    overCapacity: cards.length > targetTotal,
+    score,
+    label,
+    tone,
+  };
+}
