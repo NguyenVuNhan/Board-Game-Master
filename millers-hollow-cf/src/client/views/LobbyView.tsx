@@ -9,6 +9,7 @@ import {
   type DeckToggle,
 } from '../../shared/roles';
 import type { DeckConfig, GmAction, ProjectedRoomState, RoleId } from '../../shared/types';
+import { deckForPreset, matchingPreset, PRESETS } from '../lib/presets';
 
 interface LobbyViewProps {
   state: ProjectedRoomState;
@@ -16,6 +17,9 @@ interface LobbyViewProps {
   onOpenShare: () => void;
   onInspectRole: (roleId: RoleId) => void;
 }
+
+/** The base box; everything after it folds under "More roles". */
+const BASE_ROLES = 7;
 
 const SPECIAL_ROLES: DeckToggle[] = [
   'seer',
@@ -83,6 +87,19 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
   const wolves = state.deckConfig.werewolf;
   // Wolves level with the village at the deal means the game is decided before it starts.
   const startsLevel = !tooFew && wolves * 2 >= players.length;
+
+  const expansion = SPECIAL_ROLES.slice(BASE_ROLES);
+  const expansionInPlay = expansion.filter((r) => state.deckConfig[r]).length;
+  const [showMore, setShowMore] = useState(expansionInPlay > 0);
+  const activePreset = matchingPreset(state.deckConfig, players.length);
+  const presetNote = (() => {
+    const preset = PRESETS.find((p) => p.id === activePreset);
+    if (!preset) return 'Pick a starting deck sized to your table, then adjust it below.';
+    const left = preset.roles.filter((r) => !state.deckConfig[r]);
+    if (left.length === 0) return preset.description;
+    const names = left.map((r) => DECK_TOGGLE_LABEL[r] ?? ROLES[DECK_TOGGLE_ROLE[r]].name).join(', ');
+    return `${preset.description} Left out at ${players.length} players: ${names}.`;
+  })();
 
   const updateDeck = (patch: Partial<DeckConfig>) => {
     onGmAction({ type: 'CONFIGURE_DECK', deckConfig: { ...state.deckConfig, ...patch } });
@@ -205,6 +222,31 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
             </div>
           </div>
 
+          {isHost && (
+            <div className="space-y-2">
+              <h3 className="text-sm font-semibold text-ash">Quick start</h3>
+              <div className="flex flex-wrap gap-2">
+                {PRESETS.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-pressed={activePreset === p.id}
+                    title={p.description}
+                    onClick={() => onGmAction({ type: 'CONFIGURE_DECK', deckConfig: deckForPreset(p, players.length) })}
+                    className={`h-10 px-3 rounded-lg border text-sm font-medium transition ${
+                      activePreset === p.id
+                        ? 'bg-amberlamp text-obsidian border-amberlamp'
+                        : 'bg-obsidian border-hairline text-parchment hover:border-amberlamp/50'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-sm text-ash">{presetNote}</p>
+            </div>
+          )}
+
           {/* Werewolf Count */}
           <div className="flex items-center justify-between gap-3 py-3 border-y border-hairline">
             <div className="flex items-center gap-3 min-w-0">
@@ -280,7 +322,7 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
 
           {/* Special Roles */}
           <ul className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-4 divide-y divide-hairline sm:divide-y-0">
-            {SPECIAL_ROLES.map((roleId) => {
+            {(showMore ? SPECIAL_ROLES : SPECIAL_ROLES.slice(0, BASE_ROLES)).map((roleId) => {
               const r = ROLES[DECK_TOGGLE_ROLE[roleId]];
               const label = DECK_TOGGLE_LABEL[roleId] ?? r.name;
               const active = Boolean(state.deckConfig[roleId]);
@@ -334,6 +376,16 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
               );
             })}
           </ul>
+          <button
+            type="button"
+            aria-expanded={showMore}
+            onClick={() => setShowMore((v) => !v)}
+            className="w-full h-11 rounded-lg border border-hairline text-sm text-parchment hover:border-amberlamp/50"
+          >
+            {showMore
+              ? 'Show fewer roles'
+              : `More roles (${expansion.length})${expansionInPlay > 0 ? ` · ${expansionInPlay} in play` : ''}`}
+          </button>
 
           {/* Footer */}
           <div className="pt-4 border-t border-hairline flex flex-col sm:flex-row sm:items-center justify-between gap-3">
