@@ -1,4 +1,5 @@
-import { Crown, Heart, PawPrint, Skull, Timer } from 'lucide-react';
+import { useState } from 'react';
+import { Crown, Heart, Moon, PawPrint, Skull, Timer } from 'lucide-react';
 import { ROLES } from '../../shared/roles';
 import type { ProjectedRoomState, RoleId } from '../../shared/types';
 import { HoldRevealCard } from '../components/HoldRevealCard';
@@ -7,15 +8,17 @@ interface PlayerViewProps {
   state: ProjectedRoomState;
   displaySeconds: number;
   onExplainRole: (roleId: RoleId) => void;
+  onPeeked: () => void;
 }
 
 function formatClock(totalSec: number) {
   const m = Math.floor(totalSec / 60);
   const s = totalSec % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-export function PlayerView({ state, displaySeconds, onExplainRole }: PlayerViewProps) {
+export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: PlayerViewProps) {
+  const [cardAtNight, setCardAtNight] = useState(false);
   const pv = state.playerView!;
   const me = pv.me;
   if (!me) {
@@ -25,22 +28,113 @@ export function PlayerView({ state, displaySeconds, onExplainRole }: PlayerViewP
       </div>
     );
   }
+
+  const secrets =
+    pv.fellowWolves.length > 0 || pv.loverPartner ? (
+      <>
+        {pv.fellowWolves.length > 0 && (
+          <p className="flex items-center justify-center gap-1.5 text-crimson-ink">
+            <PawPrint aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
+            Your pack: <strong className="text-parchment">{pv.fellowWolves.join(', ')}</strong>
+          </p>
+        )}
+        {pv.loverPartner && (
+          <p className="flex items-center justify-center gap-1.5 text-plum-ink">
+            <Heart aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
+            In love with <strong className="text-parchment">{pv.loverPartner}</strong>
+          </p>
+        )}
+      </>
+    ) : undefined;
+
+  const card = (onReveal?: () => void) => (
+    <HoldRevealCard
+      playerName={me.name}
+      roleId={me.role}
+      onExplainRole={onExplainRole}
+      secrets={secrets}
+      onReveal={onReveal}
+    />
+  );
+
+  // The deal: everyone looks at their card before the GM opens the first night.
+  if (state.phase === 'DEAL') {
+    const hasPeeked = state.peekedIds.includes(me.id);
+    const total = pv.roster.length;
+    return (
+      <div className="max-w-xl mx-auto space-y-5">
+        <div className="text-center space-y-1.5 px-2">
+          <h1 aria-live="polite" className="font-serif text-2xl font-semibold text-parchment">
+            {hasPeeked ? 'Now keep it to yourself' : 'Your card is dealt'}
+          </h1>
+          <p className="text-sm text-ash">
+            {hasPeeked
+              ? 'Put your phone face down. The Game Master starts the night once everyone has looked.'
+              : 'Hold the card to look at your role. Shield the screen with your hand.'}
+          </p>
+        </div>
+        {card(onPeeked)}
+        <p className="text-center text-sm text-ash tabular-nums">
+          <strong className="text-parchment">{state.peekedIds.length}</strong> of {total} players have looked
+        </p>
+      </div>
+    );
+  }
+
+  // Night: the phone goes dark so a lit screen never gives anyone away. The card stays one tap away.
+  if (state.phase === 'NIGHT') {
+    return (
+      <div className="fixed inset-0 z-40 bg-black flex flex-col items-center justify-center px-6 text-center overflow-y-auto">
+        <Moon aria-hidden="true" className="w-8 h-8 text-plum-ink/60 mb-4" />
+        <h1 aria-live="polite" className="font-serif text-2xl font-semibold text-parchment/70">
+          Night {state.round}
+        </h1>
+        <p className="mt-2 text-sm text-ash/80 max-w-xs">
+          {me.alive
+            ? 'Eyes closed, phone face down. The Game Master will wake you if your role acts.'
+            : 'You are out of the game. Keep your eyes closed with everyone else.'}
+        </p>
+        <div className="mt-8 w-full max-w-xs">
+          {cardAtNight ? (
+            <div className="space-y-3">
+              {card()}
+              <button
+                type="button"
+                onClick={() => setCardAtNight(false)}
+                className="h-10 px-4 rounded-lg text-sm text-ash hover:text-parchment"
+              >
+                Put the card away
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setCardAtNight(true)}
+              className="h-11 px-4 rounded-lg border border-hairline text-sm text-ash hover:text-parchment hover:border-parchment/30"
+            >
+              Check my card
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const fromVote = state.chainOrigin === 'DAY';
   const phaseLabel =
-    state.phase === 'NIGHT'
-      ? `Night ${state.round} · Eyes closed`
-      : state.phase === 'DAWN_RESOLVE'
-      ? `${state.chainOrigin === 'DAY' ? 'Day' : 'Dawn'} ${state.round} · Hold on`
+    state.phase === 'DAWN_RESOLVE'
+      ? `${fromVote ? 'Day' : 'Dawn'} ${state.round} · Hold on`
       : `Day ${state.round} · Debate`;
+  const timerRunning = state.phase === 'DAY_DEBATE' && state.timer.running;
 
   return (
     <div className="max-w-xl mx-auto space-y-5">
       <div className="flex items-center justify-between gap-2 flex-wrap px-1">
         <div className="flex items-center gap-2">
           <span
+            aria-live="polite"
             className={`px-2.5 py-1 rounded-md text-xs font-mono font-semibold uppercase ${
-              state.phase === 'NIGHT'
-                ? 'bg-plum/20 text-plum-ink border border-plum/40'
-                : state.phase === 'DAWN_RESOLVE'
+              state.phase === 'DAWN_RESOLVE'
                 ? 'bg-crimson/20 text-crimson-ink border border-crimson/40'
                 : 'bg-amberlamp/20 text-amberlamp border border-amberlamp/40'
             }`}
@@ -53,15 +147,19 @@ export function PlayerView({ state, displaySeconds, onExplainRole }: PlayerViewP
             </span>
           )}
         </div>
-        <div className="font-mono text-xs text-parchment tabular-nums flex items-center gap-1">
-          <Timer aria-hidden="true" className="w-3.5 h-3.5 text-amberlamp" />
-          <span role="timer" aria-label="Debate timer">{formatClock(displaySeconds)}</span>
-        </div>
       </div>
 
-      {(state.phase === 'DAY_DEBATE' || (state.phase === 'DAWN_RESOLVE' && state.chainOrigin !== 'DAY')) && (
+      {timerRunning && (
+        <div role="timer" aria-label="Debate time left" className="flex items-center justify-center gap-2 text-parchment">
+          <Timer aria-hidden="true" className="w-5 h-5 text-amberlamp" />
+          <span className="text-sm text-ash">Debate ends in</span>
+          <span className="font-mono text-2xl font-semibold tabular-nums">{formatClock(displaySeconds)}</span>
+        </div>
+      )}
+
+      {(state.phase === 'DAY_DEBATE' || (state.phase === 'DAWN_RESOLVE' && !fromVote)) && (
         <section aria-labelledby="last-night" className="bg-slateink border border-hairline rounded-xl p-3.5 space-y-1.5">
-          <h2 id="last-night" className="text-xs font-semibold text-ash">
+          <h2 id="last-night" className="text-sm font-semibold text-ash">
             Last night
           </h2>
           {state.dawnSummary.length > 0 ? (
@@ -79,62 +177,40 @@ export function PlayerView({ state, displaySeconds, onExplainRole }: PlayerViewP
         </section>
       )}
 
-      <HoldRevealCard playerName={me.name} roleId={me.role} onExplainRole={onExplainRole} />
+      {card()}
 
-      {(pv.fellowWolves.length > 0 || pv.loverPartner) && (
-        <div className="bg-slateink border border-hairline rounded-xl p-3.5 space-y-2 text-xs">
-          {pv.fellowWolves.length > 0 && (
-            <div className="flex items-center gap-2 text-crimson-ink">
-              <PawPrint className="w-4 h-4 shrink-0" />
-              <span>
-                Fellow Werewolves:{' '}
-                <strong className="text-parchment">{pv.fellowWolves.join(', ')}</strong>
-              </span>
-            </div>
-          )}
-          {pv.loverPartner && (
-            <div className="flex items-center gap-2 text-plum-ink">
-              <Heart className="w-4 h-4 shrink-0" />
-              <span>
-                Bound in Love with: <strong className="text-parchment">{pv.loverPartner}</strong>
-              </span>
-            </div>
-          )}
+      <section aria-labelledby="village-heading" className="space-y-2 px-1">
+        <div className="flex items-baseline justify-between">
+          <h2 id="village-heading" className="text-sm font-semibold text-ash">
+            The village
+          </h2>
+          <span className="text-xs text-ash">Roles stay hidden until death</span>
         </div>
-      )}
-
-      <div className="bg-slateink border border-hairline rounded-2xl p-4 space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xs uppercase tracking-wider text-ash font-semibold">Village</h2>
-          <span className="text-[11px] text-ash">Alive roles stay hidden</span>
-        </div>
-        <ul className="grid grid-cols-2 gap-1.5">
+        <ul className="divide-y divide-hairline border-y border-hairline">
           {pv.roster.map((p) => (
-            <li
-              key={p.id}
-              className="px-3 py-2 rounded-lg bg-obsidian flex items-center justify-between gap-2"
-            >
-              <div className="min-w-0">
-                <div
-                  className={`text-xs font-medium truncate ${
-                    !p.alive ? 'line-through text-ash' : 'text-parchment'
-                  }`}
+            <li key={p.id} className="h-12 flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 min-w-0">
+                <span
+                  className={`text-sm font-medium truncate ${!p.alive ? 'line-through text-ash' : 'text-parchment'}`}
                 >
                   {p.name}
-                </div>
-                <div
-                  className={`text-[11px] ${
-                    p.revealedRole === 'werewolf' ? 'text-crimson-ink' : 'text-ash'
-                  }`}
+                </span>
+                {p.id === me.id && (
+                  <span className="px-1.5 py-0.5 rounded bg-amberlamp/15 text-amberlamp text-xs font-medium">You</span>
+                )}
+                {p.isCaptain && <Crown aria-label="Captain" className="w-3.5 h-3.5 text-amberlamp shrink-0" />}
+              </span>
+              {p.revealedRole && (
+                <span
+                  className={`text-xs shrink-0 ${p.revealedRole === 'werewolf' ? 'text-crimson-ink' : 'text-ash'}`}
                 >
-                  {p.revealedRole ? `${ROLES[p.revealedRole].name} · dead` : 'Alive'}
-                </div>
-              </div>
-              {p.isCaptain && <Crown aria-label="Captain" className="w-3.5 h-3.5 text-amberlamp shrink-0" />}
+                  {ROLES[p.revealedRole].name} · dead
+                </span>
+              )}
             </li>
           ))}
         </ul>
-      </div>
+      </section>
     </div>
   );
 }

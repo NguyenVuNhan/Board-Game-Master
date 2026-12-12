@@ -238,13 +238,26 @@ export class WerewolfRoom extends Server<Env> {
 
     if (msg.type === 'JOIN') {
       if (msg.recoveryCode) this.recoverHost(sender, msg.recoveryCode);
-      else this.handleJoin(sender, msg.name, msg.reconnectToken);
+      else this.handleJoin(sender, msg.name, msg.reconnectToken, msg.intent);
       return;
     }
 
     const att = sender.deserializeAttachment() as ConnAttachment | null;
     if (!att?.playerId) {
       this.send(sender, { type: 'ERROR', code: 'UNAUTHENTICATED', message: 'Join room first.' });
+      return;
+    }
+
+    if (msg.type === 'PEEKED') {
+      // Any seated player may report that they looked at their card; it is not a GM action.
+      if (this.state.phase === 'DEAL' && att.playerId !== this.state.hostId) {
+        const peeked = this.state.peeked ?? [];
+        if (!peeked.includes(att.playerId)) {
+          this.state.peeked = [...peeked, att.playerId];
+          this.saveMeta();
+          this.broadcastProjected();
+        }
+      }
       return;
     }
 
@@ -332,11 +345,20 @@ export class WerewolfRoom extends Server<Env> {
       this.state = nextState;
       this.saveMeta();
       this.scheduleNextAlarm();
+      // Devices that waited for a seat during the game get one as the next round opens.
+      if (this.state.phase === 'LOBBY' && prevSnapshot.phase !== 'LOBBY') this.seatWaitingDevices();
       this.broadcastProjected();
     }
   }
 
-  private handleJoin(sender: Connection, rawName: string, reconnectToken?: string) {
+  private seatWaitingDevices() {
+    for (const conn of this.getConnections()) {
+      const req = this.attachmentOf(conn)?.seatRequest;
+      if (req) this.handleJoin(conn, req.name, undefined, 'join');
+    }
+  }
+
+  private handleJoin(sender: Connection, rawName: string, reconnectToken?: string, intent?: 'create' | 'join') {
     const cleanName = rawName.trim().slice(0, 18) || 'Villager';
 
     // 1. Reconnect existing player by token
@@ -365,7 +387,25 @@ export class WerewolfRoom extends Server<Env> {
       return;
     }
 
-    // 2. Mid-game, a device without a seat waits for the GM to hand it one (lost phone, new browser).
+    // 2. A room nobody has hosted only exists if someone meant to create it (not a mistyped code).
+    if (this.state.hostId === null && intent === 'join') {
+      this.send(sender, {
+        type: 'ERROR',
+        code: 'NO_ROOM',
+        message: `There's no game called ${this.state.roomCode}. Check the code with your Game Master.`,
+      });
+      return;
+    }
+    if (this.state.hostId !== null && intent === 'create') {
+      this.send(sender, {
+        type: 'ERROR',
+        code: 'ROOM_TAKEN',
+        message: 'That room code is already in use. Go back and host again for a fresh code.',
+      });
+      return;
+    }
+
+    // 3. Mid-game, a device without a seat waits for the GM to hand it one (lost phone, new browser).
     if (this.state.phase !== 'LOBBY') {
       const prior = this.attachmentOf(sender)?.seatRequest;
       const seatRequest: SeatRequest = { requestId: prior?.requestId ?? crypto.randomUUID(), name: cleanName };
@@ -398,7 +438,7 @@ export class WerewolfRoom extends Server<Env> {
 
     this.state.players.push({
       id: playerId,
-      name: cleanName,
+      name: this.uniqueName(cleanName),
       role: 'villager',
       alive: !isHost,
       isCaptain: false,
@@ -412,6 +452,16 @@ export class WerewolfRoom extends Server<Env> {
     this.saveMeta();
     this.send(sender, { type: 'SESSION', playerId, reconnectToken: token, isHost });
     this.broadcastProjected();
+  }
+
+  /** Two "Alex"es at one table are unreadable on the GM's screen: the second becomes "Alex 2". */
+  private uniqueName(name: string) {
+    const taken = new Set(this.state.players.map((p) => p.name.toLowerCase()));
+    if (!taken.has(name.toLowerCase())) return name;
+    for (let n = 2; ; n++) {
+      const candidate = `${name.slice(0, 15)} ${n}`;
+      if (!taken.has(candidate.toLowerCase())) return candidate;
+    }
   }
 
   /** A new device proves it is the GM with the recovery code; the old device loses the host seat. */
@@ -446,7 +496,8 @@ export class WerewolfRoom extends Server<Env> {
         this.send(conn, {
           type: 'ERROR',
           code: 'HOST_MOVED',
-          message: 'The Game Master seat moved to another device.',
+          message:
+            'Your recovery code was used to move the Game Master seat to another device. If that was not you, tell the table now.',
         });
       }
     }

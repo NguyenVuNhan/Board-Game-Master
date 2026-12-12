@@ -17,6 +17,8 @@ export function projectStateFor(
 ): ProjectedRoomState {
   const isHostView = viewerId === state.hostId;
   const chainOrigin = state.chainOrigin ?? 'NIGHT';
+  const peekedIds = state.peeked ?? [];
+  const captainSettled = state.captainSettled ?? false;
 
   if (isHostView) {
     return {
@@ -25,6 +27,8 @@ export function projectStateFor(
       phase: state.phase,
       round: state.round,
       chainOrigin,
+      peekedIds,
+      captainSettled,
       deckConfig: state.deckConfig,
       dawnSummary: state.dawnSummary,
       winner: state.winner,
@@ -66,6 +70,8 @@ export function projectStateFor(
     phase: state.phase,
     round: state.round,
     chainOrigin,
+    peekedIds,
+    captainSettled,
     deckConfig: state.deckConfig,
     dawnSummary: state.dawnSummary,
     winner: state.winner,
@@ -91,6 +97,7 @@ export function projectStateFor(
         isHost: p.isHost,
         // Never leak alive players' roles unless game is over
         revealedRole: !p.alive || state.phase === 'GAME_OVER' ? p.role : null,
+        revealedLover: state.phase === 'GAME_OVER' && p.loverId !== null,
       })),
       chronicle: state.phase === 'GAME_OVER' ? state.chronicle : [],
     },

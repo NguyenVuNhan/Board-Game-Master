@@ -62,7 +62,7 @@ export function ShareModal({ open, roomCode, onCopy, onClose }: ShareModalProps)
 
         <div className="pt-4 border-t border-hairline flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <div className="text-[11px] uppercase tracking-wider text-ash">Room Code</div>
+            <div className="text-xs uppercase tracking-wider text-ash">Room Code</div>
             <div className="font-mono text-lg font-semibold text-amberlamp tracking-widest">
               {roomCode}
             </div>

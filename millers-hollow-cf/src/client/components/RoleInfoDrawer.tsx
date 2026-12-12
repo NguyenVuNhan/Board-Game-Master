@@ -10,6 +10,8 @@ interface RoleInfoDrawerProps {
   onSelectRole: (id: RoleId) => void;
   onChangeTab: (tab: 'CURRENT' | 'ALL') => void;
   onClose: () => void;
+  /** Opened from a player's own card: skip the big art so a glance across the table can't read it. */
+  discreet?: boolean;
 }
 
 export function RoleInfoDrawer({
@@ -19,6 +21,7 @@ export function RoleInfoDrawer({
   onSelectRole,
   onChangeTab,
   onClose,
+  discreet = false,
 }: RoleInfoDrawerProps) {
   const panelRef = useDialog<HTMLDivElement>(open, onClose);
   if (!open) return null;
@@ -41,7 +44,7 @@ export function RoleInfoDrawer({
         <div className="px-5 py-4 border-b border-hairline flex items-center justify-between">
           <div>
             <h2 id="grimoire-title" className="font-serif text-lg font-semibold text-parchment">Role Grimoire</h2>
-            <p className="text-xs text-ash">Official Miller's Hollow abilities &amp; wake order</p>
+            <p className="text-xs text-ash">Base-game roles and the order they wake</p>
           </div>
           <button
             type="button"
@@ -85,12 +88,14 @@ export function RoleInfoDrawer({
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
           {tab === 'CURRENT' ? (
             <div className="space-y-4">
-              <div className="w-48 mx-auto rounded-xl overflow-hidden border border-hairline shadow-xl">
-                <img src={role.img} alt="" className="w-full aspect-[3/4] object-cover" />
-              </div>
+              {!discreet && (
+                <div className="w-48 mx-auto rounded-xl overflow-hidden border border-hairline shadow-xl">
+                  <img src={role.img} alt="" className="w-full aspect-[3/4] object-cover" />
+                </div>
+              )}
               <div className="text-center space-y-1">
                 <span
-                  className={`inline-block px-2 py-0.5 rounded text-[11px] font-mono uppercase tracking-wider ${
+                  className={`inline-block px-2 py-0.5 rounded text-xs font-mono uppercase tracking-wider ${
                     role.team === 'WEREWOLF' ? 'bg-crimson/20 text-crimson-ink' : 'bg-sage/20 text-sage-ink'
                   }`}
                 >
@@ -134,7 +139,7 @@ export function RoleInfoDrawer({
                     <span className="font-serif font-semibold text-sm text-parchment">
                       {item.name}
                     </span>
-                    <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-obsidian text-ash">
+                    <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-obsidian text-ash">
                       {item.timing}
                     </span>
                   </div>

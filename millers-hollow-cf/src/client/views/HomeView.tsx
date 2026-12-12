@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Moon, Users } from 'lucide-react';
+import { KeyRound, Moon, Users } from 'lucide-react';
 import { CARD_BACK_IMG } from '../../shared/roles';
+import type { JoinOptions } from '../hooks/useRoom';
 
 interface HomeViewProps {
   initialRoomCode?: string;
-  onEnterRoom: (roomCode: string, playerName: string) => void;
+  onEnterRoom: (roomCode: string, playerName: string, options: JoinOptions) => void;
 }
 
 function generateRoomCode() {
@@ -14,95 +15,200 @@ function generateRoomCode() {
   return `MH-${out}`;
 }
 
+const inputCls =
+  'w-full h-12 bg-obsidian border border-hairline focus:border-amberlamp rounded-xl px-3.5 text-base text-parchment placeholder:text-ash outline-none';
+
 export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
   const [name, setName] = useState('');
   const [code, setCode] = useState(initialRoomCode.toUpperCase());
+  // Arriving from an invite link or QR means "join this room": hosting becomes the side door.
+  const [invited, setInvited] = useState(Boolean(initialRoomCode));
+  const [recovering, setRecovering] = useState(false);
+  const [recoveryCode, setRecoveryCode] = useState('');
 
-  const handleJoin = (e: React.FormEvent) => {
+  const cleanName = name.trim();
+  const cleanCode = code.trim().toUpperCase();
+
+  const join = (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanName = name.trim();
-    const cleanCode = code.trim().toUpperCase();
     if (!cleanName || !cleanCode) return;
-    onEnterRoom(cleanCode, cleanName);
+    onEnterRoom(cleanCode, cleanName, { intent: 'join' });
   };
 
-  const handleCreate = () => {
-    const cleanName = name.trim() || 'Game Master';
-    onEnterRoom(generateRoomCode(), cleanName);
+  const host = () => onEnterRoom(generateRoomCode(), cleanName || 'Game Master', { intent: 'create' });
+
+  const recover = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cleanCode || !recoveryCode.trim()) return;
+    onEnterRoom(cleanCode, cleanName || 'Game Master', { intent: 'join', recoveryCode: recoveryCode.trim() });
   };
+
+  const nameField = (
+    <div className="space-y-1.5">
+      <label htmlFor="display-name" className="block text-sm font-medium text-parchment">
+        Your name
+      </label>
+      <input
+        id="display-name"
+        type="text"
+        autoComplete="nickname"
+        autoFocus={invited}
+        maxLength={18}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="e.g. Alex"
+        className={inputCls}
+      />
+    </div>
+  );
 
   return (
-    <div className="max-w-md mx-auto mt-6 sm:mt-10 space-y-6">
+    <div className="max-w-md mx-auto mt-4 sm:mt-10 space-y-6">
       <div className="text-center space-y-3">
-        <div className="w-24 mx-auto rounded-xl overflow-hidden border border-amberlamp/40 shadow-2xl">
+        <div className="w-20 mx-auto rounded-xl overflow-hidden border border-amberlamp/40 shadow-2xl">
           <img src={CARD_BACK_IMG} alt="" className="w-full aspect-[3/4] object-cover" />
         </div>
-        <h1 className="font-serif text-3xl font-bold text-parchment">Miller's Hollow</h1>
-        <p className="text-xs text-ash">
-          Real-time tabletop companion for The Werewolves of Miller's Hollow
-        </p>
+        {invited ? (
+          <>
+            <h1 className="font-serif text-3xl font-bold text-parchment">
+              Join <span className="font-mono text-amberlamp">{cleanCode}</span>
+            </h1>
+            <p className="text-sm text-ash">You've been invited to a game of Miller's Hollow.</p>
+          </>
+        ) : (
+          <>
+            <h1 className="font-serif text-3xl font-bold text-parchment">Miller's Hollow</h1>
+            <p className="text-sm text-ash">One phone runs the night. Everyone else holds a secret card.</p>
+          </>
+        )}
       </div>
 
-      <div className="bg-slateink border border-hairline rounded-2xl p-5 space-y-4">
-        <div className="space-y-1.5">
-          <label htmlFor="display-name" className="text-[11px] uppercase tracking-wider text-ash font-semibold">
-            Your Display Name
-          </label>
-          <input
-            id="display-name"
-            type="text"
-            autoComplete="nickname"
-            maxLength={18}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Alex"
-            className="w-full bg-obsidian border border-hairline focus:border-amberlamp rounded-xl px-3.5 py-2.5 text-sm text-parchment outline-none"
-          />
-        </div>
-
-        <button
-          type="button"
-          onClick={handleCreate}
-          className="w-full py-3 rounded-xl bg-amberlamp text-obsidian font-semibold text-sm hover:brightness-110 transition flex items-center justify-center gap-2"
-        >
-          <Moon className="w-4 h-4" />
-          Host New Room (Game Master)
-        </button>
-
-        <div className="relative flex items-center py-1">
-          <div className="flex-grow border-t border-hairline" />
-          <span id="join-label" className="px-3 text-[11px] text-ash uppercase tracking-wider">Or Join Room</span>
-          <div className="flex-grow border-t border-hairline" />
-        </div>
-
-        <form onSubmit={handleJoin} className="space-y-2">
-          <div className="flex gap-2">
-          <input
-            type="text"
-            aria-labelledby="join-label"
-            autoComplete="off"
-            autoCapitalize="characters"
-            spellCheck={false}
-            maxLength={10}
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-            placeholder="MH-4829"
-            className="flex-1 bg-obsidian border border-hairline focus:border-amberlamp rounded-xl px-3.5 py-2.5 text-sm font-mono uppercase text-parchment outline-none"
-          />
-          <button
-            type="submit"
-            disabled={!name.trim() || !code.trim()}
-            className="px-4 py-2.5 rounded-xl bg-obsidian border border-amberlamp/50 hover:bg-amberlamp/15 disabled:border-hairline disabled:text-ash disabled:cursor-not-allowed text-amberlamp text-xs font-semibold flex items-center gap-1.5 transition"
-          >
-            <Users className="w-3.5 h-3.5" />
-            Join
-          </button>
-          </div>
-          {code.trim() && !name.trim() && (
-            <p className="text-[11px] text-amberlamp">Enter your display name above to join.</p>
+      {invited ? (
+        <div className="bg-slateink border border-hairline rounded-2xl p-5 space-y-4">
+          {!recovering ? (
+            <form onSubmit={join} className="space-y-4">
+              {nameField}
+              <button
+                type="submit"
+                disabled={!cleanName}
+                className="w-full h-12 rounded-xl bg-amberlamp text-obsidian font-semibold text-base hover:brightness-110 disabled:bg-hairline disabled:text-ash disabled:cursor-not-allowed transition flex items-center justify-center gap-2"
+              >
+                <Users className="w-4 h-4" />
+                Join the game
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={recover} className="space-y-3">
+              <h2 className="font-serif text-lg font-semibold text-parchment">Take back the Game Master seat</h2>
+              <p className="text-sm text-ash">
+                Enter the recovery code from your old phone. That phone stops being the Game Master.
+              </p>
+              <label htmlFor="home-recovery-code" className="block text-sm font-medium text-parchment">
+                Recovery code
+              </label>
+              <input
+                id="home-recovery-code"
+                value={recoveryCode}
+                onChange={(e) => setRecoveryCode(e.target.value.toUpperCase())}
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                maxLength={12}
+                placeholder="8 letters or digits"
+                className={`${inputCls} font-mono tracking-widest placeholder:tracking-normal placeholder:font-sans`}
+              />
+              <div className="flex gap-2">
+                <button
+                  type="submit"
+                  disabled={!recoveryCode.trim()}
+                  className="flex-1 h-12 rounded-xl bg-amberlamp text-obsidian font-semibold text-sm hover:brightness-110 disabled:bg-hairline disabled:text-ash disabled:cursor-not-allowed transition"
+                >
+                  Take over
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRecovering(false)}
+                  className="h-12 px-4 rounded-xl bg-obsidian border border-hairline hover:border-amberlamp/50 text-sm text-parchment transition"
+                >
+                  Back
+                </button>
+              </div>
+            </form>
           )}
-        </form>
-      </div>
+
+          <div className="pt-3 border-t border-hairline flex flex-col items-center gap-1">
+            {!recovering && (
+              <button
+                type="button"
+                onClick={() => setRecovering(true)}
+                className="h-10 px-3 text-sm text-amberlamp hover:text-parchment flex items-center gap-1.5"
+              >
+                <KeyRound aria-hidden="true" className="w-4 h-4" />
+                I'm the Game Master of this room
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setInvited(false);
+                setRecovering(false);
+                setCode('');
+                window.history.replaceState({}, '', '/');
+              }}
+              className="h-10 px-3 text-sm text-ash hover:text-parchment"
+            >
+              Host a different game instead
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="bg-slateink border border-hairline rounded-2xl p-5 space-y-4">
+          {nameField}
+
+          <button
+            type="button"
+            onClick={host}
+            className="w-full h-12 rounded-xl bg-amberlamp text-obsidian font-semibold text-base hover:brightness-110 transition flex items-center justify-center gap-2"
+          >
+            <Moon className="w-4 h-4" />
+            Host a new game
+          </button>
+
+          <div className="relative flex items-center py-1">
+            <div className="flex-grow border-t border-hairline" />
+            <span id="join-label" className="px-3 text-sm text-ash">
+              or join with a room code
+            </span>
+            <div className="flex-grow border-t border-hairline" />
+          </div>
+
+          <form onSubmit={join} className="space-y-2">
+            <div className="flex gap-2">
+              <input
+                type="text"
+                aria-labelledby="join-label"
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                maxLength={10}
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                placeholder="MH-4829"
+                className={`${inputCls} flex-1 font-mono uppercase`}
+              />
+              <button
+                type="submit"
+                disabled={!cleanName || !cleanCode}
+                className="h-12 px-5 rounded-xl bg-obsidian border border-amberlamp/50 hover:bg-amberlamp/15 disabled:border-hairline disabled:text-ash disabled:cursor-not-allowed text-amberlamp text-sm font-semibold flex items-center gap-1.5 transition"
+              >
+                <Users className="w-4 h-4" />
+                Join
+              </button>
+            </div>
+            {cleanCode && !cleanName && <p className="text-sm text-amberlamp">Enter your name above to join.</p>}
+          </form>
+        </div>
+      )}
     </div>
   );
 }

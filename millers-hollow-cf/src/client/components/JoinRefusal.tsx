@@ -19,19 +19,32 @@ export function JoinRefusal({ roomCode, code, message, detail, onRecover, onLeav
   if (code === 'SEAT_REQUESTED') {
     return (
       <div className="max-w-sm mx-auto mt-16 bg-slateink border border-amberlamp/40 rounded-2xl p-6 text-center space-y-4">
-        <Hourglass aria-hidden="true" className="w-6 h-6 text-amberlamp mx-auto" />
-        <h1 className="font-serif text-xl font-semibold text-parchment">Waiting for your seat</h1>
-        <p role="status" className="text-sm text-ash">
-          The game in {roomCode} has already started. Tell the Game Master you're here: they'll give you back your
-          seat, and your card appears on this screen.
-        </p>
-        <button
-          type="button"
-          onClick={onLeave}
-          className="w-full h-11 rounded-xl bg-obsidian border border-hairline hover:border-amberlamp/50 text-sm font-medium text-parchment transition"
-        >
-          Cancel
-        </button>
+        {recoveryOpen ? (
+          <>
+            <KeyRound aria-hidden="true" className="w-6 h-6 text-amberlamp mx-auto" />
+            <h1 className="font-serif text-xl font-semibold text-parchment">Take back the Game Master seat</h1>
+            <p className="text-sm text-ash">Your old phone stops being the Game Master as soon as this one takes over.</p>
+          </>
+        ) : (
+          <>
+            <Hourglass aria-hidden="true" className="w-6 h-6 text-amberlamp mx-auto" />
+            <h1 className="font-serif text-xl font-semibold text-parchment">Waiting for your seat</h1>
+            <p role="status" className="text-sm text-ash">
+              The game in {roomCode} has already started. Tell the Game Master you're here: they'll give you back your
+              seat, and your card appears on this screen.
+            </p>
+            <p className="text-sm text-ash">
+              Not in this game? Stay on this screen: you get a seat when the next round starts.
+            </p>
+            <button
+              type="button"
+              onClick={onLeave}
+              className="w-full h-11 rounded-xl bg-obsidian border border-hairline hover:border-amberlamp/50 text-sm font-medium text-parchment transition"
+            >
+              Cancel
+            </button>
+          </>
+        )}
 
         <div className="pt-3 border-t border-hairline text-left">
           {!recoveryOpen ? (
@@ -39,7 +52,7 @@ export function JoinRefusal({ roomCode, code, message, detail, onRecover, onLeav
               type="button"
               onClick={() => setRecoveryOpen(true)}
               aria-expanded={false}
-              className="h-10 w-full text-xs font-medium text-amberlamp hover:text-parchment flex items-center justify-center gap-1.5"
+              className="h-10 w-full text-sm font-medium text-amberlamp hover:text-parchment flex items-center justify-center gap-1.5"
             >
               <KeyRound aria-hidden="true" className="w-3.5 h-3.5" />
               I'm the Game Master on a new device
@@ -52,7 +65,7 @@ export function JoinRefusal({ roomCode, code, message, detail, onRecover, onLeav
                 if (recoveryCode.trim()) onRecover(recoveryCode);
               }}
             >
-              <label htmlFor="recovery-code" className="block text-xs font-medium text-parchment">
+              <label htmlFor="recovery-code" className="block text-sm font-medium text-parchment">
                 Recovery code from your old device
               </label>
               <div className="flex gap-2">
@@ -78,10 +91,17 @@ export function JoinRefusal({ roomCode, code, message, detail, onRecover, onLeav
                 </button>
               </div>
               {detail && (
-                <p id="recovery-error" role="alert" className="text-xs text-crimson-ink">
+                <p id="recovery-error" role="alert" className="text-sm text-crimson-ink">
                   {detail}
                 </p>
               )}
+              <button
+                type="button"
+                onClick={() => setRecoveryOpen(false)}
+                className="h-10 text-sm text-ash hover:text-parchment"
+              >
+                Back to waiting
+              </button>
             </form>
           )}
         </div>
@@ -96,6 +116,12 @@ export function JoinRefusal({ roomCode, code, message, detail, onRecover, onLeav
       ? 'Seat request turned down'
       : code === 'HOST_MOVED'
       ? 'You are no longer the Game Master here'
+      : code === 'NO_ROOM'
+      ? `No game called ${roomCode}`
+      : code === 'RECOVERY_FAILED'
+      ? "That recovery code didn't work"
+      : code === 'ROOM_TAKEN'
+      ? 'That room code is taken'
       : `Can't join ${roomCode}`;
 
   return (

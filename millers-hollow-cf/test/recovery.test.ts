@@ -58,7 +58,7 @@ async function startedGame(code: string) {
   for (const n of ['Ana', 'Ben', 'Cleo', 'Dev']) players.push(await join(code, n));
   gm.send({ type: 'GM_ACTION', action: { type: 'CONFIGURE_DECK', deckConfig: { werewolf: 1, seer: true, witch: false, hunter: false, cupid: false, little_girl: false, thief: false } } });
   gm.send({ type: 'GM_ACTION', action: { type: 'START_GAME' } });
-  const s = await gm.next('STATE', (m) => m.state.phase === 'NIGHT');
+  const s = await gm.next('STATE', (m) => m.state.phase === 'DEAL');
   return { gm, players, recoveryCode: s.state.gmState!.recoveryCode! };
 }
 

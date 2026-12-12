@@ -1,109 +1,183 @@
-import { Trophy } from 'lucide-react';
+import { useState } from 'react';
+import { Heart, Moon, PawPrint, Sun } from 'lucide-react';
 import { ROLES } from '../../shared/roles';
-import type { GmAction, ProjectedRoomState } from '../../shared/types';
+import type { ChronicleEntry, GmAction, ProjectedRoomState, RoleId, Team } from '../../shared/types';
 
 interface ChronicleViewProps {
   state: ProjectedRoomState;
   onGmAction: (action: GmAction) => void;
 }
 
-const PHASE_LABEL: Record<string, string> = {
-  SETUP: 'Deal',
-  NIGHT: 'Night',
-  DAWN_RESOLVE: 'Dawn',
-  DAY: 'Day',
-  DAY_DEBATE: 'Day',
-};
+const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+
+/** "The first night", "The second day": the chronicle reads as chapters the GM can read aloud. */
+function chapterTitle(entry: ChronicleEntry) {
+  if (entry.phase === 'SETUP') return 'The cards are dealt';
+  const nth = ORDINALS[entry.round - 1] ?? `${entry.round}th`;
+  const part =
+    entry.phase === 'NIGHT' ? 'night' : entry.phase === 'DAWN_RESOLVE' ? 'dawn' : 'day';
+  return `The ${nth} ${part}`;
+}
+
+function chapters(entries: ChronicleEntry[]) {
+  const out: Array<{ title: string; lines: string[] }> = [];
+  for (const e of entries) {
+    const title = chapterTitle(e);
+    const last = out[out.length - 1];
+    if (last && last.title === title) last.lines.push(e.text);
+    else out.push({ title, lines: [e.text] });
+  }
+  return out;
+}
+
+const teamOf = (role: RoleId): Team => (role === 'werewolf' ? 'WEREWOLF' : 'VILLAGER');
 
 export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
+  const [confirmAgain, setConfirmAgain] = useState(false);
   const winner = state.winner!;
   const cast = state.isHostView
-    ? (state.gmState?.players ?? []).filter((p) => !p.isHost).map((p) => ({
-        id: p.id,
-        name: p.name,
-        alive: p.alive,
-        role: p.role,
-      }))
+    ? (state.gmState?.players ?? [])
+        .filter((p) => !p.isHost)
+        .map((p) => ({ id: p.id, name: p.name, alive: p.alive, role: p.role, lover: p.loverId !== null }))
     : (state.playerView?.roster ?? []).map((p) => ({
         id: p.id,
         name: p.name,
         alive: p.alive,
         role: p.revealedRole ?? 'villager',
+        lover: p.revealedLover,
       }));
+  const chronicle = state.isHostView ? state.gmState?.chronicle ?? [] : state.playerView?.chronicle ?? [];
 
-  const chronicle = state.isHostView
-    ? state.gmState?.chronicle ?? []
-    : state.playerView?.chronicle ?? [];
+  const won = (c: (typeof cast)[number]) =>
+    winner.team === 'LOVERS' ? c.lover : teamOf(c.role) === winner.team;
+  const me = state.playerView?.me ?? null;
+  const myEntry = me ? cast.find((c) => c.id === me.id) : undefined;
+
+  const WinIcon = winner.team === 'WEREWOLF' ? PawPrint : winner.team === 'LOVERS' ? Heart : Sun;
+  const winTone =
+    winner.team === 'WEREWOLF' ? 'text-crimson-ink' : winner.team === 'LOVERS' ? 'text-plum-ink' : 'text-amberlamp';
+
+  const sides: Array<{ title: string; members: typeof cast }> = [
+    { title: 'The pack', members: cast.filter((c) => c.role === 'werewolf') },
+    { title: 'The village', members: cast.filter((c) => c.role !== 'werewolf') },
+  ];
 
   return (
-    <div className="max-w-2xl mx-auto space-y-5">
-      <div className="bg-slateink border border-amberlamp/50 rounded-2xl p-6 text-center space-y-3">
-        <Trophy aria-hidden="true" className="w-7 h-7 text-amberlamp mx-auto" />
+    <div className="max-w-2xl mx-auto space-y-8">
+      <header className="bg-slateink border border-amberlamp/50 rounded-2xl p-6 text-center space-y-3">
+        <WinIcon aria-hidden="true" className={`w-8 h-8 mx-auto ${winTone}`} />
         <h1 className="font-serif text-2xl sm:text-3xl font-bold text-parchment">{winner.title}</h1>
-        <p className="text-sm text-ash">{winner.reason}</p>
-        {!state.isHostView && (
-          <p className="text-xs text-ash pt-1">The Game Master can start another round from their device.</p>
+        <p className="text-base text-ash">{winner.reason}</p>
+        {myEntry && (
+          <p
+            className={`inline-block px-3 py-1 rounded-full text-sm font-semibold ${
+              won(myEntry) ? 'bg-sage/20 text-sage-ink' : 'bg-crimson/20 text-crimson-ink'
+            }`}
+          >
+            {won(myEntry) ? 'You won' : 'You lost'}
+          </p>
         )}
-        {state.isHostView && (
-          <div className="pt-2 flex flex-wrap justify-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => onGmAction({ type: 'START_GAME' })}
-              className="h-11 px-4 rounded-xl bg-amberlamp text-obsidian font-semibold text-xs hover:brightness-110 transition"
-            >
-              Play Again (Same Group)
-            </button>
-            <button
-              type="button"
-              onClick={() => onGmAction({ type: 'RESET_TO_LOBBY' })}
-              className="h-11 px-4 rounded-xl bg-obsidian border border-hairline text-parchment text-xs font-medium hover:border-amberlamp/50 transition"
-            >
-              Back to Lobby
-            </button>
+        {state.isHostView ? (
+          <div className="pt-2 space-y-3">
+            <p className="text-sm text-ash">Read the tale below aloud, then deal again or go back to the lobby.</p>
+            {confirmAgain ? (
+              <div className="flex flex-wrap justify-center items-center gap-2.5">
+                <span className="text-sm text-parchment">Deal new cards now? Everyone leaves this screen.</span>
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => onGmAction({ type: 'START_GAME' })}
+                  className="h-11 px-4 rounded-xl bg-amberlamp text-obsidian font-semibold text-sm hover:brightness-110 transition"
+                >
+                  Deal now
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmAgain(false)}
+                  className="h-11 px-4 rounded-xl bg-obsidian border border-hairline text-parchment text-sm"
+                >
+                  Not yet
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setConfirmAgain(true)}
+                  className="h-11 px-4 rounded-xl bg-amberlamp text-obsidian font-semibold text-sm hover:brightness-110 transition"
+                >
+                  Play again, same group
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onGmAction({ type: 'RESET_TO_LOBBY' })}
+                  className="h-11 px-4 rounded-xl bg-obsidian border border-hairline text-parchment text-sm font-medium hover:border-amberlamp/50 transition"
+                >
+                  Back to lobby
+                </button>
+              </div>
+            )}
           </div>
+        ) : (
+          <p className="text-sm text-ash pt-1">The Game Master can start another round from their phone.</p>
         )}
-      </div>
+      </header>
 
-      <div className="bg-slateink border border-hairline rounded-2xl p-5 space-y-3">
-        <h2 className="text-xs uppercase tracking-wider text-ash font-semibold">Final Role Reveal</h2>
-        <ul className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {cast.map((p) => (
-            <li key={p.id} className="text-center space-y-1.5">
-              <img
-                src={ROLES[p.role].img}
-                alt=""
-                className={`w-full aspect-[3/4] rounded-lg object-cover border border-hairline ${
-                  !p.alive ? 'grayscale brightness-50' : ''
-                }`}
-              />
-              <div className={`text-sm font-medium truncate ${p.alive ? 'text-parchment' : 'text-ash line-through'}`}>
-                {p.name}
-              </div>
-              <div className={`text-[11px] ${p.role === 'werewolf' ? 'text-crimson-ink' : 'text-amberlamp'}`}>
-                {ROLES[p.role].name}
-                {!p.alive && <span className="text-ash"> · dead</span>}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <section aria-labelledby="tale-heading" className="space-y-5">
+        <h2 id="tale-heading" className="font-serif text-xl font-semibold text-parchment flex items-center gap-2">
+          <Moon aria-hidden="true" className="w-5 h-5 text-amberlamp" />
+          The tale of {state.roomCode}
+        </h2>
+        {chapters(chronicle).map((ch, i) => (
+          <article key={i} className="space-y-1.5">
+            <h3 className="text-sm font-semibold text-amberlamp">{ch.title}</h3>
+            <p className="font-serif text-lg leading-relaxed text-parchment/90">{ch.lines.join(' ')}</p>
+          </article>
+        ))}
+      </section>
 
-      <div className="bg-slateink border border-hairline rounded-2xl p-5 space-y-3">
-        <h2 className="text-xs uppercase tracking-wider text-ash font-semibold">Game Chronicle</h2>
-        <ol className="space-y-2 text-xs">
-          {chronicle.map((ev, i) => (
-            <li
-              key={i}
-              className="flex items-start gap-2.5 pb-2 border-b border-hairline/60 last:border-0 last:pb-0"
-            >
-              <span className="px-1.5 py-0.5 rounded bg-obsidian font-mono text-[11px] text-amberlamp shrink-0 tabular-nums">
-                {PHASE_LABEL[ev.phase] ?? 'Round'} {ev.round}
-              </span>
-              <span className="text-parchment/90 leading-relaxed">{ev.text}</span>
-            </li>
-          ))}
-        </ol>
-      </div>
+      {sides.map(
+        (side) =>
+          side.members.length > 0 && (
+            <section key={side.title} aria-label={side.title} className="space-y-3 pt-6 border-t border-hairline">
+              <div className="flex items-center gap-2.5">
+                <h2 className="font-serif text-xl font-semibold text-parchment">{side.title}</h2>
+                {winner.team !== 'LOVERS' && (
+                  <span
+                    className={`px-2 py-0.5 rounded text-xs font-semibold ${
+                      won(side.members[0]) ? 'bg-sage/20 text-sage-ink' : 'bg-crimson/20 text-crimson-ink'
+                    }`}
+                  >
+                    {won(side.members[0]) ? 'Won' : 'Lost'}
+                  </span>
+                )}
+              </div>
+              <ul className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+                {side.members.map((c) => (
+                  <li key={c.id} className="text-center space-y-1">
+                    <img
+                      src={ROLES[c.role].img}
+                      alt=""
+                      className={`w-full aspect-[3/4] rounded-lg object-cover border ${
+                        won(c) ? 'border-amberlamp/50' : 'border-hairline'
+                      } ${!c.alive && !won(c) ? 'grayscale brightness-50' : ''}`}
+                    />
+                    <div className="flex items-center justify-center gap-1 min-w-0">
+                      <span className={`text-sm font-medium truncate ${c.alive ? 'text-parchment' : 'text-ash'}`}>
+                        {c.name}
+                      </span>
+                      {c.lover && <Heart aria-label="Lover" className="w-3.5 h-3.5 text-plum-ink shrink-0" />}
+                    </div>
+                    <div className={`text-xs ${c.role === 'werewolf' ? 'text-crimson-ink' : 'text-ash'}`}>
+                      {ROLES[c.role].name}
+                      {!c.alive && ' · died'}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )
+      )}
     </div>
   );
 }

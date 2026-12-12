@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Eye, Info } from 'lucide-react';
 import { CARD_BACK_IMG, ROLES } from '../../shared/roles';
 import type { RoleId } from '../../shared/types';
@@ -7,9 +7,16 @@ interface HoldRevealCardProps {
   playerName: string;
   roleId: RoleId;
   onExplainRole: (roleId: RoleId) => void;
+  /** Private knowledge (fellow wolves, lover): printed on the card face, so it hides with the card. */
+  secrets?: ReactNode;
+  /** Fires the first time the face is shown (the deal waits for every player to peek). */
+  onReveal?: () => void;
 }
 
-export function HoldRevealCard({ playerName, roleId, onExplainRole }: HoldRevealCardProps) {
+/** A pinned card turns itself face-down, so a forgotten phone on the table doesn't show its role. */
+const PIN_AUTO_HIDE_MS = 8000;
+
+export function HoldRevealCard({ playerName, roleId, onExplainRole, secrets, onReveal }: HoldRevealCardProps) {
   const [flipped, setFlipped] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [pressing, setPressing] = useState(false);
@@ -27,6 +34,19 @@ export function HoldRevealCard({ playerName, roleId, onExplainRole }: HoldReveal
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
   }, []);
+
+  useEffect(() => {
+    if (flipped) onReveal?.();
+  }, [flipped, onReveal]);
+
+  useEffect(() => {
+    if (!pinned) return;
+    const id = window.setTimeout(() => {
+      setPinned(false);
+      setFlipped(false);
+    }, PIN_AUTO_HIDE_MS);
+    return () => window.clearTimeout(id);
+  }, [pinned]);
 
   const startHold = () => {
     setPressing(true);
@@ -97,7 +117,7 @@ export function HoldRevealCard({ playerName, roleId, onExplainRole }: HoldReveal
             <img src={role.img} alt={role.name} className="w-full h-full object-cover" draggable={false} />
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-obsidian via-obsidian/90 to-transparent p-4 pt-12 text-center">
               <span
-                className={`inline-block px-2 py-0.5 rounded text-[11px] font-mono uppercase tracking-wider mb-1 ${
+                className={`inline-block px-2 py-0.5 rounded text-xs font-mono uppercase tracking-wider mb-1 ${
                   role.team === 'WEREWOLF'
                     ? 'bg-crimson/25 text-crimson-ink border border-crimson/40'
                     : 'bg-sage/20 text-sage-ink border border-sage/40'
@@ -106,7 +126,8 @@ export function HoldRevealCard({ playerName, roleId, onExplainRole }: HoldReveal
                 {role.teamLabel}
               </span>
               <h2 className="font-serif text-2xl font-bold text-parchment">{role.name}</h2>
-              <p className="text-xs text-parchment/80 mt-1 line-clamp-2">{role.summary}</p>
+              <p className="text-xs text-parchment/80 mt-1">{role.cardLine}</p>
+              {secrets && <div className="mt-2 pt-2 border-t border-parchment/15 space-y-1 text-xs">{secrets}</div>}
             </div>
           </div>
         </div>
@@ -135,7 +156,7 @@ export function HoldRevealCard({ playerName, roleId, onExplainRole }: HoldReveal
           }}
           className="h-11 px-4 rounded-lg bg-slateink border border-hairline hover:border-parchment/40 text-parchment text-xs font-medium transition"
         >
-          {flipped ? 'Hide Card' : 'Show Card'}
+          {flipped ? 'Hide Card' : 'Show for 8s'}
         </button>
       </div>
     </div>

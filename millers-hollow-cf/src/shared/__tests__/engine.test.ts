@@ -43,7 +43,7 @@ describe('Werewolf pure engine', () => {
     };
     const { nextState, error } = applyGmAction(room, { type: 'START_GAME' }, () => 0.5);
     expect(error).toBeUndefined();
-    expect(nextState.phase).toBe('NIGHT');
+    expect(nextState.phase).toBe('DEAL') // cards out; everyone peeks before Night 1;
     expect(nextState.round).toBe(1);
     expect(nextState.spareCards).toHaveLength(2);
     expect(nextState.nightQueue[0]).toBe('thief');

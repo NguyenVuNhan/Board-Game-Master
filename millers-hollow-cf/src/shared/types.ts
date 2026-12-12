@@ -9,7 +9,8 @@ export type RoleId =
   | 'villager';
 
 export type Team = 'VILLAGER' | 'WEREWOLF' | 'LOVERS';
-export type Phase = 'LOBBY' | 'NIGHT' | 'DAWN_RESOLVE' | 'DAY_DEBATE' | 'GAME_OVER';
+/** DEAL: cards are out, every player peeks at theirs before the GM starts Night 1. */
+export type Phase = 'LOBBY' | 'DEAL' | 'NIGHT' | 'DAWN_RESOLVE' | 'DAY_DEBATE' | 'GAME_OVER';
 
 export interface Player {
   id: string;
@@ -81,6 +82,10 @@ export interface RoomState {
   pendingResolutions: PendingResolution[];
   /** Where the current DAWN_RESOLVE chain began: a night death or a day vote. Absent in older saves = NIGHT. */
   chainOrigin?: 'NIGHT' | 'DAY';
+  /** Players who have looked at their card during DEAL. Public: it reveals nothing about roles. */
+  peeked?: string[];
+  /** The village has held (or skipped) its Captain election this game. */
+  captainSettled?: boolean;
   dawnSummary: string[];
   winner: WinnerInfo | null;
   chronicle: ChronicleEntry[];
@@ -97,6 +102,8 @@ export interface ProjectedPlayer {
   connected: boolean;
   isHost: boolean;
   revealedRole: RoleId | null;
+  /** Only true once the game is over: who Cupid bound is part of the final story. */
+  revealedLover: boolean;
 }
 
 /** A device asking the GM for a seat after the deal (lost phone, new browser). */
@@ -112,6 +119,9 @@ export interface ProjectedRoomState {
   round: number;
   /** Public: everyone saw whether the chain came from the night or the vote. */
   chainOrigin: 'NIGHT' | 'DAY';
+  /** Who has peeked at their card during DEAL (ids). */
+  peekedIds: string[];
+  captainSettled: boolean;
   deckConfig: DeckConfig;
   dawnSummary: string[];
   winner: WinnerInfo | null;
@@ -150,6 +160,8 @@ export interface ProjectedRoomState {
 export type GmAction =
   | { type: 'CONFIGURE_DECK'; deckConfig: DeckConfig }
   | { type: 'START_GAME' }
+  | { type: 'BEGIN_NIGHT' }
+  | { type: 'SKIP_CAPTAIN' }
   | { type: 'RESET_TO_LOBBY' }
   | { type: 'KICK_PLAYER'; playerId: string }
   | { type: 'THIEF_SWAP'; spareIndex: number }
@@ -166,7 +178,10 @@ export type GmAction =
   | { type: 'SKIP_VOTE_TO_NIGHT' };
 
 export type ClientMsg =
-  | { type: 'JOIN'; name: string; reconnectToken?: string; recoveryCode?: string }
+  /** intent: 'create' hosts a fresh room, 'join' refuses to invent one from a mistyped code. */
+  | { type: 'JOIN'; name: string; reconnectToken?: string; recoveryCode?: string; intent?: 'create' | 'join' }
+  /** A seated player looked at their card during DEAL. */
+  | { type: 'PEEKED' }
   | { type: 'GM_ACTION'; action: GmAction }
   | { type: 'TIMER_CONTROL'; op: 'START' | 'PAUSE' | 'RESET'; seconds?: number }
   | { type: 'UNDO' }

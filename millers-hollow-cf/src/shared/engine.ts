@@ -196,7 +196,10 @@ export function applyGmAction(
       });
       state.spareCards = state.deckConfig.thief ? shuffled.slice(activePlayers.length) : [];
       state.round = 1;
-      state.phase = 'NIGHT';
+      // Everyone looks at their card first; the GM opens Night 1 once the table is ready.
+      state.phase = 'DEAL';
+      state.peeked = [];
+      state.captainSettled = false;
       state.nightQueue = buildNightQueue(
         state.players.filter((p) => !p.isHost),
         1
@@ -211,6 +214,20 @@ export function applyGmAction(
       state.chronicle = [
         { round: 1, phase: 'SETUP', text: `Roles dealt to ${activePlayers.length} players.` },
       ];
+      return { nextState: state };
+    }
+
+    case 'BEGIN_NIGHT': {
+      if (state.phase !== 'DEAL') return { nextState: prevState, error: 'The night has already begun.' };
+      state.phase = 'NIGHT';
+      delete state.peeked;
+      return { nextState: state };
+    }
+
+    case 'SKIP_CAPTAIN': {
+      if (state.phase !== 'DAY_DEBATE') return { nextState: prevState, error: 'Not in Day phase.' };
+      state.captainSettled = true;
+      state.chronicle.push({ round: state.round, phase: 'DAY', text: 'The village chose not to elect a Captain.' });
       return { nextState: state };
     }
 
@@ -230,6 +247,8 @@ export function applyGmAction(
       state.pendingNight = freshPendingNight();
       state.pendingResolutions = [];
       delete state.chainOrigin;
+      delete state.peeked;
+      delete state.captainSettled;
       state.dawnSummary = [];
       state.winner = null;
       state.chronicle = [];
@@ -280,11 +299,17 @@ export function applyGmAction(
     }
 
     case 'SEER_INSPECT': {
+      const target = getPlayer(state, action.playerId);
+      if (!target || !target.alive || target.isHost) return { nextState: prevState, error: 'Pick a living player.' };
+      if (target.role === 'seer') return { nextState: prevState, error: 'The Seer already knows their own card.' };
       state.pendingNight.seerCheckedId = action.playerId;
       return { nextState: state };
     }
 
     case 'WOLF_TARGET': {
+      const prey = getPlayer(state, action.playerId);
+      if (!prey || !prey.alive || prey.isHost) return { nextState: prevState, error: 'Pick a living player.' };
+      if (prey.role === 'werewolf') return { nextState: prevState, error: 'The pack never hunts its own.' };
       state.pendingNight.littleGirlCaught = false;
       state.pendingNight.wolfTargetId = action.playerId;
       return { nextState: state };
@@ -449,6 +474,7 @@ export function applyGmAction(
       state.players.forEach((p) => {
         p.isCaptain = false;
       });
+      state.captainSettled = true;
       if (!was) {
         target.isCaptain = true;
         state.chronicle.push({

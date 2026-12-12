@@ -1,6 +1,22 @@
-import { ArrowRight, Check, Crosshair, Crown, Heart, Moon, Skull, Sun, Timer, Undo2, WifiOff } from 'lucide-react';
+import { useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  Check,
+  Crosshair,
+  Crown,
+  Heart,
+  Moon,
+  Skull,
+  Smartphone,
+  Sun,
+  Timer,
+  Undo2,
+  WifiOff,
+} from 'lucide-react';
 import { ROLES } from '../../shared/roles';
-import type { GmAction, ProjectedRoomState } from '../../shared/types';
+import type { GmAction, Player, ProjectedRoomState, RoleId } from '../../shared/types';
+import { GmRecoveryCode } from '../components/GmRecoveryCode';
 
 interface GmConsoleProps {
   state: ProjectedRoomState;
@@ -8,6 +24,18 @@ interface GmConsoleProps {
   onGmAction: (action: GmAction) => void;
   onUndo: () => void;
   onTimerControl: (op: 'START' | 'PAUSE' | 'RESET', seconds?: number) => void;
+  seatRequestCount: number;
+}
+
+/** An action everyone will see and Undo can't take back: the GM confirms it in the bottom bar. */
+interface PendingConfirm {
+  title: string;
+  detail?: string;
+  lines?: string[];
+  warnings?: string[];
+  confirmLabel: string;
+  tone: 'crimson' | 'amber';
+  action: GmAction;
 }
 
 function formatClock(totalSec: number) {
@@ -16,96 +44,247 @@ function formatClock(totalSec: number) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-const chip = 'h-9 px-3 rounded-lg text-xs font-medium border transition flex items-center gap-1.5';
+const chip = 'h-10 px-3 rounded-lg text-sm font-medium border transition flex items-center gap-1.5';
 
-export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerControl }: GmConsoleProps) {
+/** "Dev is the Seer" / "Ben and Cleo are the Werewolves", so the GM knows whose eyes open. */
+function wakeLine(holders: Player[], roleId: RoleId) {
+  const names = holders.filter((p) => p.alive).map((p) => p.name);
+  if (names.length === 0) return null;
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  const role = names.length > 1 && roleId === 'werewolf' ? 'the Werewolves' : roleId === 'cupid' ? 'Cupid' : `the ${ROLES[roleId].name}`;
+  return `${list} ${names.length > 1 ? 'are' : 'is'} ${role}.`;
+}
+
+/** What dawn will announce if the GM confirms now, computed from the night's choices. */
+function previewDawn(players: Player[], gm: NonNullable<ProjectedRoomState['gmState']>, round: number) {
+  const pn = gm.pendingNight;
+  const byId = new Map(players.map((p) => [p.id, p]));
+  const lines: string[] = [];
+  const dead = new Set<string>();
+  const kill = (id: string | null, cause: string) => {
+    const p = id ? byId.get(id) : undefined;
+    if (!p || !p.alive || dead.has(p.id)) return;
+    dead.add(p.id);
+    lines.push(`${p.name} (${ROLES[p.role].name}) dies: ${cause}.`);
+    if (p.loverId) kill(p.loverId, `heartbreak over ${p.name}`);
+    if (p.role === 'hunter') lines.push(`${p.name} then takes a final shot.`);
+    if (p.isCaptain) lines.push(`${p.name} names a new Captain.`);
+  };
+  if (pn.wolfTargetId && pn.witchHealed) {
+    lines.push(`${byId.get(pn.wolfTargetId)?.name ?? 'The victim'} is saved by the Witch.`);
+  } else if (pn.wolfTargetId) {
+    kill(pn.wolfTargetId, pn.littleGirlCaught ? 'caught peeking at the Werewolves' : 'devoured by the Werewolves');
+  }
+  kill(pn.witchPoisonId, 'poisoned by the Witch');
+  if (lines.length === 0) lines.push('Nobody dies tonight.');
+
+  const alive = (role: RoleId) => players.some((p) => p.role === role && p.alive);
+  const warnings: string[] = [];
+  if (round === 1 && gm.nightQueue.includes('cupid') && alive('cupid') && pn.cupidPicked.length < 2) {
+    warnings.push('Cupid has not linked two Lovers.');
+  }
+  if (gm.nightQueue.includes('seer') && alive('seer') && !pn.seerCheckedId) {
+    warnings.push('The Seer has not inspected anyone.');
+  }
+  if (alive('werewolf') && !pn.wolfTargetId) warnings.push('The Werewolves have not chosen a victim.');
+  return { lines, warnings };
+}
+
+export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerControl, seatRequestCount }: GmConsoleProps) {
+  const [pending, setPending] = useState<PendingConfirm | null>(null);
+  const [showRecovery, setShowRecovery] = useState(false);
   const gm = state.gmState!;
-  // Living players first (stable within each group): they are the ones the GM acts on.
+  const currentNightRole = state.phase === 'NIGHT' ? gm.nightQueue[gm.nightStepIndex] : null;
+  // Living players first; during a night step, the players who wake now lead the list.
   const players = gm.players
     .filter((p) => !p.isHost)
-    .sort((a, b) => Number(b.alive) - Number(a.alive));
+    .sort(
+      (a, b) =>
+        Number(b.alive) - Number(a.alive) ||
+        Number(b.alive && b.role === currentNightRole) - Number(a.alive && a.role === currentNightRole)
+    );
   const aliveCount = players.filter((p) => p.alive).length;
   const wolvesAlive = players.filter((p) => p.alive && p.role === 'werewolf').length;
   const offlineCount = players.filter((p) => !p.connected).length;
   const fromVote = state.chainOrigin === 'DAY';
-  const currentNightRole = state.phase === 'NIGHT' ? gm.nightQueue[gm.nightStepIndex] : null;
   const pn = gm.pendingNight;
   const isLastStep = gm.nightStepIndex === gm.nightQueue.length - 1;
-  const nextLabel = isLastStep ? 'Reveal Dawn' : 'Next Role';
+  const electing =
+    state.phase === 'DAY_DEBATE' && !state.captainSettled && !players.some((p) => p.alive && p.isCaptain);
 
   const getPlayer = (id: string | null) => players.find((p) => p.id === id) ?? null;
-  const nextStep = () => onGmAction({ type: 'NEXT_NIGHT_STEP' });
+  const confirm = () => {
+    if (!pending) return;
+    onGmAction(pending.action);
+    setPending(null);
+  };
+
+  const nextStep = () => {
+    if (!isLastStep) {
+      onGmAction({ type: 'NEXT_NIGHT_STEP' });
+      return;
+    }
+    const { lines, warnings } = previewDawn(players, gm, state.round);
+    setPending({
+      title: 'Reveal dawn to everyone?',
+      lines,
+      warnings,
+      confirmLabel: 'Reveal dawn',
+      tone: 'amber',
+      action: { type: 'NEXT_NIGHT_STEP' },
+    });
+  };
+
+  const peekedCount = players.filter((p) => state.peekedIds.includes(p.id)).length;
+  const allPeeked = peekedCount === players.length;
+  const startNight = () => {
+    if (allPeeked) {
+      onGmAction({ type: 'BEGIN_NIGHT' });
+      return;
+    }
+    const waiting = players.filter((p) => !state.peekedIds.includes(p.id)).map((p) => p.name);
+    setPending({
+      title: 'Start the night without everyone?',
+      detail: `${waiting.join(', ')} ${waiting.length === 1 ? 'has' : 'have'} not looked at their card yet.`,
+      confirmLabel: 'Start Night 1',
+      tone: 'amber',
+      action: { type: 'BEGIN_NIGHT' },
+    });
+  };
 
   const phaseBadge =
-    state.phase === 'NIGHT'
+    state.phase === 'DEAL'
+      ? { text: 'Deal', cls: 'bg-amberlamp/20 text-amberlamp border-amberlamp/40' }
+      : state.phase === 'NIGHT'
       ? { text: `Night ${state.round}`, cls: 'bg-plum/20 text-plum-ink border-plum/40' }
       : state.phase === 'DAWN_RESOLVE'
       ? { text: `${fromVote ? 'Day' : 'Dawn'} ${state.round}`, cls: 'bg-crimson/20 text-crimson-ink border-crimson/40' }
       : { text: `Day ${state.round}`, cls: 'bg-amberlamp/20 text-amberlamp border-amberlamp/40' };
 
-  return (
-    <div className={`space-y-4 ${state.phase === 'NIGHT' ? 'pb-20 sm:pb-0' : ''}`}>
-      {/* Status & Timer Strip */}
-      <div className="bg-slateink border border-hairline rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span
-            className={`px-2.5 py-1 rounded-md text-xs font-mono font-semibold uppercase tracking-wider border ${phaseBadge.cls}`}
-          >
-            {phaseBadge.text}
-          </span>
-          <p className="text-xs text-ash tabular-nums">
-            <strong className="text-parchment">{aliveCount}</strong> alive ·{' '}
-            <strong className="text-crimson-ink">{wolvesAlive}</strong> {wolvesAlive === 1 ? 'wolf' : 'wolves'}
-            {offlineCount > 0 && (
-              <>
-                {' · '}
-                <strong className="text-parchment">{offlineCount}</strong> offline
-              </>
-            )}
-          </p>
-        </div>
+  const bottomBarVisible = Boolean(pending) || state.phase === 'NIGHT';
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1 bg-obsidian border border-hairline rounded-lg pl-2.5 pr-1 h-10">
-            <Timer aria-hidden="true" className="w-3.5 h-3.5 text-amberlamp" />
+  const deathList = (
+    <ul className="space-y-1">
+      {state.dawnSummary.map((line, i) => (
+        <li key={i} className="text-sm text-crimson-ink font-medium flex items-center gap-2">
+          <Skull aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
+          {line}
+        </li>
+      ))}
+    </ul>
+  );
+
+  return (
+    <div className={`space-y-4 ${pending ? 'pb-56 sm:pb-48' : state.phase === 'NIGHT' ? 'pb-24 sm:pb-0' : ''}`}>
+      {/* Status strip */}
+      <div className="bg-slateink border border-hairline rounded-2xl p-3 sm:p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
             <span
-              role="timer"
-              aria-label="Debate timer"
-              className="font-mono text-sm font-semibold text-parchment tabular-nums ml-1 mr-1"
+              aria-live="polite"
+              className={`px-2.5 py-1 rounded-md text-xs font-mono font-semibold uppercase tracking-wider border ${phaseBadge.cls}`}
             >
-              {formatClock(displaySeconds)}
+              {phaseBadge.text}
             </span>
-            <button
-              type="button"
-              onClick={() => onTimerControl(state.timer.running ? 'PAUSE' : 'START')}
-              className="h-8 px-2.5 rounded-md hover:bg-slatehover text-xs font-medium text-amberlamp"
-            >
-              {state.timer.running ? 'Pause' : 'Start'}
-            </button>
-            <button
-              type="button"
-              onClick={() => onTimerControl('START', 60)}
-              aria-label="Restart timer at 60 seconds"
-              className="h-8 px-2 rounded-md hover:bg-slatehover text-xs text-ash hover:text-parchment font-mono"
-            >
-              60s
-            </button>
+            <p className="text-sm text-ash tabular-nums">
+              <strong className="text-parchment">{aliveCount}</strong> alive ·{' '}
+              <strong className="text-crimson-ink">{wolvesAlive}</strong> {wolvesAlive === 1 ? 'wolf' : 'wolves'}
+              {offlineCount > 0 && (
+                <>
+                  {' · '}
+                  <strong className="text-parchment">{offlineCount}</strong> offline
+                </>
+              )}
+            </p>
           </div>
-          <button
-            type="button"
-            disabled={gm.undoDepth === 0}
-            onClick={onUndo}
-            aria-label={gm.undoDepth > 0 ? `Undo last action (${gm.undoDepth} available)` : 'Nothing to undo'}
-            className="h-10 px-3 rounded-lg bg-obsidian border border-hairline hover:border-amberlamp/50 disabled:text-ash disabled:hover:border-hairline disabled:cursor-not-allowed text-xs text-parchment flex items-center gap-1.5 transition"
-          >
-            <Undo2 className="w-3.5 h-3.5" />
-            Undo
-            {gm.undoDepth > 0 && <span className="font-mono text-ash tabular-nums">{gm.undoDepth}</span>}
-          </button>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            {state.phase === 'DAY_DEBATE' && (
+              <div className="flex items-center gap-1 bg-obsidian border border-hairline rounded-lg pl-2.5 pr-1 h-10">
+                <Timer aria-hidden="true" className="w-3.5 h-3.5 text-amberlamp" />
+                <span
+                  role="timer"
+                  aria-label="Debate timer"
+                  className="font-mono text-sm font-semibold text-parchment tabular-nums ml-1 mr-1"
+                >
+                  {formatClock(displaySeconds)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onTimerControl(state.timer.running ? 'PAUSE' : 'START')}
+                  className="h-8 px-2.5 rounded-md hover:bg-slatehover text-sm font-medium text-amberlamp"
+                >
+                  {state.timer.running ? 'Pause' : 'Start'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onTimerControl('START', 60)}
+                  aria-label="Restart the timer at one minute"
+                  className="h-8 px-2 rounded-md hover:bg-slatehover text-sm text-ash hover:text-parchment font-mono"
+                >
+                  1:00
+                </button>
+              </div>
+            )}
+            <button
+              type="button"
+              disabled={gm.undoDepth === 0}
+              onClick={onUndo}
+              aria-label={gm.undoDepth > 0 ? `Undo last action (${gm.undoDepth} available)` : 'Nothing to undo'}
+              className="h-10 px-3 rounded-lg bg-obsidian border border-hairline hover:border-amberlamp/50 disabled:text-ash disabled:hover:border-hairline disabled:cursor-not-allowed text-sm text-parchment flex items-center gap-1.5 transition"
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+              Undo
+              {gm.undoDepth > 0 && <span className="font-mono text-ash tabular-nums">{gm.undoDepth}</span>}
+            </button>
+            {gm.recoveryCode && (
+              <button
+                type="button"
+                aria-expanded={showRecovery}
+                onClick={() => setShowRecovery((v) => !v)}
+                className="h-10 px-3 rounded-lg bg-obsidian border border-hairline hover:border-amberlamp/50 text-sm text-ash hover:text-parchment transition"
+              >
+                Recovery
+              </button>
+            )}
+          </div>
         </div>
+        {showRecovery && gm.recoveryCode && <GmRecoveryCode code={gm.recoveryCode} compact />}
       </div>
 
-      {/* Active Night Script */}
+      {/* Deal: every player looks at their card before the first night */}
+      {state.phase === 'DEAL' && (
+        <section
+          aria-labelledby="deal-heading"
+          className="bg-slateink border border-amberlamp/40 rounded-2xl p-4 sm:p-5 space-y-3"
+        >
+          <h2 id="deal-heading" className="font-serif text-xl font-semibold text-parchment">
+            Everyone looks at their card
+          </h2>
+          <p className="text-base text-parchment/90 italic leading-relaxed">
+            “Look at your card in secret. Then put your phone face down and close your eyes.”
+          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <p className="text-sm text-ash tabular-nums" aria-live="polite">
+              <strong className="text-parchment">{peekedCount}</strong> of {players.length} have looked
+            </p>
+            <button
+              type="button"
+              onClick={startNight}
+              className={`h-11 px-4 rounded-lg font-semibold text-sm flex items-center gap-1.5 transition ${
+                allPeeked
+                  ? 'bg-amberlamp text-obsidian hover:brightness-110'
+                  : 'bg-obsidian border border-hairline text-parchment hover:border-amberlamp/50'
+              }`}
+            >
+              <Moon className="w-4 h-4" />
+              {allPeeked ? 'Start Night 1' : 'Start without waiting'}
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Active night script */}
       {state.phase === 'NIGHT' &&
         currentNightRole &&
         (() => {
@@ -116,6 +295,7 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
           const seerTarget = getPlayer(pn.seerCheckedId);
           const wolfVictim = getPlayer(pn.wolfTargetId);
           const poisonVictim = getPlayer(pn.witchPoisonId);
+          const who = wakeLine(holders, currentNightRole);
 
           return (
             <section
@@ -131,14 +311,18 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[11px] font-mono text-amberlamp tabular-nums">
+                      <span className="text-xs font-mono text-amberlamp tabular-nums">
                         Step {gm.nightStepIndex + 1}/{gm.nightQueue.length}
                       </span>
-                      <h2 id="night-step-heading" className="font-serif text-lg sm:text-xl font-semibold text-parchment">
+                      <h2
+                        id="night-step-heading"
+                        aria-live="polite"
+                        className="font-serif text-lg sm:text-xl font-semibold text-parchment"
+                      >
                         {role.name}
                       </h2>
                       {allDead && (
-                        <span className="px-2 py-0.5 rounded bg-crimson/20 border border-crimson/40 text-[11px] font-mono text-crimson-ink uppercase">
+                        <span className="px-2 py-0.5 rounded bg-crimson/20 border border-crimson/40 text-xs font-mono text-crimson-ink uppercase">
                           Dead · Bluff call
                         </span>
                       )}
@@ -146,15 +330,16 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                     <button
                       type="button"
                       onClick={nextStep}
-                      className="hidden sm:flex h-10 px-4 rounded-lg bg-amberlamp text-obsidian font-semibold text-xs hover:brightness-110 transition items-center gap-1.5"
+                      className="hidden sm:flex h-10 px-4 rounded-lg bg-amberlamp text-obsidian font-semibold text-sm hover:brightness-110 transition items-center gap-1.5"
                     >
-                      {nextLabel}
+                      {isLastStep ? 'Reveal Dawn' : 'Next Role'}
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
-                  <p className="text-sm text-parchment/90 italic mt-2 leading-relaxed">“{role.script}”</p>
+                  {who && <p className="text-sm text-amberlamp mt-1">{who}</p>}
+                  <p className="text-base text-parchment/90 italic mt-2 leading-relaxed">“{role.script}”</p>
                   {allDead && (
-                    <p className="text-xs text-ash mt-1.5">
+                    <p className="text-sm text-ash mt-1.5">
                       Read the call aloud anyway and pause, so nobody learns this role is gone.
                     </p>
                   )}
@@ -166,35 +351,47 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                           key={`${c}-${idx}`}
                           type="button"
                           onClick={() => onGmAction({ type: 'THIEF_SWAP', spareIndex: idx })}
-                          className="h-11 pl-1.5 pr-3 rounded-lg bg-obsidian border border-amberlamp/40 hover:bg-amberlamp/15 text-xs font-medium text-parchment flex items-center gap-2"
+                          className="h-11 pl-1.5 pr-3 rounded-lg bg-obsidian border border-amberlamp/40 hover:bg-amberlamp/15 text-sm font-medium text-parchment flex items-center gap-2"
                         >
                           <img src={ROLES[c].img} alt="" className="w-6 h-8 rounded object-cover" />
                           Take {ROLES[c].name}
                         </button>
                       ))}
+                      {!gm.spareCards.every((c) => c === 'werewolf') && (
+                        <button
+                          type="button"
+                          onClick={() => onGmAction({ type: 'NEXT_NIGHT_STEP' })}
+                          className="h-11 px-3 rounded-lg bg-obsidian border border-hairline hover:border-amberlamp/50 text-sm font-medium text-parchment"
+                        >
+                          Keep the Thief card
+                        </button>
+                      )}
                     </div>
                   )}
 
                   {currentNightRole === 'seer' && !allDead && seerTarget && (
-                    <div role="status" className="mt-3 flex items-center gap-3 bg-obsidian rounded-xl p-2.5">
-                      <img src={ROLES[seerTarget.role].img} alt="" className="w-9 h-12 rounded object-cover" />
-                      <div className="text-xs">
-                        <div className="text-ash">
-                          The Seer sees <strong className="text-parchment">{seerTarget.name}</strong> as
-                        </div>
-                        <div
-                          className={`font-serif text-base font-semibold ${
+                    <p
+                      role="status"
+                      className="mt-3 pt-3 border-t border-hairline flex items-center gap-2 text-sm text-ash"
+                    >
+                      <img src={ROLES[seerTarget.role].img} alt="" className="w-7 h-9 rounded object-cover" />
+                      <span>
+                        Show the Seer: <strong className="text-parchment">{seerTarget.name}</strong> is{' '}
+                        <strong
+                          className={`font-serif text-base ${
                             seerTarget.role === 'werewolf' ? 'text-crimson-ink' : 'text-sage-ink'
                           }`}
                         >
-                          {ROLES[seerTarget.role].name} ({ROLES[seerTarget.role].teamLabel})
-                        </div>
-                      </div>
-                    </div>
+                          {seerTarget.role === 'werewolf'
+                            ? 'a Werewolf'
+                            : `the ${ROLES[seerTarget.role].name} (Village)`}
+                        </strong>
+                      </span>
+                    </p>
                   )}
 
                   {currentNightRole === 'werewolf' && (
-                    <div className="mt-3 pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-2 text-xs text-ash">
+                    <div className="mt-3 pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-2 text-sm text-ash">
                       <p>
                         Victim:{' '}
                         <strong className={wolfVictim ? 'text-crimson-ink' : 'text-parchment'}>
@@ -220,7 +417,7 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                   )}
 
                   {currentNightRole === 'witch' && !allDead && (
-                    <div className="mt-3 pt-3 border-t border-hairline space-y-2 text-xs text-ash">
+                    <div className="mt-3 pt-3 border-t border-hairline space-y-2 text-sm text-ash">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p>
                           Werewolf victim:{' '}
@@ -243,7 +440,7 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                           {gm.witchPotions.healUsed ? 'Heal potion used' : pn.witchHealed ? 'Healing' : 'Use heal potion'}
                         </button>
                       </div>
-                      <div className="flex items-center justify-between gap-2 min-h-9">
+                      <div className="flex items-center justify-between gap-2 min-h-10">
                         <p>
                           Poison:{' '}
                           <span className="text-parchment">
@@ -258,7 +455,7 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                           <button
                             type="button"
                             onClick={() => onGmAction({ type: 'WITCH_SET_POISON', playerId: null })}
-                            className="h-9 px-3 rounded-lg text-xs font-medium text-plum-ink hover:bg-plum/15"
+                            className="h-10 px-3 rounded-lg text-sm font-medium text-plum-ink hover:bg-plum/15"
                           >
                             Clear poison
                           </button>
@@ -298,15 +495,8 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
               </p>
               {!fromVote && state.dawnSummary.length > 0 && (
                 <div className="pt-2 space-y-1">
-                  <h3 className="text-xs font-semibold text-ash">Announce last night's deaths first</h3>
-                  <ul className="space-y-1">
-                    {state.dawnSummary.map((line, i) => (
-                      <li key={i} className="text-sm text-crimson-ink font-medium flex items-center gap-2">
-                        <Skull aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
-                        {line}
-                      </li>
-                    ))}
-                  </ul>
+                  <h3 className="text-sm font-semibold text-ash">Announce last night's deaths first</h3>
+                  {deathList}
                 </div>
               )}
             </section>
@@ -315,45 +505,51 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
 
       {state.phase === 'DAY_DEBATE' && (
         <section className="bg-slateink border border-amberlamp/40 rounded-2xl p-5 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <h2 className="font-serif text-xl font-semibold text-parchment flex items-center gap-2">
+          <h2 className="font-serif text-xl font-semibold text-parchment flex items-center gap-2">
+            {electing ? (
+              <Crown aria-hidden="true" className="w-5 h-5 text-amberlamp shrink-0" />
+            ) : (
               <Sun aria-hidden="true" className="w-5 h-5 text-amberlamp shrink-0" />
-              Day {state.round}: debate and vote
-            </h2>
-            <button
-              type="button"
-              onClick={() => onGmAction({ type: 'SKIP_VOTE_TO_NIGHT' })}
-              className="h-10 px-4 rounded-lg bg-obsidian border border-hairline hover:border-amberlamp/50 text-xs font-medium text-parchment flex items-center justify-center gap-1.5"
-            >
-              <Moon className="w-3.5 h-3.5 text-amberlamp" />
-              Tie, nobody out: go to Night {state.round + 1}
-            </button>
-          </div>
+            )}
+            {electing ? `Day ${state.round}: elect a Captain` : `Day ${state.round}: debate and vote`}
+          </h2>
           <div className="space-y-1.5">
-            <h3 className="text-xs font-semibold text-ash">Last night</h3>
+            <h3 className="text-sm font-semibold text-ash">Last night</h3>
             {state.dawnSummary.length > 0 ? (
-              <ul className="space-y-1">
-                {state.dawnSummary.map((line, i) => (
-                  <li key={i} className="text-sm text-crimson-ink font-medium flex items-center gap-2">
-                    <Skull aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
-                    {line}
-                  </li>
-                ))}
-              </ul>
+              deathList
             ) : (
               <p className="text-sm text-sage-ink font-medium">A peaceful night. Nobody died.</p>
             )}
           </div>
+          {electing ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <p className="text-sm text-ash">
+                The village elects a Captain, whose vote counts double. Tap Make Captain on the winner.
+              </p>
+              <button
+                type="button"
+                onClick={() => onGmAction({ type: 'SKIP_CAPTAIN' })}
+                className="h-10 px-3 rounded-lg bg-obsidian border border-hairline hover:border-amberlamp/50 text-sm text-parchment"
+              >
+                Play without a Captain
+              </button>
+            </div>
+          ) : (
+            <p className="text-sm text-ash">Let the village debate, then tap Lynch on the player voted out.</p>
+          )}
         </section>
       )}
 
-      {/* Player Action Grid */}
+      {/* Player grid */}
       <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5" aria-label="Players">
         {players.map((p) => {
           const role = ROLES[p.role];
           const isWolfTarget = state.phase === 'NIGHT' && pn.wolfTargetId === p.id;
           const isPoisonTarget = state.phase === 'NIGHT' && pn.witchPoisonId === p.id;
           const isCupidPick = state.phase === 'NIGHT' && pn.cupidPicked.includes(p.id);
+          const isInspected = state.phase === 'NIGHT' && pn.seerCheckedId === p.id;
+          const wakesNow = p.alive && currentNightRole !== null && p.role === currentNightRole;
+          const looked = state.peekedIds.includes(p.id);
           return (
             <li
               key={p.id}
@@ -364,6 +560,8 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                   ? 'bg-crimson/5 border-crimson'
                   : isPoisonTarget
                   ? 'bg-plum/5 border-plum'
+                  : wakesNow
+                  ? 'bg-slateink border-amberlamp/60'
                   : 'bg-slateink border-hairline'
               }`}
             >
@@ -376,7 +574,7 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                   }`}
                 />
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 flex-wrap">
                     <span
                       className={`font-medium text-sm truncate ${!p.alive ? 'line-through text-ash' : 'text-parchment'}`}
                     >
@@ -384,15 +582,20 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                     </span>
                     {p.isCaptain && <Crown aria-label="Captain" className="w-3.5 h-3.5 text-amberlamp shrink-0" />}
                     {p.loverId && <Heart aria-label="Lover" className="w-3.5 h-3.5 text-plum-ink shrink-0" />}
+                    {wakesNow && (
+                      <span className="px-1.5 py-0.5 rounded bg-amberlamp/15 text-amberlamp text-xs font-medium">
+                        Wakes now
+                      </span>
+                    )}
                     {!p.connected && (
-                      <span className="flex items-center gap-1 text-[11px] text-ash shrink-0">
+                      <span className="flex items-center gap-1 text-xs text-ash shrink-0">
                         <WifiOff aria-hidden="true" className="w-3 h-3" />
                         offline
                       </span>
                     )}
                   </div>
                   <div
-                    className={`text-[11px] truncate ${
+                    className={`text-[13px] truncate ${
                       p.role === 'werewolf' && p.alive ? 'text-crimson-ink' : 'text-ash'
                     }`}
                   >
@@ -404,6 +607,12 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
 
               {p.alive && (
                 <div className="shrink-0">
+                  {state.phase === 'DEAL' && (
+                    <span className={`text-sm flex items-center gap-1 ${looked ? 'text-sage-ink' : 'text-ash'}`}>
+                      {looked && <Check aria-hidden="true" className="w-3.5 h-3.5" />}
+                      {looked ? 'Looked' : 'Not yet'}
+                    </span>
+                  )}
                   {state.phase === 'NIGHT' && currentNightRole === 'cupid' && (
                     <button
                       type="button"
@@ -419,17 +628,22 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                       {isCupidPick ? 'Linked' : 'Link'}
                     </button>
                   )}
-                  {state.phase === 'NIGHT' && currentNightRole === 'seer' && (
+                  {state.phase === 'NIGHT' && currentNightRole === 'seer' && p.role !== 'seer' && (
                     <button
                       type="button"
-                      aria-pressed={pn.seerCheckedId === p.id}
+                      aria-pressed={isInspected}
                       onClick={() => onGmAction({ type: 'SEER_INSPECT', playerId: p.id })}
-                      className={`${chip} bg-obsidian border-amberlamp/40 hover:bg-amberlamp/15 text-amberlamp`}
+                      className={`${chip} ${
+                        isInspected
+                          ? 'bg-amberlamp text-obsidian border-amberlamp font-semibold'
+                          : 'bg-obsidian border-amberlamp/40 hover:bg-amberlamp/15 text-amberlamp'
+                      }`}
                     >
-                      Inspect
+                      {isInspected && <Check className="w-3.5 h-3.5" />}
+                      {isInspected ? 'Inspected' : 'Inspect'}
                     </button>
                   )}
-                  {state.phase === 'NIGHT' && currentNightRole === 'werewolf' && (
+                  {state.phase === 'NIGHT' && currentNightRole === 'werewolf' && p.role !== 'werewolf' && (
                     <button
                       type="button"
                       aria-pressed={isWolfTarget}
@@ -462,35 +676,55 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
                   {state.phase === 'DAWN_RESOLVE' && gm.pendingResolutions[0] && (
                     <button
                       type="button"
-                      onClick={() => onGmAction({ type: 'RESOLVE_CHAIN', targetId: p.id })}
-                      className={`${chip} font-semibold bg-crimson-deep border-crimson-deep text-parchment hover:brightness-110`}
+                      onClick={() =>
+                        setPending(
+                          gm.pendingResolutions[0].type === 'HUNTER_SHOT'
+                            ? {
+                                title: `Shoot ${p.name}?`,
+                                detail: `${p.name}'s card is revealed to everyone.`,
+                                confirmLabel: `Shoot ${p.name}`,
+                                tone: 'crimson',
+                                action: { type: 'RESOLVE_CHAIN', targetId: p.id },
+                              }
+                            : {
+                                title: `Make ${p.name} Captain?`,
+                                confirmLabel: `Make ${p.name} Captain`,
+                                tone: 'amber',
+                                action: { type: 'RESOLVE_CHAIN', targetId: p.id },
+                              }
+                        )
+                      }
+                      className={`${chip} bg-obsidian border-crimson/50 text-crimson-ink hover:bg-crimson/10`}
                     >
                       {gm.pendingResolutions[0].type === 'HUNTER_SHOT' ? 'Shoot' : 'Make Captain'}
                     </button>
                   )}
-                  {state.phase === 'DAY_DEBATE' && (
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        aria-pressed={p.isCaptain}
-                        aria-label={`${p.isCaptain ? 'Remove' : 'Make'} ${p.name} Captain (vote counts double)`}
-                        onClick={() => onGmAction({ type: 'TOGGLE_CAPTAIN', playerId: p.id })}
-                        className={`w-9 h-9 rounded-lg border flex items-center justify-center transition ${
-                          p.isCaptain
-                            ? 'bg-amberlamp text-obsidian border-amberlamp'
-                            : 'bg-obsidian border-hairline text-ash hover:text-amberlamp'
-                        }`}
-                      >
-                        <Crown className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onGmAction({ type: 'LYNCH_PLAYER', playerId: p.id })}
-                        className={`${chip} bg-obsidian border-crimson/40 hover:bg-crimson-deep hover:border-crimson-deep hover:text-parchment text-crimson-ink`}
-                      >
-                        Lynch
-                      </button>
-                    </div>
+                  {state.phase === 'DAY_DEBATE' && electing && (
+                    <button
+                      type="button"
+                      onClick={() => onGmAction({ type: 'TOGGLE_CAPTAIN', playerId: p.id })}
+                      className={`${chip} bg-obsidian border-amberlamp/40 hover:bg-amberlamp/15 text-amberlamp`}
+                    >
+                      <Crown className="w-3.5 h-3.5" />
+                      Make Captain
+                    </button>
+                  )}
+                  {state.phase === 'DAY_DEBATE' && !electing && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPending({
+                          title: `Lynch ${p.name}?`,
+                          detail: `${p.name}'s card is revealed to everyone. Undo rewinds the game, not what people saw.`,
+                          confirmLabel: `Lynch ${p.name}`,
+                          tone: 'crimson',
+                          action: { type: 'LYNCH_PLAYER', playerId: p.id },
+                        })
+                      }
+                      className={`${chip} bg-obsidian border-crimson/40 hover:bg-crimson/10 text-crimson-ink`}
+                    >
+                      Lynch
+                    </button>
                   )}
                 </div>
               )}
@@ -499,24 +733,112 @@ export function GmConsole({ state, displaySeconds, onGmAction, onUndo, onTimerCo
         })}
       </ul>
 
-      {/* Phone GMs tap players far below the script; keep the step's primary action under the thumb. */}
-      {state.phase === 'NIGHT' && currentNightRole && (
-        <div className="sm:hidden fixed inset-x-0 bottom-0 z-30 bg-obsidian/95 border-t border-hairline px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-ash min-w-0 truncate">
-              <span className="font-mono text-amberlamp tabular-nums">
-                {gm.nightStepIndex + 1}/{gm.nightQueue.length}
-              </span>{' '}
-              <span className="text-parchment font-medium">{ROLES[currentNightRole].name}</span>
-            </p>
-            <button
-              type="button"
-              onClick={nextStep}
-              className="h-12 px-5 rounded-xl bg-amberlamp text-obsidian font-semibold text-sm flex items-center gap-1.5 shrink-0"
-            >
-              {nextLabel}
-              <ArrowRight className="w-4 h-4" />
-            </button>
+      {state.phase === 'DAY_DEBATE' && !electing && (
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={() =>
+              setPending({
+                title: 'End the day with nobody out?',
+                detail: `The vote is a tie. Night ${state.round + 1} begins.`,
+                confirmLabel: `Go to Night ${state.round + 1}`,
+                tone: 'amber',
+                action: { type: 'SKIP_VOTE_TO_NIGHT' },
+              })
+            }
+            className="h-11 px-4 rounded-lg text-sm font-medium text-ash hover:text-parchment flex items-center gap-1.5"
+          >
+            <Moon className="w-4 h-4 text-amberlamp" />
+            Tie vote: nobody is out
+          </button>
+        </div>
+      )}
+
+      {/* Bottom bar: a pending confirmation, or at night the step's primary action under the thumb. */}
+      {bottomBarVisible && (
+        <div
+          className={`fixed inset-x-0 bottom-0 z-30 bg-obsidian/95 border-t border-hairline px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${
+            pending ? '' : 'sm:hidden'
+          }`}
+        >
+          <div className="max-w-5xl mx-auto">
+            {pending ? (
+              <div role="alertdialog" aria-labelledby="confirm-title" className="space-y-2.5">
+                <h2 id="confirm-title" className="font-serif text-lg font-semibold text-parchment">
+                  {pending.title}
+                </h2>
+                {pending.detail && <p className="text-sm text-ash">{pending.detail}</p>}
+                {pending.lines && (
+                  <ul className="space-y-0.5">
+                    {pending.lines.map((l, i) => (
+                      <li key={i} className="text-sm text-parchment">
+                        {l}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {pending.warnings && pending.warnings.length > 0 && (
+                  <ul className="space-y-0.5">
+                    {pending.warnings.map((w, i) => (
+                      <li key={i} className="text-sm text-amberlamp flex items-center gap-1.5">
+                        <AlertTriangle aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
+                        {w}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="flex gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setPending(null)}
+                    className="h-12 px-5 rounded-xl bg-slateink border border-hairline text-sm font-medium text-parchment"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    autoFocus
+                    onClick={confirm}
+                    className={`flex-1 h-12 px-5 rounded-xl font-semibold text-sm ${
+                      pending.tone === 'crimson' ? 'bg-crimson-deep text-parchment' : 'bg-amberlamp text-obsidian'
+                    }`}
+                  >
+                    {pending.confirmLabel}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              currentNightRole && (
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0 flex items-center gap-3">
+                    <p className="text-sm text-ash min-w-0 truncate">
+                      <span className="font-mono text-amberlamp tabular-nums">
+                        {gm.nightStepIndex + 1}/{gm.nightQueue.length}
+                      </span>{' '}
+                      <span className="text-parchment font-medium">{ROLES[currentNightRole].name}</span>
+                    </p>
+                    {seatRequestCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                        className="h-9 px-2.5 rounded-lg bg-amberlamp/15 border border-amberlamp/50 text-amberlamp text-sm font-medium flex items-center gap-1.5 shrink-0"
+                      >
+                        <Smartphone aria-hidden="true" className="w-3.5 h-3.5" />
+                        {seatRequestCount} waiting
+                      </button>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={nextStep}
+                    className="h-12 px-5 rounded-xl bg-amberlamp text-obsidian font-semibold text-sm flex items-center gap-1.5 shrink-0"
+                  >
+                    {isLastStep ? 'Reveal Dawn' : 'Next Role'}
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )
+            )}
           </div>
         </div>
       )}

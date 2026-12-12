@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Check, Info, Minus, Plus, QrCode, Shuffle, X } from 'lucide-react';
 import { computeDeckAndBalance, ROLES } from '../../shared/roles';
 import type { DeckConfig, GmAction, ProjectedRoomState, RoleId } from '../../shared/types';
@@ -28,6 +29,10 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
     ? (state.gmState?.players ?? []).filter((p) => !p.isHost)
     : state.playerView?.roster ?? [];
   const removed = !isHost && state.playerView && !state.playerView.me;
+  const myId = state.playerView?.me?.id ?? null;
+  // Removing a player is one tap away from their name: ask once before doing it.
+  const [confirmKick, setConfirmKick] = useState<string | null>(null);
+  const tooFew = players.length < MIN_PLAYERS;
 
   const deck = computeDeckAndBalance(players.length, state.deckConfig);
   const pct = Math.max(8, Math.min(92, Math.round(((deck.score + 12) / 26) * 100)));
@@ -44,9 +49,11 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
         } or wait for more players.`
       : null;
 
-  const meterLabel = deck.overCapacity ? 'Too many roles' : deck.label;
-  const meterTone =
-    deck.overCapacity || deck.tone === 'crimson'
+  // Before the table fills, the deck isn't wrong yet; it is waiting for players.
+  const meterLabel = tooFew ? 'Waiting for players' : deck.overCapacity ? 'Too many roles' : deck.label;
+  const meterTone = tooFew
+    ? 'text-ash'
+    : deck.overCapacity || deck.tone === 'crimson'
       ? 'text-crimson-ink'
       : deck.tone === 'amber'
       ? 'text-amberlamp'
@@ -94,7 +101,7 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
               {players.map((p) => (
                 <li
                   key={p.id}
-                  className="flex items-center justify-between gap-1 pl-3 pr-1 h-11 rounded-lg bg-obsidian"
+                  className="flex items-center justify-between gap-1 pl-3 pr-1 h-12 rounded-lg bg-obsidian"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <span
@@ -104,18 +111,37 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
                     <span className={`text-sm truncate ${p.connected ? 'text-parchment' : 'text-ash'}`}>
                       {p.name}
                     </span>
-                    {!p.connected && <span className="text-[11px] text-ash shrink-0">offline</span>}
+                    {p.id === myId && (
+                      <span className="px-1.5 py-0.5 rounded bg-amberlamp/15 text-amberlamp text-xs font-medium shrink-0">
+                        You
+                      </span>
+                    )}
+                    {!p.connected && <span className="text-xs text-ash shrink-0">offline</span>}
                   </div>
-                  {isHost && (
-                    <button
-                      type="button"
-                      onClick={() => onGmAction({ type: 'KICK_PLAYER', playerId: p.id })}
-                      aria-label={`Remove ${p.name}`}
-                      className="w-9 h-9 rounded-md flex items-center justify-center text-ash hover:text-crimson-ink hover:bg-slateink transition shrink-0"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  )}
+                  {isHost &&
+                    (confirmKick === p.id ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onGmAction({ type: 'KICK_PLAYER', playerId: p.id });
+                          setConfirmKick(null);
+                        }}
+                        onBlur={() => setConfirmKick(null)}
+                        autoFocus
+                        className="h-10 px-2.5 rounded-md bg-crimson-deep text-parchment text-sm font-medium shrink-0"
+                      >
+                        Remove
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmKick(p.id)}
+                        aria-label={`Remove ${p.name}`}
+                        className="w-10 h-10 rounded-md flex items-center justify-center text-ash hover:text-crimson-ink hover:bg-slateink transition shrink-0"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    ))}
                 </li>
               ))}
             </ul>
@@ -131,18 +157,12 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
             <h2 id="deck-heading" className="font-serif text-xl font-semibold text-parchment">
               {isHost ? 'Choose the Roles' : 'Roles in This Game'}
             </h2>
-            <div className="text-right shrink-0">
-              <div className={`text-xs font-semibold ${meterTone}`}>{meterLabel}</div>
-              <div className="text-[11px] font-mono text-ash tabular-nums">
-                Balance {deck.score > 0 ? '+' : ''}
-                {deck.score}
-              </div>
-            </div>
+            <div className={`text-sm font-semibold shrink-0 ${meterTone}`}>{meterLabel}</div>
           </div>
 
           {/* Balance Gauge */}
           <div className="space-y-1.5">
-            <div className="flex justify-between text-[11px] font-medium">
+            <div className="flex justify-between text-xs font-medium">
               <span className="text-crimson-ink">Favors Werewolves</span>
               <span className="text-sage-ink">Favors Village</span>
             </div>
@@ -152,7 +172,7 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={pct}
-              aria-valuetext={`${meterLabel}, balance ${deck.score}`}
+              aria-valuetext={meterLabel}
               className="h-2 w-full rounded-full bg-obsidian border border-hairline overflow-hidden relative"
             >
               <div className="absolute inset-y-0 left-1/2 w-px bg-parchment/30 z-10" />
@@ -164,7 +184,7 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
           </div>
 
           {/* Werewolf Count */}
-          <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-obsidian">
+          <div className="flex items-center justify-between gap-3 py-3 border-y border-hairline">
             <div className="flex items-center gap-3 min-w-0">
               <img
                 src={ROLES.werewolf.img}
@@ -219,19 +239,19 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
           </div>
 
           {/* Special Roles */}
-          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+          <ul className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-4 divide-y divide-hairline sm:divide-y-0">
             {SPECIAL_ROLES.map((roleId) => {
               const r = ROLES[roleId];
               const active = state.deckConfig[roleId];
               return (
-                <li key={roleId} className="flex items-center gap-1 p-1.5 rounded-xl bg-obsidian">
+                <li key={roleId} className="flex items-center gap-1 py-1.5">
                   <button
                     type="button"
                     disabled={!isHost}
                     aria-pressed={active}
                     aria-label={`${r.name}, ${r.timing}`}
                     onClick={() => updateDeck({ [roleId]: !active })}
-                    className="flex items-center gap-2.5 text-left flex-1 min-w-0 p-1 rounded-lg disabled:cursor-default enabled:hover:bg-slateink transition"
+                    className="flex items-center gap-2.5 text-left flex-1 min-w-0 p-1 rounded-lg disabled:cursor-default enabled:hover:bg-obsidian transition"
                   >
                     <img
                       src={r.img}
@@ -246,7 +266,7 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
                       >
                         {r.name}
                       </span>
-                      <span className="block text-[11px] text-ash truncate">{r.timing}</span>
+                      <span className="block text-xs text-ash truncate">{r.timing}</span>
                     </span>
                     {isHost ? (
                       <span
@@ -258,7 +278,7 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
                         <Check className="w-3.5 h-3.5" />
                       </span>
                     ) : (
-                      <span className={`text-[11px] shrink-0 ${active ? 'text-amberlamp' : 'text-ash'}`}>
+                      <span className={`text-xs shrink-0 ${active ? 'text-amberlamp' : 'text-ash'}`}>
                         {active ? 'In play' : 'Off'}
                       </span>
                     )}
@@ -302,7 +322,7 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
                 className="h-12 px-5 rounded-xl bg-amberlamp text-obsidian font-semibold text-sm hover:brightness-110 disabled:bg-slatehover disabled:text-ash disabled:cursor-not-allowed disabled:hover:brightness-100 transition flex items-center justify-center gap-2 shrink-0"
               >
                 <Shuffle className="w-4 h-4" />
-                Deal Roles &amp; Start Night 1
+                Deal the cards
               </button>
             ) : (
               <p className="text-xs text-amberlamp font-medium">Waiting for the Game Master to deal roles…</p>

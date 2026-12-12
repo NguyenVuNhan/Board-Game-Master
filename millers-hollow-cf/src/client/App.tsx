@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Copy, Info, Moon, Volume2, VolumeX, WifiOff } from 'lucide-react';
+import { Copy, Info, Moon, Volume2, VolumeX, WifiOff, X } from 'lucide-react';
 import type { RoleId } from '../shared/types';
-import { pendingKey, useRoom } from './hooks/useRoom';
+import { pendingKey, useRoom, type JoinOptions } from './hooks/useRoom';
 import { playDawnChime, startNightAmbience, stopNightAmbience } from './lib/ambience';
 import { RoleInfoDrawer } from './components/RoleInfoDrawer';
 import { ShareModal } from './components/ShareModal';
@@ -46,7 +46,10 @@ export default function App() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<'CURRENT' | 'ALL'>('ALL');
   const [drawerRoleId, setDrawerRoleId] = useState<RoleId>('werewolf');
-  const [toast, setToast] = useState<string | null>(null);
+  const [drawerDiscreet, setDrawerDiscreet] = useState(false);
+  const [toast, setToast] = useState<{ text: string; error: boolean } | null>(null);
+  // Only a device that just pressed Host may create a room; resumes and links always join.
+  const [joinOptions, setJoinOptions] = useState<JoinOptions>({ intent: 'join' });
   const [displaySeconds, setDisplaySeconds] = useState(240);
 
   const initialRoomFromUrl = parseRoomFromPath();
@@ -63,10 +66,31 @@ export default function App() {
     sendSeatAssign,
     sendSeatDeny,
     recoverHost,
-  } = useRoom(
-    roomCode,
-    playerName
-  );
+    sendPeeked,
+  } = useRoom(roomCode, playerName, joinOptions);
+
+  // A request for a seat arrives while the GM's thumb is on the bottom bar: buzz so it isn't missed.
+  const seatRequestCount = state?.gmState?.seatRequests.length ?? 0;
+  const lastSeatRequests = useRef(0);
+  useEffect(() => {
+    if (seatRequestCount > lastSeatRequests.current && navigator.vibrate) {
+      try {
+        navigator.vibrate([40, 60, 40]);
+      } catch {
+        // Ignore vibrate errors
+      }
+    }
+    lastSeatRequests.current = seatRequestCount;
+  }, [seatRequestCount]);
+
+  // The role guide may show a player's own role: never leave it open behind a locked phone.
+  useEffect(() => {
+    const onVis = () => {
+      if (document.hidden) setDrawerOpen(false);
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
 
   // Sync live countdown clock against server endsAtMs
   useEffect(() => {
@@ -92,15 +116,16 @@ export default function App() {
 
   useEffect(() => {
     if (errorMsg) {
-      showToast(errorMsg);
+      showToast(errorMsg, true);
       clearError();
     }
   }, [errorMsg, clearError]);
 
-  const showToast = (msg: string) => {
-    setToast(msg);
+  /** Notices fade; errors stay until dismissed, because in a dim room nobody reads 3 seconds of text. */
+  const showToast = (msg: string, error = false) => {
+    setToast({ text: msg, error });
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), 3200);
+    if (!error) toastTimer.current = window.setTimeout(() => setToast(null), 3200);
   };
 
   const leaveRoom = () => {
@@ -109,8 +134,9 @@ export default function App() {
     setPlayerName(null);
   };
 
-  const handleEnterRoom = (code: string, name: string) => {
+  const handleEnterRoom = (code: string, name: string, options: JoinOptions) => {
     window.history.pushState({}, '', `/room/${code}`);
+    setJoinOptions(options);
     setRoomCode(code);
     setPlayerName(name);
   };
@@ -121,16 +147,15 @@ export default function App() {
     navigator.clipboard?.writeText(url).then(() => showToast(`Copied invite link (${roomCode})`));
   };
 
-  const openRoleInfo = (roleId?: RoleId) => {
+  /** With no role, open the full list: the header button must never put a player's own card on screen. */
+  const openRoleInfo = (roleId?: RoleId, discreet = false) => {
     if (roleId) {
       setDrawerRoleId(roleId);
-      setDrawerTab('CURRENT');
-    } else if (state?.playerView?.me?.role && state.phase !== 'LOBBY') {
-      setDrawerRoleId(state.playerView.me.role);
       setDrawerTab('CURRENT');
     } else {
       setDrawerTab('ALL');
     }
+    setDrawerDiscreet(discreet);
     setDrawerOpen(true);
   };
 
@@ -149,9 +174,7 @@ export default function App() {
       <header className="sticky top-0 z-30 bg-obsidian border-b border-hairline">
         <div className="max-w-5xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-slateink border border-amberlamp/40 flex items-center justify-center shrink-0">
-              <Moon className="w-4 h-4 text-amberlamp" />
-            </div>
+            <Moon aria-hidden="true" className="w-5 h-5 text-amberlamp shrink-0" />
             <span className="font-serif text-base sm:text-lg font-semibold truncate">
               Miller's Hollow
             </span>
@@ -186,11 +209,11 @@ export default function App() {
             <button
               type="button"
               onClick={() => openRoleInfo()}
-              aria-label="Open Role Grimoire"
+              aria-label="Open the role guide"
               className="h-10 min-w-10 px-2.5 justify-center rounded-lg bg-slateink border border-amberlamp/40 hover:bg-amberlamp/15 text-amberlamp flex items-center gap-1.5 text-xs font-medium transition"
             >
               <Info className="w-4 h-4" />
-              <span className="hidden sm:inline">Roles</span>
+              <span>Roles</span>
             </button>
           </div>
         </div>
@@ -260,15 +283,18 @@ export default function App() {
                 onGmAction={sendGmAction}
                 onUndo={sendUndo}
                 onTimerControl={sendTimerControl}
+                seatRequestCount={seatRequestCount}
               />
             ) : (
               <PlayerView
                 state={state}
                 displaySeconds={displaySeconds}
-                onExplainRole={(id) => openRoleInfo(id)}
+                onExplainRole={(id) => openRoleInfo(id, true)}
+                onPeeked={sendPeeked}
               />
             )}
-            {state.isHostView && state.gmState?.recoveryCode && (
+            {/* Shown where the GM sets up; in play it lives behind a key button in the console. */}
+            {state.isHostView && state.phase === 'LOBBY' && state.gmState?.recoveryCode && (
               <GmRecoveryCode code={state.gmState.recoveryCode} />
             )}
           </>
@@ -282,6 +308,7 @@ export default function App() {
         onSelectRole={setDrawerRoleId}
         onChangeTab={setDrawerTab}
         onClose={() => setDrawerOpen(false)}
+        discreet={drawerDiscreet}
       />
 
       {roomCode && (
@@ -303,10 +330,26 @@ export default function App() {
         </div>
       )}
 
-      <div aria-live="polite" role="status" className="fixed bottom-24 sm:bottom-5 left-1/2 -translate-x-1/2 z-50">
+      <div
+        aria-live="polite"
+        role="status"
+        className="fixed bottom-24 sm:bottom-5 inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 z-50 flex justify-center pointer-events-none"
+      >
         {toast && (
-          <div className="px-4 py-2.5 rounded-xl bg-slateink border border-amberlamp/50 text-parchment text-xs font-medium shadow-[0_8px_24px_rgba(0,0,0,0.5)] whitespace-nowrap">
-            {toast}
+          <div
+            className={`pointer-events-auto max-w-sm w-full sm:w-auto pl-4 pr-1.5 py-1.5 rounded-xl bg-slateink border text-parchment text-sm shadow-[0_8px_24px_rgba(0,0,0,0.5)] flex items-center gap-3 ${
+              toast.error ? 'border-crimson/60' : 'border-amberlamp/50'
+            }`}
+          >
+            <span className="flex-1 py-1">{toast.text}</span>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              aria-label="Dismiss"
+              className="w-9 h-9 rounded-lg flex items-center justify-center text-ash hover:text-parchment shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         )}
       </div>

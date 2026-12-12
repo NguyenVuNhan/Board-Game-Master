@@ -10,6 +10,8 @@ export interface RoleDefinition {
   weight: number;
   img: string;
   summary: string;
+  /** One line that fits under the name on the role card. */
+  cardLine: string;
   winCondition: string;
   tip: string;
   script: string;
@@ -20,6 +22,7 @@ export const CARD_BACK_IMG = '/cards/card-back.webp';
 export const ROLES: Record<RoleId, RoleDefinition> = {
   werewolf: {
     id: 'werewolf',
+    cardLine: 'Hunt with your pack at night. Blend in by day.',
     name: 'Werewolf',
     team: 'WEREWOLF',
     teamLabel: 'Werewolf Pack',
@@ -36,6 +39,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
   },
   seer: {
     id: 'seer',
+    cardLine: 'Each night, learn one player’s true card.',
     name: 'Seer',
     team: 'VILLAGER',
     teamLabel: 'Village',
@@ -51,6 +55,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
   },
   witch: {
     id: 'witch',
+    cardLine: 'One potion to save, one to kill. Each works once.',
     name: 'Witch',
     team: 'VILLAGER',
     teamLabel: 'Village',
@@ -67,6 +72,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
   },
   hunter: {
     id: 'hunter',
+    cardLine: 'When you die, you take one player with you.',
     name: 'Hunter',
     team: 'VILLAGER',
     teamLabel: 'Village',
@@ -83,6 +89,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
   },
   cupid: {
     id: 'cupid',
+    cardLine: 'On the first night, bind two Lovers for life.',
     name: 'Cupid',
     team: 'VILLAGER',
     teamLabel: 'Village',
@@ -98,6 +105,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
   },
   little_girl: {
     id: 'little_girl',
+    cardLine: 'Peek while the wolves hunt. Get caught and you die.',
     name: 'Little Girl',
     team: 'VILLAGER',
     teamLabel: 'Village',
@@ -114,6 +122,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
   },
   thief: {
     id: 'thief',
+    cardLine: 'On the first night, you may trade for a spare card.',
     name: 'Thief',
     team: 'VILLAGER',
     teamLabel: 'Neutral / Village',
@@ -130,6 +139,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
   },
   villager: {
     id: 'villager',
+    cardLine: 'No powers. Win with your wits and your vote.',
     name: 'Simple Villager',
     team: 'VILLAGER',
     teamLabel: 'Village',

@@ -24,7 +24,16 @@ export interface JoinRefusalInfo {
   detail?: string;
 }
 
-export function useRoom(roomCode: string | null, playerName: string | null) {
+export interface JoinOptions {
+  /** 'create' only when this device just pressed Host; everything else joins an existing room. */
+  intent: 'create' | 'join';
+  /** Set when the GM reclaims their seat from the home screen. */
+  recoveryCode?: string;
+}
+
+export function useRoom(roomCode: string | null, playerName: string | null, options: JoinOptions) {
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
   const [state, setState] = useState<ProjectedRoomState | null>(null);
   const [status, setStatus] = useState<'idle' | 'connecting' | 'connected' | 'reconnecting' | 'error'>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -62,11 +71,14 @@ export function useRoom(roomCode: string | null, playerName: string | null) {
 
     socket.addEventListener('open', () => {
       setStatus('connected');
-      const joinMsg: ClientMsg = {
-        type: 'JOIN',
-        name: playerName,
-        reconnectToken: readSaved()?.reconnectToken,
-      };
+      const saved = readSaved();
+      const { intent, recoveryCode } = optionsRef.current;
+      // A saved seat always wins; a recovery code is only spent when there is nothing to resume.
+      const joinMsg: ClientMsg = saved
+        ? { type: 'JOIN', name: playerName, reconnectToken: saved.reconnectToken, intent: 'join' }
+        : recoveryCode
+        ? { type: 'JOIN', name: playerName, recoveryCode }
+        : { type: 'JOIN', name: playerName, intent };
       socket.send(JSON.stringify(joinMsg));
     });
 
@@ -109,11 +121,12 @@ export function useRoom(roomCode: string | null, playerName: string | null) {
             }
             setJoinError({ code: msg.code, message: msg.message });
           } else if (msg.code === 'RECOVERY_FAILED') {
-            setJoinError((prev) => ({
-              code: prev?.code ?? 'SEAT_REQUESTED',
-              message: prev?.message ?? '',
-              detail: msg.message,
-            }));
+            // On the waiting screen the error sits under the code field; anywhere else it is the screen.
+            setJoinError((prev) =>
+              prev?.code === 'SEAT_REQUESTED'
+                ? { ...prev, detail: msg.message }
+                : { code: 'RECOVERY_FAILED', message: msg.message }
+            );
           } else if (hasStateRef.current) {
             setErrorMsg(msg.message);
           } else {
@@ -166,6 +179,8 @@ export function useRoom(roomCode: string | null, playerName: string | null) {
     [send, playerName]
   );
 
+  const sendPeeked = useCallback(() => send({ type: 'PEEKED' }), [send]);
+
   const sendSeatAssign = useCallback(
     (requestId: string, playerId: string) => send({ type: 'SEAT_ASSIGN', requestId, playerId }),
     [send]
@@ -190,5 +205,6 @@ export function useRoom(roomCode: string | null, playerName: string | null) {
     sendSeatAssign,
     sendSeatDeny,
     recoverHost,
+    sendPeeked,
   };
 }
