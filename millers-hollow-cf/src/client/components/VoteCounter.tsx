@@ -1,0 +1,160 @@
+import { useState } from 'react';
+import { Crown, Minus, Plus, RotateCcw } from 'lucide-react';
+import type { Player } from '../../shared/types';
+
+interface VoteCounterProps {
+  /** Living players: each can receive votes and each casts one. */
+  players: Player[];
+  onLynch: (player: Player) => void;
+  onNobodyOut: () => void;
+}
+
+/**
+ * A tally for the show of hands. The Captain's vote counts double, so it is entered apart:
+ * count everyone else's hands, then tap the crown on whoever the Captain chose.
+ */
+export function VoteCounter({ players, onLynch, onNobodyOut }: VoteCounterProps) {
+  const [votes, setVotes] = useState<Record<string, number>>({});
+  const [captainPick, setCaptainPick] = useState<string | null>(null);
+  const captain = players.find((p) => p.isCaptain) ?? null;
+  const handsAvailable = players.length - (captain ? 1 : 0);
+
+  const tally = (id: string) => (votes[id] ?? 0) + (captainPick === id ? 2 : 0);
+  const handsCounted = players.reduce((n, p) => n + (votes[p.id] ?? 0), 0);
+  const bump = (id: string, by: number) =>
+    setVotes((v) => {
+      const now = Math.max(0, (v[id] ?? 0) + by);
+      // Nobody can raise more hands than there are voters.
+      if (by > 0 && handsCounted >= handsAvailable) return v;
+      return { ...v, [id]: now };
+    });
+
+  const top = Math.max(0, ...players.map((p) => tally(p.id)));
+  const leaders = top > 0 ? players.filter((p) => tally(p.id) === top) : [];
+  const reset = () => {
+    setVotes({});
+    setCaptainPick(null);
+  };
+
+  return (
+    <section aria-labelledby="vote-heading" className="bg-slateink border border-hairline rounded-2xl p-4 space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="vote-heading" className="font-serif text-lg font-semibold text-parchment">
+          Count the vote
+        </h2>
+        <button
+          type="button"
+          onClick={reset}
+          disabled={handsCounted === 0 && !captainPick}
+          className="h-9 px-2.5 rounded-lg text-sm text-ash hover:text-parchment disabled:opacity-40 flex items-center gap-1.5"
+        >
+          <RotateCcw aria-hidden="true" className="w-3.5 h-3.5" />
+          Clear
+        </button>
+      </div>
+      <p className="text-sm text-ash">
+        {captain
+          ? `Count every raised hand except ${captain.name}'s, then tap the crown on the Captain's choice: it counts twice.`
+          : 'Ask who votes for whom and count the raised hands.'}
+      </p>
+
+      <ul className="divide-y divide-hairline">
+        {players.map((p) => {
+          const n = tally(p.id);
+          const leading = n > 0 && n === top;
+          return (
+            <li key={p.id} className="flex items-center justify-between gap-2 py-1.5">
+              <span className={`text-sm truncate ${leading ? 'text-crimson-ink font-semibold' : 'text-parchment'}`}>
+                {p.name}
+              </span>
+              <div className="flex items-center gap-1 shrink-0">
+                {captain && (
+                  <button
+                    type="button"
+                    aria-pressed={captainPick === p.id}
+                    aria-label={`${captain.name} votes for ${p.name}`}
+                    onClick={() => setCaptainPick((c) => (c === p.id ? null : p.id))}
+                    className={`w-10 h-10 rounded-lg border flex items-center justify-center ${
+                      captainPick === p.id
+                        ? 'bg-amberlamp text-obsidian border-amberlamp'
+                        : 'bg-obsidian border-hairline text-ash hover:text-amberlamp'
+                    }`}
+                  >
+                    <Crown className="w-4 h-4" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-label={`One vote fewer for ${p.name}`}
+                  disabled={!votes[p.id]}
+                  onClick={() => bump(p.id, -1)}
+                  className="w-10 h-10 rounded-lg bg-obsidian border border-hairline text-parchment flex items-center justify-center disabled:text-ash disabled:cursor-not-allowed"
+                >
+                  <Minus className="w-4 h-4" />
+                </button>
+                <span
+                  aria-label={`${p.name}: ${n} ${n === 1 ? 'vote' : 'votes'}`}
+                  className="w-8 text-center font-mono font-semibold text-parchment tabular-nums"
+                >
+                  {n}
+                </span>
+                <button
+                  type="button"
+                  aria-label={`One vote more for ${p.name}`}
+                  disabled={handsCounted >= handsAvailable}
+                  onClick={() => bump(p.id, 1)}
+                  className="w-10 h-10 rounded-lg bg-obsidian border border-hairline text-parchment flex items-center justify-center disabled:text-ash disabled:cursor-not-allowed"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div aria-live="polite" className="pt-1 space-y-2">
+        <p className="text-sm text-ash tabular-nums">
+          {handsCounted} of {handsAvailable} hands counted
+          {captain && (captainPick ? ' · Captain voted' : ' · Captain not yet')}
+        </p>
+        {leaders.length === 1 && (
+          <button
+            type="button"
+            onClick={() => onLynch(leaders[0])}
+            className="w-full h-11 rounded-xl bg-crimson-deep text-parchment text-sm font-semibold"
+          >
+            {leaders[0].name} has the most votes: Lynch
+          </button>
+        )}
+        {leaders.length > 1 && (
+          <div className="space-y-2">
+            <p className="text-sm text-amberlamp">
+              Tie between {leaders.map((p) => p.name).join(' and ')}. By the base rules nobody is out. If your table lets
+              the Captain break ties, lynch their choice.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={onNobodyOut}
+                className="h-10 px-3 rounded-lg bg-obsidian border border-hairline text-sm text-parchment"
+              >
+                Nobody is out
+              </button>
+              {leaders.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => onLynch(p)}
+                  className="h-10 px-3 rounded-lg bg-obsidian border border-crimson/40 text-sm text-crimson-ink"
+                >
+                  Lynch {p.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

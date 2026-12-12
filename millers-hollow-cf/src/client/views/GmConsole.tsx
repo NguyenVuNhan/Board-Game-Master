@@ -24,6 +24,7 @@ import { wolvesHaveParity } from '../../shared/engine';
 import { ROLES } from '../../shared/roles';
 import type { GmAction, NightStep, Player, ProjectedRoomState, RoleId } from '../../shared/types';
 import { GmRecoveryCode } from '../components/GmRecoveryCode';
+import { VoteCounter } from '../components/VoteCounter';
 import { canNarrate, narrate, NARRATE_KEY, stopNarration } from '../lib/narrator';
 
 interface GmConsoleProps {
@@ -228,6 +229,23 @@ export function GmConsole({
     onGmAction(pending.action);
     setPending(null);
   };
+
+  const askLynch = (p: Player) =>
+    setPending({
+      title: `Lynch ${p.name}?`,
+      detail: `${p.name}'s card is revealed to everyone. Undo rewinds the game, not what people saw.`,
+      confirmLabel: `Lynch ${p.name}`,
+      tone: 'crimson',
+      action: { type: 'LYNCH_PLAYER', playerId: p.id },
+    });
+  const askNobodyOut = () =>
+    setPending({
+      title: 'End the day with nobody out?',
+      detail: `The vote is a tie. Night ${state.round + 1} begins.`,
+      confirmLabel: `Go to Night ${state.round + 1}`,
+      tone: 'amber',
+      action: { type: 'SKIP_VOTE_TO_NIGHT' },
+    });
 
   const nextStep = () => {
     if (!isLastStep) {
@@ -838,9 +856,20 @@ export function GmConsole({
               </button>
             </div>
           ) : (
-            <p className="text-sm text-ash">Let the village debate, then tap Lynch on the player voted out.</p>
+            <p className="text-sm text-ash">
+              Let the village debate, then count the vote below or tap Lynch on the player voted out.
+            </p>
           )}
         </section>
+      )}
+
+      {state.phase === 'DAY_DEBATE' && !electing && (
+        <VoteCounter
+          key={state.round}
+          players={players.filter((p) => p.alive)}
+          onLynch={askLynch}
+          onNobodyOut={askNobodyOut}
+        />
       )}
 
       {/* Player grid */}
@@ -1047,15 +1076,7 @@ export function GmConsole({
                   {state.phase === 'DAY_DEBATE' && !electing && (
                     <button
                       type="button"
-                      onClick={() =>
-                        setPending({
-                          title: `Lynch ${p.name}?`,
-                          detail: `${p.name}'s card is revealed to everyone. Undo rewinds the game, not what people saw.`,
-                          confirmLabel: `Lynch ${p.name}`,
-                          tone: 'crimson',
-                          action: { type: 'LYNCH_PLAYER', playerId: p.id },
-                        })
-                      }
+                      onClick={() => askLynch(p)}
                       className={`${chip} bg-obsidian border-crimson/40 hover:bg-crimson/10 text-crimson-ink`}
                     >
                       Lynch
@@ -1072,15 +1093,7 @@ export function GmConsole({
         <div className="flex justify-center">
           <button
             type="button"
-            onClick={() =>
-              setPending({
-                title: 'End the day with nobody out?',
-                detail: `The vote is a tie. Night ${state.round + 1} begins.`,
-                confirmLabel: `Go to Night ${state.round + 1}`,
-                tone: 'amber',
-                action: { type: 'SKIP_VOTE_TO_NIGHT' },
-              })
-            }
+            onClick={askNobodyOut}
             className="h-11 px-4 rounded-lg text-sm font-medium text-ash hover:text-parchment flex items-center gap-1.5"
           >
             <Moon className="w-4 h-4 text-amberlamp" />
