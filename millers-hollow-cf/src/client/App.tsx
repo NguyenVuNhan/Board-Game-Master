@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Copy, Info, Moon, Volume2, VolumeX, WifiOff, X } from 'lucide-react';
 import type { RoleId } from '../shared/types';
 import { pendingKey, useRoom, type JoinOptions } from './hooks/useRoom';
+import { useWakeLock } from './hooks/useWakeLock';
 import { playDawnChime, startNightAmbience, stopNightAmbience } from './lib/ambience';
 import { RoleInfoDrawer } from './components/RoleInfoDrawer';
 import { ShareModal } from './components/ShareModal';
@@ -68,6 +69,10 @@ export default function App() {
     recoverHost,
     sendPeeked,
   } = useRoom(roomCode, playerName, joinOptions);
+
+  // The GM's phone runs the whole game: don't let it lock mid-night while they read a script.
+  const gameRunning = Boolean(state) && state!.phase !== 'LOBBY' && state!.phase !== 'GAME_OVER';
+  useWakeLock(Boolean(state?.isHostView) && gameRunning);
 
   // A request for a seat arrives while the GM's thumb is on the bottom bar: buzz so it isn't missed.
   const seatRequestCount = state?.gmState?.seatRequests.length ?? 0;
