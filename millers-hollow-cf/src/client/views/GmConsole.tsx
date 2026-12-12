@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
@@ -15,6 +15,8 @@ import {
   Sun,
   Timer,
   Undo2,
+  Volume2,
+  VolumeX,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -22,6 +24,7 @@ import { wolvesHaveParity } from '../../shared/engine';
 import { ROLES } from '../../shared/roles';
 import type { GmAction, NightStep, Player, ProjectedRoomState, RoleId } from '../../shared/types';
 import { GmRecoveryCode } from '../components/GmRecoveryCode';
+import { canNarrate, narrate, NARRATE_KEY, stopNarration } from '../lib/narrator';
 
 interface GmConsoleProps {
   state: ProjectedRoomState;
@@ -64,16 +67,17 @@ function stepInfo(step: NightStep, witchPotions: { healUsed: boolean; poisonUsed
       script:
         'I will touch the two Lovers on the shoulder. Lovers, open your eyes and look at each other. If one of you dies, the other dies of grief.',
       closer: 'Lovers, close your eyes.',
+      note: null as string | null,
     };
   }
   const role = ROLES[step];
-  let script = role.script;
+  // The call itself never changes, so the table can't count the Witch's potions by ear; the note is for the GM only.
+  let note: string | null = null;
   if (step === 'witch') {
     const { healUsed, poisonUsed } = witchPotions;
-    // Read the same call either way, so the table can't count the Witch's potions by ear.
-    if (healUsed && poisonUsed) script = `${role.script} (Both potions are used: pause as if she were choosing.)`;
-    else if (healUsed) script = `${role.script} (Only the poison is left.)`;
-    else if (poisonUsed) script = `${role.script} (Only the heal is left.)`;
+    if (healUsed && poisonUsed) note = 'Both potions are used: pause as if she were choosing.';
+    else if (healUsed) note = 'Only the poison is left.';
+    else if (poisonUsed) note = 'Only the heal is left.';
   }
   const closer =
     step === 'werewolf'
@@ -81,8 +85,11 @@ function stepInfo(step: NightStep, witchPotions: { healUsed: boolean; poisonUsed
       : step === 'cupid'
         ? 'Cupid, close your eyes.'
         : `${role.name}, close your eyes.`;
-  return { name: role.name, img: role.img, script, closer };
+  return { name: role.name, img: role.img, script: role.script, closer, note };
 }
+
+const NIGHT_OPENER = "Night falls on Miller's Hollow. Everyone, close your eyes.";
+const DAWN_OPENER = "The sun rises over Miller's Hollow. Everyone, open your eyes.";
 
 const chip = 'h-10 px-3 rounded-lg text-sm font-medium border transition flex items-center gap-1.5';
 
@@ -152,6 +159,7 @@ export function GmConsole({
   const [pending, setPending] = useState<PendingConfirm | null>(null);
   const [showRecovery, setShowRecovery] = useState(false);
   const [shown, setShown] = useState<ShownCard | null>(null);
+  const [narrating, setNarrating] = useState(() => canNarrate() && localStorage.getItem(NARRATE_KEY) === '1');
   const gm = state.gmState!;
   const currentNightRole: NightStep | null =
     state.phase === 'NIGHT' ? (gm.nightQueue[gm.nightStepIndex] ?? null) : null;
@@ -169,6 +177,42 @@ export function GmConsole({
   const offlineCount = players.filter((p) => !p.connected).length;
   const fromVote = state.chainOrigin === 'DAY';
   const pn = gm.pendingNight;
+
+  // Narration: each time the night moves on, close the last role's eyes and call the next one.
+  const speakKey =
+    state.phase === 'NIGHT'
+      ? `night-${state.round}-${gm.nightStepIndex}`
+      : state.phase === 'DAY_DEBATE' || (state.phase === 'DAWN_RESOLVE' && !fromVote)
+        ? `day-${state.round}`
+        : null;
+  const spokenKey = useRef<string | null>(speakKey);
+  const linesFor = (key: string, withCloser: boolean) => {
+    const q = gm.nightQueue;
+    if (key.startsWith('day-')) {
+      const last = q[q.length - 1];
+      return [...(withCloser && last ? [stepInfo(last, gm.witchPotions).closer] : []), DAWN_OPENER];
+    }
+    const i = gm.nightStepIndex;
+    const step = q[i];
+    if (!step) return [];
+    const before = i === 0 ? [NIGHT_OPENER] : withCloser ? [stepInfo(q[i - 1], gm.witchPotions).closer] : [];
+    return [...before, stepInfo(step, gm.witchPotions).script];
+  };
+  useEffect(() => {
+    if (spokenKey.current === speakKey) return;
+    spokenKey.current = speakKey;
+    if (narrating && speakKey) narrate(linesFor(speakKey, true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [speakKey, narrating]);
+  useEffect(() => () => stopNarration(), []);
+  const toggleNarration = () => {
+    const next = !narrating;
+    setNarrating(next);
+    localStorage.setItem(NARRATE_KEY, next ? '1' : '0');
+    if (next) narrate(speakKey ? linesFor(speakKey, false) : ['Narration is on.']);
+    else stopNarration();
+  };
+
   const isLastStep = gm.nightStepIndex === gm.nightQueue.length - 1;
   // A dead role's step is a bluff call: read it, pause, and offer no buttons.
   const stepDead =
@@ -303,6 +347,25 @@ export function GmConsole({
                   1:00
                 </button>
               </div>
+            )}
+            {canNarrate() && (
+              <button
+                type="button"
+                aria-pressed={narrating}
+                onClick={toggleNarration}
+                className={`h-10 px-3 rounded-lg border text-sm flex items-center gap-1.5 transition ${
+                  narrating
+                    ? 'bg-amberlamp/15 border-amberlamp/60 text-amberlamp'
+                    : 'bg-obsidian border-hairline text-parchment hover:border-amberlamp/50'
+                }`}
+              >
+                {narrating ? (
+                  <Volume2 aria-hidden="true" className="w-3.5 h-3.5" />
+                ) : (
+                  <VolumeX aria-hidden="true" className="w-3.5 h-3.5" />
+                )}
+                Narrate
+              </button>
             )}
             <button
               type="button"
@@ -485,7 +548,20 @@ export function GmConsole({
                     </p>
                   )}
                   <p className="text-base text-parchment/90 italic mt-2 leading-relaxed">“{role.script}”</p>
-                  <p className="text-sm text-ash italic mt-1.5">Then: “{role.closer}”</p>
+                  {role.note && <p className="text-sm text-amberlamp mt-1.5">{role.note}</p>}
+                  <div className="flex items-center justify-between gap-2 mt-1.5">
+                    <p className="text-sm text-ash italic">Then: “{role.closer}”</p>
+                    {narrating && speakKey && (
+                      <button
+                        type="button"
+                        onClick={() => narrate(linesFor(speakKey, false))}
+                        className="h-9 px-2.5 rounded-lg text-sm text-amberlamp hover:bg-amberlamp/10 flex items-center gap-1.5 shrink-0"
+                      >
+                        <Volume2 aria-hidden="true" className="w-3.5 h-3.5" />
+                        Read again
+                      </button>
+                    )}
+                  </div>
                   {currentNightRole === 'lovers' && lovers.length < 2 && (
                     <p className="text-sm text-amberlamp mt-1.5">
                       Cupid did not link two Lovers. Go back with Undo, or read the call and move on.
