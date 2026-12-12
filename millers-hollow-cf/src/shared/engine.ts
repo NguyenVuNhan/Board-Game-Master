@@ -58,7 +58,7 @@ export function fisherYates<T>(items: T[], rng: () => number = Math.random): T[]
   return arr;
 }
 
-export function buildNightQueue(players: Player[], round: number, powersLost = false): NightStep[] {
+export function buildNightQueue(players: Player[], round: number, powersLost = false, packLost = false): NightStep[] {
   const order = round === 1 ? NIGHT_1_ORDER : NIGHT_N_ORDER;
   const presentRoles = new Set(players.map((p) => p.role));
   // The pack wakes as long as anyone hunts with it, whatever their card.
@@ -68,6 +68,9 @@ export function buildNightQueue(players: Player[], round: number, powersLost = f
     if (!presentRoles.has(r)) continue;
     // Once the village has killed its Elder, its powers are gone and those roles are no longer called.
     if (powersLost && VILLAGE_POWERS.includes(r)) continue;
+    // The White Werewolf hunts alone only on even nights; the Big Bad Wolf only while the pack is whole.
+    if (r === 'white_werewolf' && round % 2 !== 0) continue;
+    if (r === 'big_bad_wolf' && packLost) continue;
     queue.push(r);
     // Right after Cupid, the two Lovers open their eyes to learn who they are bound to.
     if (r === 'cupid') queue.push('lovers');
@@ -91,6 +94,8 @@ function notTonight(state: RoomState, role: RoleId): string | null {
 /** True once the pack can no longer be outvoted: living wolves equal or outnumber everyone else. */
 export function wolvesHaveParity(state: Pick<RoomState, 'players'>) {
   const alive = state.players.filter((p) => p.alive && !p.isHost);
+  // A living White Werewolf still plays for themself: the pack can't be handed the win yet.
+  if (alive.some((p) => p.role === 'white_werewolf')) return false;
   const wolves = alive.filter((p) => isWolf(p)).length;
   return wolves > 0 && wolves >= alive.length - wolves;
 }
@@ -118,6 +123,14 @@ export function evaluateWinner(state: RoomState): RoomState['winner'] {
       };
     }
   }
+  const white = alive.find((p) => p.role === 'white_werewolf');
+  if (white && alive.length === 1) {
+    return {
+      team: 'WHITE_WEREWOLF',
+      title: 'The White Werewolf Stands Alone',
+      reason: `${white.name} betrayed the pack and outlived everyone in Miller’s Hollow.`,
+    };
+  }
   if (wolves.length === 0) {
     return {
       team: 'VILLAGER',
@@ -125,6 +138,8 @@ export function evaluateWinner(state: RoomState): RoomState['winner'] {
       reason: 'All Werewolves have been banished from Miller’s Hollow.',
     };
   }
+  // Only villagers gone, but the White Werewolf is still among the wolves: the betrayal plays out.
+  if (nonWolves.length === 0 && white) return null;
   if (nonWolves.length === 0) {
     return {
       team: 'WEREWOLF',
@@ -158,6 +173,8 @@ function eliminatePlayers(state: RoomState, initialVictims: Victim[]): Array<{ p
       phase: state.phase === 'DAWN_RESOLVE' && state.chainOrigin === 'DAY' ? 'DAY' : state.phase,
       text: `${p.name} (${ROLES[p.role].name}) died — ${item.cause}.`,
     });
+
+    if (isWolf(p)) state.packLost = true;
 
     if (p.id === state.wildChildModelId) {
       const child = state.players.find((c) => c.role === 'wild_child' && c.alive && !c.wolfSide);
@@ -210,7 +227,7 @@ function enterDayDebate(state: RoomState) {
 function advanceToNextNight(state: RoomState) {
   state.round += 1;
   state.phase = 'NIGHT';
-  state.nightQueue = buildNightQueue(state.players, state.round, state.powersLost);
+  state.nightQueue = buildNightQueue(state.players, state.round, state.powersLost, state.packLost);
   state.nightStepIndex = 0;
   state.pendingNight = freshPendingNight();
   state.dawnSummary = [];
@@ -304,6 +321,7 @@ export function applyGmAction(
       delete state.powersLost;
       delete state.wildChildModelId;
       delete state.infectUsed;
+      delete state.packLost;
       state.captainSettled = false;
       state.nightQueue = buildNightQueue(
         state.players.filter((p) => !p.isHost),
@@ -355,6 +373,7 @@ export function applyGmAction(
       delete state.powersLost;
       delete state.wildChildModelId;
       delete state.infectUsed;
+      delete state.packLost;
       state.spareCards = [];
       state.nightQueue = [];
       state.nightStepIndex = 0;
@@ -509,6 +528,42 @@ export function applyGmAction(
       return { nextState: state };
     }
 
+    case 'BIG_BAD_TARGET': {
+      const blocked = notTonight(state, 'big_bad_wolf');
+      if (blocked) return { nextState: prevState, error: blocked };
+      if (state.packLost)
+        return { nextState: prevState, error: 'A wolf has died: the Big Bad Wolf no longer hunts alone.' };
+      if (action.playerId === null) {
+        state.pendingNight.bigBadTargetId = null;
+        return { nextState: state };
+      }
+      const prey = getPlayer(state, action.playerId);
+      if (!prey || !prey.alive || prey.isHost || isWolf(prey))
+        return { nextState: prevState, error: 'Pick a living villager.' };
+      if (prey.id === state.pendingNight.wolfTargetId) {
+        return { nextState: prevState, error: 'The pack already chose that player. Pick a second victim.' };
+      }
+      state.pendingNight.bigBadTargetId = prey.id;
+      return { nextState: state };
+    }
+
+    case 'WHITE_WOLF_TARGET': {
+      const blocked = notTonight(state, 'white_werewolf');
+      if (blocked) return { nextState: prevState, error: blocked };
+      if (state.round % 2 !== 0)
+        return { nextState: prevState, error: 'The White Werewolf only hunts alone on even nights.' };
+      if (action.playerId === null) {
+        state.pendingNight.whiteTargetId = null;
+        return { nextState: state };
+      }
+      const prey = getPlayer(state, action.playerId);
+      if (!prey || !prey.alive || prey.isHost || !isWolf(prey) || prey.role === 'white_werewolf') {
+        return { nextState: prevState, error: 'The White Werewolf can only turn on another Werewolf.' };
+      }
+      state.pendingNight.whiteTargetId = prey.id;
+      return { nextState: state };
+    }
+
     case 'DEFENDER_PROTECT': {
       const blocked = notTonight(state, 'defender');
       if (blocked) return { nextState: prevState, error: blocked };
@@ -545,6 +600,24 @@ export function applyGmAction(
         };
       }
 
+      if (currentRole === 'big_bad_wolf' && state.pendingNight.bigBadTargetId) {
+        const prey = getPlayer(state, state.pendingNight.bigBadTargetId);
+        if (prey)
+          state.chronicle.push({
+            round: state.round,
+            phase: 'NIGHT',
+            text: `The Big Bad Wolf chose ${prey.name} as a second victim.`,
+          });
+      }
+      if (currentRole === 'white_werewolf' && state.pendingNight.whiteTargetId) {
+        const prey = getPlayer(state, state.pendingNight.whiteTargetId);
+        if (prey)
+          state.chronicle.push({
+            round: state.round,
+            phase: 'NIGHT',
+            text: `The White Werewolf turned on ${prey.name}.`,
+          });
+      }
       if (currentRole === 'wolf_hound') {
         const hound = state.players.find((p) => !p.isHost && p.role === 'wolf_hound');
         if (hound) {
@@ -658,6 +731,33 @@ export function applyGmAction(
           id: pn.wolfTargetId,
           cause: pn.littleGirlCaught ? 'caught peeking at the Werewolves' : 'devoured by Werewolves',
         });
+      }
+
+      // The lone wolves' kills: the Defender's shield holds against them too.
+      const lone: Array<{ id: string | null | undefined; cause: string; who: string }> = [
+        { id: pn.bigBadTargetId, cause: 'devoured by the Big Bad Wolf', who: 'the Big Bad Wolf' },
+        { id: pn.whiteTargetId, cause: 'torn apart by the White Werewolf', who: 'the White Werewolf' },
+      ];
+      for (const k of lone) {
+        if (!k.id) continue;
+        const prey = getPlayer(state, k.id);
+        if (!prey) continue;
+        if (pn.defenderProtectedId === k.id) {
+          state.chronicle.push({
+            round: state.round,
+            phase: 'NIGHT',
+            text: `The Defender's shield turned ${k.who} away from ${prey.name}.`,
+          });
+        } else if (elderShrugs(state, k.id, false)) {
+          state.elderWounded = true;
+          state.chronicle.push({
+            round: state.round,
+            phase: 'NIGHT',
+            text: `${prey.name}, the Elder, survived ${k.who}'s attack.`,
+          });
+        } else {
+          victims.push({ id: k.id, cause: k.cause });
+        }
       }
 
       if (pn.witchPoisonId) {

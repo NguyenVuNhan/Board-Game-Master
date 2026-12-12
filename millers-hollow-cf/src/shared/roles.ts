@@ -275,6 +275,38 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     tip: 'Infect a player the village already trusts. A wolf nobody suspects is worth two.',
     script: 'Accursed Wolf-Father, raise your hand if you infect the victim instead.',
   },
+  big_bad_wolf: {
+    id: 'big_bad_wolf',
+    cardLine: 'Hunt with the pack, then alone for a second kill.',
+    name: 'Big Bad Wolf',
+    team: 'WEREWOLF',
+    teamLabel: 'Werewolf Pack',
+    wakeOrder: 4.2,
+    timing: 'Every Night',
+    weight: -9,
+    img: '/cards/big-bad-wolf.webp',
+    summary:
+      'You hunt with the Werewolves. Then, while no member of the pack has died, you wake again alone and devour a second villager.',
+    winCondition: 'Eliminate all Villagers.',
+    tip: 'Your second kill is the pack’s edge. Keep your packmates alive and it keeps coming.',
+    script: 'Big Bad Wolf, open your eyes and choose a second victim.',
+  },
+  white_werewolf: {
+    id: 'white_werewolf',
+    cardLine: 'Hunt with the pack. Every other night, betray it.',
+    name: 'White Werewolf',
+    team: 'WEREWOLF',
+    teamLabel: 'Alone',
+    wakeOrder: 4.1,
+    timing: 'Every Night, alone every 2nd',
+    weight: -7,
+    img: '/cards/white-werewolf.webp',
+    summary:
+      'The pack thinks you are one of them, and you hunt with it. But every second night you wake alone and may kill one of the Werewolves. You win only if you are the last player standing.',
+    winCondition: 'Be the sole survivor.',
+    tip: 'Let the village thin the pack by day, and finish the wolves yourself by night.',
+    script: 'White Werewolf, open your eyes. You may kill one of the Werewolves, or spare them tonight.',
+  },
   villager: {
     id: 'villager',
     cardLine: 'No powers. Win with your wits and your vote.',
@@ -303,9 +335,11 @@ export const NIGHT_1_ORDER: RoleId[] = [
   'defender',
   'seer',
   'werewolf',
+  'white_werewolf',
+  'big_bad_wolf',
   'witch',
 ];
-export const NIGHT_N_ORDER: RoleId[] = ['defender', 'seer', 'werewolf', 'witch'];
+export const NIGHT_N_ORDER: RoleId[] = ['defender', 'seer', 'werewolf', 'white_werewolf', 'big_bad_wolf', 'witch'];
 
 export const DEFAULT_DECK_CONFIG: DeckConfig = {
   werewolf: 2,
@@ -336,10 +370,12 @@ export const DECK_TOGGLE_ROLE: Record<DeckToggle, RoleId> = {
   wolf_hound: 'wolf_hound',
   wild_child: 'wild_child',
   accursed_wolf_father: 'accursed_wolf_father',
+  big_bad_wolf: 'big_bad_wolf',
+  white_werewolf: 'white_werewolf',
 };
 
 /** Cards that hunt with the pack from the deal. */
-export const WOLF_ROLES: RoleId[] = ['werewolf', 'accursed_wolf_father'];
+export const WOLF_ROLES: RoleId[] = ['werewolf', 'accursed_wolf_father', 'big_bad_wolf', 'white_werewolf'];
 
 /** On the pack: a wolf card, or a villager who joined it (infected, turned, or by choice). */
 export function isWolf(p: { role: RoleId; wolfSide?: boolean }) {
@@ -392,6 +428,8 @@ export function computeDeckAndBalance(playerCount: number, cfg: DeckConfig) {
     'wolf_hound',
     'wild_child',
     'accursed_wolf_father',
+    'big_bad_wolf',
+    'white_werewolf',
   ] as const;
   singles.forEach((r) => {
     if (cfg[r]) cards.push(r);

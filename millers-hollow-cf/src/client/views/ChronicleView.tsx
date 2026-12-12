@@ -54,14 +54,24 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
   const chronicle = state.isHostView ? (state.gmState?.chronicle ?? []) : (state.playerView?.chronicle ?? []);
 
   const won = (c: (typeof cast)[number]) =>
-    winner.team === 'LOVERS' ? c.lover : (c.wolf ? 'WEREWOLF' : 'VILLAGER') === winner.team;
+    winner.team === 'LOVERS'
+      ? c.lover
+      : winner.team === 'WHITE_WEREWOLF'
+        ? c.role === 'white_werewolf'
+        : (c.wolf ? 'WEREWOLF' : 'VILLAGER') === winner.team;
   const me = state.playerView?.me ?? null;
   const myEntry = me ? cast.find((c) => c.id === me.id) : undefined;
 
   const WinIcon =
-    winner.team === 'WEREWOLF' ? PawPrint : winner.team === 'LOVERS' ? Heart : winner.team === 'NOBODY' ? Skull : Sun;
+    winner.team === 'WEREWOLF' || winner.team === 'WHITE_WEREWOLF'
+      ? PawPrint
+      : winner.team === 'LOVERS'
+        ? Heart
+        : winner.team === 'NOBODY'
+          ? Skull
+          : Sun;
   const winTone =
-    winner.team === 'WEREWOLF' || winner.team === 'NOBODY'
+    winner.team === 'WEREWOLF' || winner.team === 'NOBODY' || winner.team === 'WHITE_WEREWOLF'
       ? 'text-crimson-ink'
       : winner.team === 'LOVERS'
         ? 'text-plum-ink'
@@ -74,7 +84,9 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
         ? '/cards/village-victory.webp'
         : winner.team === 'NOBODY'
           ? '/cards/death-card.webp'
-          : null;
+          : winner.team === 'WHITE_WEREWOLF'
+            ? '/cards/white-werewolf.webp'
+            : null;
 
   const sides: Array<{ title: string; members: typeof cast }> = [
     { title: 'The pack', members: cast.filter((c) => c.wolf) },
@@ -168,7 +180,7 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
             <section key={side.title} aria-label={side.title} className="space-y-3 pt-6 border-t border-hairline">
               <div className="flex items-center gap-2.5">
                 <h2 className="font-serif text-xl font-semibold text-parchment">{side.title}</h2>
-                {winner.team !== 'LOVERS' && (
+                {winner.team !== 'LOVERS' && winner.team !== 'WHITE_WEREWOLF' && (
                   <span
                     className={`px-2 py-0.5 rounded text-xs font-semibold ${
                       won(side.members[0]) ? 'bg-sage/20 text-sage-ink' : 'bg-crimson/20 text-crimson-ink'

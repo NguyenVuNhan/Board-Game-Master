@@ -148,6 +148,14 @@ function previewDawn(
   } else if (pn.wolfTargetId) {
     kill(pn.wolfTargetId, pn.littleGirlCaught ? 'caught peeking at the Werewolves' : 'devoured by the Werewolves');
   }
+  for (const [id, cause] of [
+    [pn.bigBadTargetId, 'devoured by the Big Bad Wolf'],
+    [pn.whiteTargetId, 'torn apart by the White Werewolf'],
+  ] as const) {
+    if (!id) continue;
+    if (pn.defenderProtectedId === id) lines.push(`${byId.get(id)?.name ?? 'A victim'} is protected by the Defender.`);
+    else kill(id, cause);
+  }
   kill(pn.witchPoisonId, 'poisoned by the Witch');
   if (lines.length === 0) lines.push('Nobody dies tonight.');
 
@@ -752,6 +760,37 @@ export function GmConsole({
                     </div>
                   )}
 
+                  {(currentNightRole === 'big_bad_wolf' || currentNightRole === 'white_werewolf') && !allDead && (
+                    <div className="mt-3 pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-2 text-sm text-ash">
+                      <p>
+                        {currentNightRole === 'big_bad_wolf' ? 'Second victim: ' : 'Turns on: '}
+                        <strong className="text-crimson-ink">
+                          {getPlayer(
+                            currentNightRole === 'big_bad_wolf'
+                              ? (pn.bigBadTargetId ?? null)
+                              : (pn.whiteTargetId ?? null)
+                          )?.name ??
+                            (currentNightRole === 'big_bad_wolf' ? 'tap Devour on a player below' : 'nobody yet')}
+                        </strong>
+                      </p>
+                      {(currentNightRole === 'big_bad_wolf' ? pn.bigBadTargetId : pn.whiteTargetId) && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onGmAction(
+                              currentNightRole === 'big_bad_wolf'
+                                ? { type: 'BIG_BAD_TARGET', playerId: null }
+                                : { type: 'WHITE_WOLF_TARGET', playerId: null }
+                            )
+                          }
+                          className="h-10 px-3 rounded-lg text-sm font-medium text-ash hover:text-parchment"
+                        >
+                          Nobody tonight
+                        </button>
+                      )}
+                    </div>
+                  )}
+
                   {currentNightRole === 'wild_child' && !allDead && (
                     <p className="mt-3 pt-3 border-t border-hairline text-sm text-ash">
                       Role model:{' '}
@@ -1127,6 +1166,36 @@ export function GmConsole({
                     >
                       {gm.wildChildModelId === p.id && <Check className="w-3.5 h-3.5" />}
                       Role model
+                    </button>
+                  )}
+                  {canAct && currentNightRole === 'big_bad_wolf' && !isWolf(p) && p.id !== pn.wolfTargetId && (
+                    <button
+                      type="button"
+                      aria-pressed={pn.bigBadTargetId === p.id}
+                      onClick={() => onGmAction({ type: 'BIG_BAD_TARGET', playerId: p.id })}
+                      className={`${chip} ${
+                        pn.bigBadTargetId === p.id
+                          ? 'bg-crimson-deep text-parchment border-crimson-deep'
+                          : 'bg-obsidian border-crimson/40 hover:bg-crimson/15 text-crimson-ink'
+                      }`}
+                    >
+                      {pn.bigBadTargetId === p.id && <Check className="w-3.5 h-3.5" />}
+                      Devour
+                    </button>
+                  )}
+                  {canAct && currentNightRole === 'white_werewolf' && isWolf(p) && p.role !== 'white_werewolf' && (
+                    <button
+                      type="button"
+                      aria-pressed={pn.whiteTargetId === p.id}
+                      onClick={() => onGmAction({ type: 'WHITE_WOLF_TARGET', playerId: p.id })}
+                      className={`${chip} ${
+                        pn.whiteTargetId === p.id
+                          ? 'bg-crimson-deep text-parchment border-crimson-deep'
+                          : 'bg-obsidian border-crimson/40 hover:bg-crimson/15 text-crimson-ink'
+                      }`}
+                    >
+                      {pn.whiteTargetId === p.id && <Check className="w-3.5 h-3.5" />}
+                      Kill
                     </button>
                   )}
                   {canAct && currentNightRole === 'werewolf' && !isWolf(p) && (

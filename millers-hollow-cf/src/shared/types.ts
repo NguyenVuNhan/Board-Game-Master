@@ -15,10 +15,12 @@ export type RoleId =
   | 'wolf_hound'
   | 'wild_child'
   | 'accursed_wolf_father'
+  | 'big_bad_wolf'
+  | 'white_werewolf'
   | 'villager';
 
 /** NOBODY: everyone died at once, so no side is left to claim the village. */
-export type Team = 'VILLAGER' | 'WEREWOLF' | 'LOVERS' | 'NOBODY';
+export type Team = 'VILLAGER' | 'WEREWOLF' | 'LOVERS' | 'NOBODY' | 'WHITE_WEREWOLF';
 /** A night step: a role's call, or the Lovers opening their eyes after Cupid on Night 1. */
 export type NightStep = RoleId | 'lovers';
 /** DEAL: cards are out, every player peeks at theirs before the GM starts Night 1. */
@@ -60,6 +62,8 @@ export interface DeckConfig {
   wolf_hound?: boolean;
   wild_child?: boolean;
   accursed_wolf_father?: boolean;
+  big_bad_wolf?: boolean;
+  white_werewolf?: boolean;
 }
 
 export interface PendingNightActions {
@@ -73,6 +77,10 @@ export interface PendingNightActions {
   defenderProtectedId?: string | null;
   /** The Accursed Wolf-Father turns tonight's victim into a Werewolf instead of killing them. */
   infect?: boolean;
+  /** The Big Bad Wolf's second victim. */
+  bigBadTargetId?: string | null;
+  /** The Werewolf the White Werewolf turns on. */
+  whiteTargetId?: string | null;
 }
 
 export interface PendingResolution {
@@ -129,6 +137,8 @@ export interface RoomState {
   wildChildModelId?: string | null;
   /** The Accursed Wolf-Father infects once per game. */
   infectUsed?: boolean;
+  /** Someone from the pack has died: the Big Bad Wolf no longer hunts alone. */
+  packLost?: boolean;
   /** GM wording, with causes. Players only learn who died and their card (see dawnDeadIds). */
   dawnSummary: string[];
   /** Who died since nightfall, in order. Absent in older saves. */
@@ -240,6 +250,8 @@ export type GmAction =
   | { type: 'WOLF_HOUND_CHOOSE'; wolf: boolean }
   | { type: 'WILD_CHILD_MODEL'; playerId: string }
   | { type: 'FATHER_TOGGLE_INFECT' }
+  | { type: 'BIG_BAD_TARGET'; playerId: string | null }
+  | { type: 'WHITE_WOLF_TARGET'; playerId: string | null }
   /** The vote tied and the Scapegoat takes the blame. */
   | { type: 'SCAPEGOAT_TIE' }
   /** Wolves now equal or outnumber everyone else: the GM may call the game for the pack. */
