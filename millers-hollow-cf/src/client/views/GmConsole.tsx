@@ -102,6 +102,9 @@ function stepInfo(step: NightStep, witchPotions: { healUsed: boolean; poisonUsed
   return { name: group ? `The ${group}` : role.name, img: role.img, script: role.script, closer, note };
 }
 
+const PACING_KEY = 'mh_pacing';
+const PACE_MS = 8000;
+
 const NIGHT_OPENER = "Night falls on Miller's Hollow. Everyone, close your eyes.";
 const DAWN_OPENER = "The sun rises over Miller's Hollow. Everyone, open your eyes.";
 
@@ -248,6 +251,27 @@ export function GmConsole({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [speakKey, narrating]);
   useEffect(() => () => stopNarration(), []);
+
+  // Even pacing: every night step lasts at least PACE_MS, so a quick tap never hints that a role is dead or decided.
+  const [pacing, setPacing] = useState(() => localStorage.getItem(PACING_KEY) !== '0');
+  const stepStartedAt = useRef(Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    stepStartedAt.current = Date.now();
+    setNow(Date.now());
+  }, [speakKey]);
+  const waitLeft =
+    pacing && state.phase === 'NIGHT' ? Math.max(0, Math.ceil((PACE_MS - (now - stepStartedAt.current)) / 1000)) : 0;
+  useEffect(() => {
+    if (waitLeft <= 0) return;
+    const id = window.setTimeout(() => setNow(Date.now()), 250);
+    return () => window.clearTimeout(id);
+  }, [waitLeft, now]);
+  const togglePacing = () => {
+    const next = !pacing;
+    setPacing(next);
+    localStorage.setItem(PACING_KEY, next ? '1' : '0');
+  };
   const toggleNarration = () => {
     const next = !narrating;
     setNarrating(next);
@@ -414,6 +438,20 @@ export function GmConsole({
                 </button>
               </div>
             )}
+            <button
+              type="button"
+              aria-pressed={pacing}
+              onClick={togglePacing}
+              title="Hold every night step for at least 8 seconds"
+              className={`h-10 px-3 rounded-lg border text-sm flex items-center gap-1.5 transition ${
+                pacing
+                  ? 'bg-amberlamp/15 border-amberlamp/60 text-amberlamp'
+                  : 'bg-obsidian border-hairline text-parchment hover:border-amberlamp/50'
+              }`}
+            >
+              <Timer aria-hidden="true" className="w-3.5 h-3.5" />
+              Even pacing
+            </button>
             {canNarrate() && (
               <button
                 type="button"
@@ -624,9 +662,10 @@ export function GmConsole({
                     <button
                       type="button"
                       onClick={nextStep}
-                      className="hidden sm:flex h-10 px-4 rounded-lg bg-amberlamp text-obsidian font-semibold text-sm hover:brightness-110 transition items-center gap-1.5"
+                      disabled={waitLeft > 0}
+                      className="hidden sm:flex h-10 px-4 rounded-lg bg-amberlamp text-obsidian font-semibold text-sm hover:brightness-110 transition items-center gap-1.5 disabled:bg-slatehover disabled:text-ash disabled:hover:brightness-100 tabular-nums"
                     >
-                      {isLastStep ? 'Reveal Dawn' : 'Next Role'}
+                      {waitLeft > 0 ? `Hold ${waitLeft}s` : isLastStep ? 'Reveal Dawn' : 'Next Role'}
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
@@ -1520,9 +1559,10 @@ export function GmConsole({
                   <button
                     type="button"
                     onClick={nextStep}
-                    className="h-12 px-5 rounded-xl bg-amberlamp text-obsidian font-semibold text-sm flex items-center gap-1.5 shrink-0"
+                    disabled={waitLeft > 0}
+                    className="h-12 px-5 rounded-xl bg-amberlamp text-obsidian font-semibold text-sm flex items-center gap-1.5 shrink-0 disabled:bg-slatehover disabled:text-ash tabular-nums"
                   >
-                    {isLastStep ? 'Reveal Dawn' : 'Next Role'}
+                    {waitLeft > 0 ? `Hold ${waitLeft}s` : isLastStep ? 'Reveal Dawn' : 'Next Role'}
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>
