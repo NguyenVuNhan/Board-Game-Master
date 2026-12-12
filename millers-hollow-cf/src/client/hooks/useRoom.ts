@@ -14,8 +14,11 @@ function sessionKey(roomCode: string) {
 
 export function useRoom(roomCode: string | null, playerName: string | null) {
   const [state, setState] = useState<ProjectedRoomState | null>(null);
-  const [status, setStatus] = useState<'idle' | 'connecting' | 'connected' | 'error'>('idle');
+  const [status, setStatus] = useState<'idle' | 'connecting' | 'connected' | 'reconnecting' | 'error'>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  /** A server refusal before this socket ever received a room state (game in progress, room full). */
+  const [joinError, setJoinError] = useState<string | null>(null);
+  const hasStateRef = useRef(false);
   const socketRef = useRef<PartySocket | null>(null);
 
   useEffect(() => {
@@ -23,14 +26,20 @@ export function useRoom(roomCode: string | null, playerName: string | null) {
     const normalizedRoom = roomCode.toUpperCase();
     setStatus('connecting');
     setErrorMsg(null);
+    setJoinError(null);
+    setState(null);
+    hasStateRef.current = false;
 
-    let saved: StoredSession | null = null;
-    try {
-      const raw = localStorage.getItem(sessionKey(normalizedRoom));
-      if (raw) saved = JSON.parse(raw) as StoredSession;
-    } catch {
-      // Ignore storage errors
-    }
+    // Read on every (re)open: a player who joined fresh gets their token from SESSION,
+    // and must present it when PartySocket reconnects, or the server seats a duplicate.
+    const readSaved = (): StoredSession | null => {
+      try {
+        const raw = localStorage.getItem(sessionKey(normalizedRoom));
+        return raw ? (JSON.parse(raw) as StoredSession) : null;
+      } catch {
+        return null;
+      }
+    };
 
     const socket = new PartySocket({
       host: window.location.host,
@@ -44,7 +53,7 @@ export function useRoom(roomCode: string | null, playerName: string | null) {
       const joinMsg: ClientMsg = {
         type: 'JOIN',
         name: playerName,
-        reconnectToken: saved?.reconnectToken,
+        reconnectToken: readSaved()?.reconnectToken,
       };
       socket.send(JSON.stringify(joinMsg));
     });
@@ -66,18 +75,25 @@ export function useRoom(roomCode: string | null, playerName: string | null) {
             // Ignore storage errors
           }
         } else if (msg.type === 'STATE') {
+          hasStateRef.current = true;
           setState(msg.state);
           setErrorMsg(null);
         } else if (msg.type === 'ERROR') {
-          setErrorMsg(msg.message);
+          if (hasStateRef.current) setErrorMsg(msg.message);
+          else setJoinError(msg.message);
         }
       } catch {
         // Ignore malformed server message
       }
     });
 
+    socket.addEventListener('close', () => {
+      // PartySocket retries on its own; surface the gap so players know actions are paused.
+      setStatus(hasStateRef.current ? 'reconnecting' : 'error');
+    });
+
     socket.addEventListener('error', () => {
-      setStatus('error');
+      setStatus(hasStateRef.current ? 'reconnecting' : 'error');
     });
 
     return () => {
@@ -105,5 +121,5 @@ export function useRoom(roomCode: string | null, playerName: string | null) {
     [send]
   );
 
-  return { state, status, errorMsg, clearError: () => setErrorMsg(null), sendGmAction, sendUndo, sendTimerControl };
+  return { state, status, errorMsg, joinError, clearError: () => setErrorMsg(null), sendGmAction, sendUndo, sendTimerControl };
 }

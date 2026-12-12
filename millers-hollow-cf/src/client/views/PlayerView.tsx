@@ -18,32 +18,44 @@ function formatClock(totalSec: number) {
 export function PlayerView({ state, displaySeconds, onExplainRole }: PlayerViewProps) {
   const pv = state.playerView!;
   const me = pv.me;
-  if (!me) return null;
+  if (!me) {
+    return (
+      <div role="alert" className="max-w-sm mx-auto mt-16 bg-slateink border border-crimson/50 rounded-2xl p-6 text-center text-sm text-parchment">
+        You're not seated in this game. The Game Master may have removed you before the deal.
+      </div>
+    );
+  }
+  const phaseLabel =
+    state.phase === 'NIGHT'
+      ? `Night ${state.round} · Eyes closed`
+      : state.phase === 'DAWN_RESOLVE'
+      ? `Dawn ${state.round} · Hold on`
+      : `Day ${state.round} · Debate`;
 
   return (
     <div className="max-w-xl mx-auto space-y-5">
-      <div className="flex items-center justify-between px-1">
+      <div className="flex items-center justify-between gap-2 flex-wrap px-1">
         <div className="flex items-center gap-2">
           <span
             className={`px-2.5 py-1 rounded-md text-xs font-mono font-semibold uppercase ${
               state.phase === 'NIGHT'
-                ? 'bg-plum/20 text-plum border border-plum/40'
+                ? 'bg-plum/20 text-plum-ink border border-plum/40'
+                : state.phase === 'DAWN_RESOLVE'
+                ? 'bg-crimson/20 text-crimson-ink border border-crimson/40'
                 : 'bg-amberlamp/20 text-amberlamp border border-amberlamp/40'
             }`}
           >
-            {state.phase === 'NIGHT'
-              ? `Night ${state.round} · Eyes Closed`
-              : `Day ${state.round} · Debate`}
+            {phaseLabel}
           </span>
           {!me.alive && (
-            <span className="px-2 py-0.5 rounded bg-crimson/20 text-crimson text-xs font-medium">
-              Eliminated (Stay Silent)
+            <span className="px-2 py-0.5 rounded bg-crimson/20 text-crimson-ink text-xs font-medium">
+              Eliminated · stay silent
             </span>
           )}
         </div>
         <div className="font-mono text-xs text-parchment tabular-nums flex items-center gap-1">
-          <Timer className="w-3.5 h-3.5 text-amberlamp" />
-          <span>{formatClock(displaySeconds)}</span>
+          <Timer aria-hidden="true" className="w-3.5 h-3.5 text-amberlamp" />
+          <span role="timer" aria-label="Debate timer">{formatClock(displaySeconds)}</span>
         </div>
       </div>
 
@@ -52,7 +64,7 @@ export function PlayerView({ state, displaySeconds, onExplainRole }: PlayerViewP
       {(pv.fellowWolves.length > 0 || pv.loverPartner) && (
         <div className="bg-slateink border border-hairline rounded-xl p-3.5 space-y-2 text-xs">
           {pv.fellowWolves.length > 0 && (
-            <div className="flex items-center gap-2 text-crimson">
+            <div className="flex items-center gap-2 text-crimson-ink">
               <PawPrint className="w-4 h-4 shrink-0" />
               <span>
                 Fellow Werewolves:{' '}
@@ -61,7 +73,7 @@ export function PlayerView({ state, displaySeconds, onExplainRole }: PlayerViewP
             </div>
           )}
           {pv.loverPartner && (
-            <div className="flex items-center gap-2 text-plum">
+            <div className="flex items-center gap-2 text-plum-ink">
               <Heart className="w-4 h-4 shrink-0" />
               <span>
                 Bound in Love with: <strong className="text-parchment">{pv.loverPartner}</strong>
@@ -73,16 +85,14 @@ export function PlayerView({ state, displaySeconds, onExplainRole }: PlayerViewP
 
       <div className="bg-slateink border border-hairline rounded-2xl p-4 space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-xs uppercase tracking-wider text-ash font-semibold">Village Status</h3>
+          <h2 className="text-xs uppercase tracking-wider text-ash font-semibold">Village</h2>
           <span className="text-[11px] text-ash">Alive roles stay hidden</span>
         </div>
-        <div className="grid grid-cols-2 gap-2">
+        <ul className="grid grid-cols-2 gap-1.5">
           {pv.roster.map((p) => (
-            <div
+            <li
               key={p.id}
-              className={`px-3 py-2 rounded-lg bg-obsidian border border-hairline flex items-center justify-between gap-2 ${
-                !p.alive ? 'opacity-60' : ''
-              }`}
+              className="px-3 py-2 rounded-lg bg-obsidian flex items-center justify-between gap-2"
             >
               <div className="min-w-0">
                 <div
@@ -93,17 +103,17 @@ export function PlayerView({ state, displaySeconds, onExplainRole }: PlayerViewP
                   {p.name}
                 </div>
                 <div
-                  className={`text-[10px] ${
-                    p.revealedRole === 'werewolf' ? 'text-crimson' : 'text-ash'
+                  className={`text-[11px] ${
+                    p.revealedRole === 'werewolf' ? 'text-crimson-ink' : 'text-ash'
                   }`}
                 >
-                  {p.revealedRole ? ROLES[p.revealedRole].name : 'Alive'}
+                  {p.revealedRole ? `${ROLES[p.revealedRole].name} · dead` : 'Alive'}
                 </div>
               </div>
-              {p.isCaptain && <Crown className="w-3.5 h-3.5 text-amberlamp shrink-0" />}
-            </div>
+              {p.isCaptain && <Crown aria-label="Captain" className="w-3.5 h-3.5 text-amberlamp shrink-0" />}
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
     </div>
   );

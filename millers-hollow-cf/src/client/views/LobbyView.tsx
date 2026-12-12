@@ -1,4 +1,4 @@
-import { Check, Info, QrCode, Shuffle, X } from 'lucide-react';
+import { Check, Info, Minus, Plus, QrCode, Shuffle, X } from 'lucide-react';
 import { computeDeckAndBalance, ROLES } from '../../shared/roles';
 import type { DeckConfig, GmAction, ProjectedRoomState, RoleId } from '../../shared/types';
 
@@ -18,254 +18,298 @@ const SPECIAL_ROLES: Array<keyof Omit<DeckConfig, 'werewolf'>> = [
   'thief',
 ];
 
+const MIN_PLAYERS = 4;
+const MIN_WOLVES = 1;
+const MAX_WOLVES = 6;
+
 export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: LobbyViewProps) {
   const isHost = state.isHostView;
   const players = isHost
     ? (state.gmState?.players ?? []).filter((p) => !p.isHost)
     : state.playerView?.roster ?? [];
+  const removed = !isHost && state.playerView && !state.playerView.me;
 
   const deck = computeDeckAndBalance(players.length, state.deckConfig);
   const pct = Math.max(8, Math.min(92, Math.round(((deck.score + 12) / 26) * 100)));
+  const specialCount = deck.cards.length - deck.villagersNeeded;
+  const excess = specialCount - deck.targetTotal;
+
+  // Why the deal is blocked, in the GM's terms, so a disabled button never stands unexplained.
+  const blocker =
+    players.length < MIN_PLAYERS
+      ? `Need at least ${MIN_PLAYERS} players to deal (${players.length} joined).`
+      : deck.overCapacity
+      ? `${specialCount} role cards for ${deck.targetTotal} seats. Remove ${excess} role${
+          excess === 1 ? '' : 's'
+        } or wait for more players.`
+      : null;
+
+  const meterLabel = deck.overCapacity ? 'Too many roles' : deck.label;
+  const meterTone =
+    deck.overCapacity || deck.tone === 'crimson'
+      ? 'text-crimson-ink'
+      : deck.tone === 'amber'
+      ? 'text-amberlamp'
+      : 'text-sage-ink';
 
   const updateDeck = (patch: Partial<DeckConfig>) => {
     onGmAction({ type: 'CONFIGURE_DECK', deckConfig: { ...state.deckConfig, ...patch } });
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-      {/* Roster */}
-      <section className="lg:col-span-5 bg-slateink border border-hairline rounded-2xl p-5 space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <div className="text-[11px] uppercase tracking-wider text-ash">Room Roster</div>
-            <h2 className="font-serif text-xl font-semibold text-parchment">
+    <div className="space-y-5">
+      {removed && (
+        <div role="alert" className="bg-slateink border border-crimson/50 rounded-2xl p-4 text-sm text-parchment">
+          The Game Master removed you from this room. Ask them for a fresh invite to rejoin.
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Roster */}
+        <section
+          aria-labelledby="roster-heading"
+          className="lg:col-span-5 bg-slateink border border-hairline rounded-2xl p-5 space-y-4"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="roster-heading" className="font-serif text-xl font-semibold text-parchment">
               {players.length} {players.length === 1 ? 'Player' : 'Players'} Joined
             </h2>
+            <button
+              type="button"
+              onClick={onOpenShare}
+              className="h-10 px-3 rounded-lg bg-obsidian border border-amberlamp/40 hover:bg-amberlamp/10 text-amberlamp text-xs font-medium flex items-center gap-1.5 transition shrink-0"
+            >
+              <QrCode className="w-4 h-4" />
+              Invite
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onOpenShare}
-            className="px-3 py-2 rounded-lg bg-obsidian border border-amberlamp/40 hover:bg-amberlamp/10 text-amberlamp text-xs font-medium flex items-center gap-1.5 transition"
-          >
-            <QrCode className="w-3.5 h-3.5" />
-            Share Room
-          </button>
-        </div>
 
-        {players.length === 0 ? (
-          <div className="p-6 rounded-xl bg-obsidian border border-hairline text-center text-xs text-ash">
-            Waiting for friends to join room <strong className="font-mono text-amberlamp">{state.roomCode}</strong>...
+          {players.length === 0 ? (
+            <p className="py-6 text-center text-sm text-ash">
+              Waiting for friends to join room{' '}
+              <strong className="font-mono text-amberlamp">{state.roomCode}</strong>…
+            </p>
+          ) : (
+            <ul className="grid grid-cols-2 gap-1.5 max-h-80 overflow-y-auto">
+              {players.map((p) => (
+                <li
+                  key={p.id}
+                  className="flex items-center justify-between gap-1 pl-3 pr-1 h-11 rounded-lg bg-obsidian"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      aria-hidden="true"
+                      className={`w-2 h-2 rounded-full shrink-0 ${p.connected ? 'bg-sage' : 'bg-hairline'}`}
+                    />
+                    <span className={`text-sm truncate ${p.connected ? 'text-parchment' : 'text-ash'}`}>
+                      {p.name}
+                    </span>
+                    {!p.connected && <span className="text-[11px] text-ash shrink-0">offline</span>}
+                  </div>
+                  {isHost && (
+                    <button
+                      type="button"
+                      onClick={() => onGmAction({ type: 'KICK_PLAYER', playerId: p.id })}
+                      aria-label={`Remove ${p.name}`}
+                      className="w-9 h-9 rounded-md flex items-center justify-center text-ash hover:text-crimson-ink hover:bg-slateink transition shrink-0"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {/* Deck Builder & Balance Meter */}
+        <section
+          aria-labelledby="deck-heading"
+          className="lg:col-span-7 bg-slateink border border-hairline rounded-2xl p-5 space-y-5"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <h2 id="deck-heading" className="font-serif text-xl font-semibold text-parchment">
+              {isHost ? 'Choose the Roles' : 'Roles in This Game'}
+            </h2>
+            <div className="text-right shrink-0">
+              <div className={`text-xs font-semibold ${meterTone}`}>{meterLabel}</div>
+              <div className="text-[11px] font-mono text-ash tabular-nums">
+                Balance {deck.score > 0 ? '+' : ''}
+                {deck.score}
+              </div>
+            </div>
           </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
-            {players.map((p, i) => (
+
+          {/* Balance Gauge */}
+          <div className="space-y-1.5">
+            <div className="flex justify-between text-[11px] font-medium">
+              <span className="text-crimson-ink">Favors Werewolves</span>
+              <span className="text-sage-ink">Favors Village</span>
+            </div>
+            <div
+              role="meter"
+              aria-label="Deck balance"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={pct}
+              aria-valuetext={`${meterLabel}, balance ${deck.score}`}
+              className="h-2 w-full rounded-full bg-obsidian border border-hairline overflow-hidden relative"
+            >
+              <div className="absolute inset-y-0 left-1/2 w-px bg-parchment/30 z-10" />
               <div
-                key={p.id}
-                className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-obsidian border border-hairline"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span
-                    className={`w-2 h-2 rounded-full shrink-0 ${
-                      p.connected ? 'bg-sage' : 'bg-ash/40'
-                    }`}
-                  />
-                  <span className="text-[11px] font-mono text-ash">
-                    {String(i + 1).padStart(2, '0')}
-                  </span>
-                  <span className="text-sm text-parchment truncate">{p.name}</span>
-                </div>
-                {isHost && (
+                className="h-full bg-gradient-to-r from-crimson via-amberlamp to-sage transition-[width] duration-300"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+          </div>
+
+          {/* Werewolf Count */}
+          <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-obsidian">
+            <div className="flex items-center gap-3 min-w-0">
+              <img
+                src={ROLES.werewolf.img}
+                alt=""
+                className="w-11 h-14 rounded-md object-cover border border-hairline shrink-0"
+              />
+              <div className="min-w-0">
+                <div className="flex items-center gap-1">
+                  <span className="font-serif font-semibold text-parchment">Werewolves</span>
                   <button
                     type="button"
-                    onClick={() => onGmAction({ type: 'KICK_PLAYER', playerId: p.id })}
-                    aria-label={`Remove ${p.name}`}
-                    className="text-ash hover:text-crimson transition"
+                    onClick={() => onInspectRole('werewolf')}
+                    className="w-9 h-9 rounded-md flex items-center justify-center text-ash hover:text-amberlamp hover:bg-slateink"
+                    aria-label="Explain Werewolf"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <Info className="w-4 h-4" />
                   </button>
-                )}
+                </div>
+                <p className="text-xs text-ash">Hunt together each night</p>
               </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Deck Builder & Balance Meter */}
-      <section className="lg:col-span-7 bg-slateink border border-hairline rounded-2xl p-5 space-y-5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <div className="text-[11px] uppercase tracking-wider text-ash">Deck Builder</div>
-            <h2 className="font-serif text-xl font-semibold text-parchment">
-              {isHost ? 'Select Village Roles' : 'Active Room Roles'}
-            </h2>
-          </div>
-          <div className="text-right">
-            <div
-              className={`text-xs font-semibold ${
-                deck.tone === 'crimson'
-                  ? 'text-crimson'
-                  : deck.tone === 'amber'
-                  ? 'text-amberlamp'
-                  : 'text-sage'
-              }`}
-            >
-              {deck.label}
             </div>
-            <div className="text-[11px] font-mono text-ash tabular-nums">
-              Score: {deck.score > 0 ? '+' : ''}
-              {deck.score}
-            </div>
-          </div>
-        </div>
-
-        {/* Balance Gauge */}
-        <div className="space-y-1.5">
-          <div className="flex justify-between text-[11px] text-ash">
-            <span className="text-crimson font-medium">Werewolves</span>
-            <span className="text-sage font-medium">Village</span>
-          </div>
-          <div className="h-2 w-full rounded-full bg-obsidian border border-hairline overflow-hidden relative">
-            <div className="absolute inset-y-0 left-1/2 w-px bg-parchment/30 z-10" />
-            <div
-              className="h-full bg-gradient-to-r from-crimson via-amberlamp to-sage transition-all duration-300"
-              style={{ width: `${pct}%` }}
-            />
-          </div>
-        </div>
-
-        {/* Werewolf Count */}
-        <div className="flex items-center justify-between p-3.5 rounded-xl bg-obsidian border border-crimson/35">
-          <div className="flex items-center gap-3">
-            <img
-              src={ROLES.werewolf.img}
-              alt="Werewolf"
-              className="w-11 h-14 rounded-md object-cover border border-hairline"
-            />
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-serif font-semibold text-parchment">Werewolves</span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {isHost && (
                 <button
                   type="button"
-                  onClick={() => onInspectRole('werewolf')}
-                  className="text-ash hover:text-amberlamp"
-                  aria-label="Explain Werewolf"
+                  disabled={state.deckConfig.werewolf <= MIN_WOLVES}
+                  onClick={() => updateDeck({ werewolf: Math.max(MIN_WOLVES, state.deckConfig.werewolf - 1) })}
+                  aria-label="One fewer Werewolf"
+                  className="w-10 h-10 rounded-lg bg-slateink border border-hairline hover:border-crimson text-parchment flex items-center justify-center disabled:text-ash disabled:hover:border-hairline disabled:cursor-not-allowed"
                 >
-                  <Info className="w-3.5 h-3.5" />
+                  <Minus className="w-4 h-4" />
                 </button>
-              </div>
-              <p className="text-xs text-ash">Hunt together each night</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            {isHost && (
-              <button
-                type="button"
-                onClick={() => updateDeck({ werewolf: Math.max(1, state.deckConfig.werewolf - 1) })}
-                className="w-9 h-9 rounded-lg bg-slateink border border-hairline hover:border-crimson text-parchment font-mono"
+              )}
+              <span
+                aria-live="polite"
+                className="w-7 text-center font-mono font-semibold text-parchment tabular-nums"
               >
-                −
-              </button>
-            )}
-            <span className="w-6 text-center font-mono font-semibold text-parchment tabular-nums">
-              {state.deckConfig.werewolf}
-            </span>
-            {isHost && (
-              <button
-                type="button"
-                onClick={() => updateDeck({ werewolf: Math.min(6, state.deckConfig.werewolf + 1) })}
-                className="w-9 h-9 rounded-lg bg-slateink border border-hairline hover:border-crimson text-parchment font-mono"
-              >
-                +
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Special Roles */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          {SPECIAL_ROLES.map((roleId) => {
-            const r = ROLES[roleId];
-            const active = state.deckConfig[roleId];
-            return (
-              <div
-                key={roleId}
-                className={`flex items-center justify-between p-2.5 rounded-xl border transition ${
-                  active
-                    ? 'bg-obsidian border-amberlamp/55'
-                    : 'bg-obsidian/50 border-hairline opacity-70'
-                }`}
-              >
+                {state.deckConfig.werewolf}
+              </span>
+              {isHost && (
                 <button
                   type="button"
-                  disabled={!isHost}
-                  onClick={() => updateDeck({ [roleId]: !active })}
-                  className="flex items-center gap-2.5 text-left flex-1 min-w-0 disabled:cursor-default"
+                  disabled={state.deckConfig.werewolf >= MAX_WOLVES}
+                  onClick={() => updateDeck({ werewolf: Math.min(MAX_WOLVES, state.deckConfig.werewolf + 1) })}
+                  aria-label="One more Werewolf"
+                  className="w-10 h-10 rounded-lg bg-slateink border border-hairline hover:border-crimson text-parchment flex items-center justify-center disabled:text-ash disabled:hover:border-hairline disabled:cursor-not-allowed"
                 >
-                  <img
-                    src={r.img}
-                    alt={r.name}
-                    className="w-10 h-13 rounded object-cover border border-hairline shrink-0"
-                  />
-                  <div className="min-w-0">
-                    <div className="text-sm font-medium text-parchment truncate">{r.name}</div>
-                    <div className="text-[11px] text-ash truncate">{r.timing}</div>
-                  </div>
+                  <Plus className="w-4 h-4" />
                 </button>
-                <div className="flex items-center gap-1.5 pl-2">
+              )}
+            </div>
+          </div>
+
+          {/* Special Roles */}
+          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            {SPECIAL_ROLES.map((roleId) => {
+              const r = ROLES[roleId];
+              const active = state.deckConfig[roleId];
+              return (
+                <li key={roleId} className="flex items-center gap-1 p-1.5 rounded-xl bg-obsidian">
+                  <button
+                    type="button"
+                    disabled={!isHost}
+                    aria-pressed={active}
+                    aria-label={`${r.name}, ${r.timing}`}
+                    onClick={() => updateDeck({ [roleId]: !active })}
+                    className="flex items-center gap-2.5 text-left flex-1 min-w-0 p-1 rounded-lg disabled:cursor-default enabled:hover:bg-slateink transition"
+                  >
+                    <img
+                      src={r.img}
+                      alt=""
+                      className={`w-10 h-13 rounded object-cover border border-hairline shrink-0 transition ${
+                        active ? '' : 'grayscale brightness-75'
+                      }`}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={`block text-sm font-medium truncate ${active ? 'text-parchment' : 'text-ash'}`}
+                      >
+                        {r.name}
+                      </span>
+                      <span className="block text-[11px] text-ash truncate">{r.timing}</span>
+                    </span>
+                    {isHost ? (
+                      <span
+                        aria-hidden="true"
+                        className={`w-6 h-6 rounded-md border flex items-center justify-center shrink-0 ${
+                          active ? 'bg-amberlamp border-amberlamp text-obsidian' : 'border-ash/60 text-transparent'
+                        }`}
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                      </span>
+                    ) : (
+                      <span className={`text-[11px] shrink-0 ${active ? 'text-amberlamp' : 'text-ash'}`}>
+                        {active ? 'In play' : 'Off'}
+                      </span>
+                    )}
+                  </button>
                   <button
                     type="button"
                     onClick={() => onInspectRole(roleId)}
                     aria-label={`Explain ${r.name}`}
-                    className="w-7 h-7 rounded-md hover:bg-slateink flex items-center justify-center text-ash hover:text-amberlamp"
+                    className="w-10 h-10 rounded-lg hover:bg-slateink flex items-center justify-center text-ash hover:text-amberlamp shrink-0"
                   >
-                    <Info className="w-3.5 h-3.5" />
+                    <Info className="w-4 h-4" />
                   </button>
-                  {isHost && (
-                    <button
-                      type="button"
-                      onClick={() => updateDeck({ [roleId]: !active })}
-                      aria-label={`Toggle ${r.name}`}
-                      className={`w-6 h-6 rounded-md border flex items-center justify-center ${
-                        active
-                          ? 'bg-amberlamp border-amberlamp text-obsidian'
-                          : 'border-hairline text-transparent'
-                      }`}
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+                </li>
+              );
+            })}
+          </ul>
 
-        {/* Footer */}
-        <div className="pt-2 border-t border-hairline flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="text-xs text-ash">
-            Auto-filled <strong className="text-parchment">{deck.villagersNeeded} Simple Villagers</strong>
-            {state.deckConfig.thief && (
-              <span className="text-amberlamp"> (+2 spare Thief cards)</span>
-            )}
-            .
-          </div>
-          {isHost ? (
-            <button
-              type="button"
-              disabled={deck.overCapacity || players.length < 4}
-              onClick={() => onGmAction({ type: 'START_GAME' })}
-              className="px-5 py-3 rounded-xl bg-amberlamp text-obsidian font-semibold text-sm hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center justify-center gap-2 shrink-0"
-            >
-              <Shuffle className="w-4 h-4" />
-              Deal Roles &amp; Start Night 1
-            </button>
-          ) : (
-            <div className="text-xs text-amberlamp font-medium">
-              Waiting for Game Master to deal roles...
+          {/* Footer */}
+          <div className="pt-4 border-t border-hairline flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="text-xs text-ash space-y-1">
+              <p>
+                Plus{' '}
+                <strong className="text-parchment">
+                  {deck.villagersNeeded} Simple {deck.villagersNeeded === 1 ? 'Villager' : 'Villagers'}
+                </strong>
+                {state.deckConfig.thief && <span className="text-amberlamp"> and 2 spare cards for the Thief</span>}
+                .
+              </p>
+              {isHost && blocker && (
+                <p id="deal-blocker" className="text-crimson-ink font-medium">
+                  {blocker}
+                </p>
+              )}
             </div>
-          )}
-        </div>
-      </section>
+            {isHost ? (
+              <button
+                type="button"
+                disabled={!!blocker}
+                aria-describedby={blocker ? 'deal-blocker' : undefined}
+                onClick={() => onGmAction({ type: 'START_GAME' })}
+                className="h-12 px-5 rounded-xl bg-amberlamp text-obsidian font-semibold text-sm hover:brightness-110 disabled:bg-slatehover disabled:text-ash disabled:cursor-not-allowed disabled:hover:brightness-100 transition flex items-center justify-center gap-2 shrink-0"
+              >
+                <Shuffle className="w-4 h-4" />
+                Deal Roles &amp; Start Night 1
+              </button>
+            ) : (
+              <p className="text-xs text-amberlamp font-medium">Waiting for the Game Master to deal roles…</p>
+            )}
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

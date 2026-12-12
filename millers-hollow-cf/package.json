@@ -17,7 +17,8 @@
     "partyserver": "^0.0.62",
     "partysocket": "^1.0.2",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "uqr": "^0.1.3"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.0.0",

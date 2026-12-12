@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { buildQrMatrix } from '../lib/qr';
+import { useDialog } from '../hooks/useDialog';
 
 interface ShareModalProps {
   open: boolean;
@@ -9,6 +10,7 @@ interface ShareModalProps {
 }
 
 export function ShareModal({ open, roomCode, onCopy, onClose }: ShareModalProps) {
+  const panelRef = useDialog<HTMLDivElement>(open, onClose);
   if (!open) return null;
   const inviteUrl = `${window.location.origin}/room/${roomCode}`;
   const grid = buildQrMatrix(inviteUrl);
@@ -20,24 +22,36 @@ export function ShareModal({ open, roomCode, onCopy, onClose }: ShareModalProps)
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-sm bg-slateink border border-hairline rounded-2xl p-6 space-y-5 shadow-2xl">
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="share-title"
+        className="w-full max-w-sm bg-slateink border border-hairline rounded-2xl p-6 space-y-5 shadow-[0_24px_60px_rgba(0,0,0,0.6)]"
+      >
         <div className="flex items-start justify-between">
           <div>
-            <h3 className="font-serif text-lg font-semibold text-parchment">Invite Friends</h3>
-            <p className="text-xs text-ash mt-0.5">Share the link or room code to join on mobile</p>
+            <h2 id="share-title" className="font-serif text-lg font-semibold text-parchment">Invite Friends</h2>
+            <p className="text-xs text-ash mt-0.5">Scan with a phone camera, or share the code.</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close share modal"
-            className="w-8 h-8 rounded-lg bg-obsidian border border-hairline flex items-center justify-center text-ash hover:text-parchment"
+            aria-label="Close invite"
+            className="w-10 h-10 rounded-lg bg-obsidian border border-hairline flex items-center justify-center text-ash hover:text-parchment"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="bg-parchment p-4 rounded-xl flex items-center justify-center">
-          <svg viewBox="0 0 21 21" className="w-44 h-44" shapeRendering="crispEdges">
+          <svg
+            viewBox={`0 0 ${grid.length} ${grid.length}`}
+            className="w-48 h-48"
+            shapeRendering="crispEdges"
+            role="img"
+            aria-label={`QR code linking to ${inviteUrl}`}
+          >
             {grid.map((row, r) =>
               row.map((filled, c) =>
                 filled ? <rect key={`${r}-${c}`} x={c} y={r} width="1" height="1" fill="#0E1012" /> : null
@@ -46,7 +60,7 @@ export function ShareModal({ open, roomCode, onCopy, onClose }: ShareModalProps)
           </svg>
         </div>
 
-        <div className="bg-obsidian border border-hairline rounded-xl p-3 flex items-center justify-between gap-2">
+        <div className="pt-4 border-t border-hairline flex items-center justify-between gap-2">
           <div className="min-w-0">
             <div className="text-[11px] uppercase tracking-wider text-ash">Room Code</div>
             <div className="font-mono text-lg font-semibold text-amberlamp tracking-widest">
@@ -56,7 +70,7 @@ export function ShareModal({ open, roomCode, onCopy, onClose }: ShareModalProps)
           <button
             type="button"
             onClick={onCopy}
-            className="px-3.5 py-2 rounded-lg bg-amberlamp text-obsidian font-semibold text-xs hover:brightness-110 transition"
+            className="h-11 px-4 rounded-lg bg-amberlamp text-obsidian font-semibold text-xs hover:brightness-110 transition"
           >
             Copy Link
           </button>

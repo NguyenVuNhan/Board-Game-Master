@@ -2,8 +2,41 @@
 @tailwind components;
 @tailwind utilities;
 
+html {
+  scroll-padding-top: 4.5rem;
+}
+
 :root {
   color-scheme: dark;
+  caret-color: #d99b43;
+  scrollbar-color: #262b32 #0e1012;
+}
+
+/* One keyboard focus treatment everywhere; pointer clicks stay ring-free. */
+:focus-visible {
+  outline: 2px solid #d99b43;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/* Visually hidden but announced (live regions, extra labels). */
+.sr-only-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .tabular-nums {
@@ -20,7 +53,6 @@
   aspect-ratio: 3 / 4;
   transform-style: preserve-3d;
   transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
 }
 
 .card-inner.is-flipped {
@@ -43,12 +75,13 @@
   transform: rotateY(180deg);
 }
 
+/* The active night step breathes like a lantern: border only, no halo. */
 @keyframes lanternPulse {
   0%, 100% {
-    box-shadow: 0 0 0 1px rgba(217, 155, 67, 0.28), 0 0 24px rgba(217, 155, 67, 0.08);
+    border-color: rgba(217, 155, 67, 0.35);
   }
   50% {
-    box-shadow: 0 0 0 1px rgba(217, 155, 67, 0.55), 0 0 32px rgba(217, 155, 67, 0.16);
+    border-color: rgba(217, 155, 67, 0.8);
   }
 }
 

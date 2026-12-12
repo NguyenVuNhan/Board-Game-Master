@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Copy, Info, Moon, Volume2, VolumeX } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Copy, Info, Moon, Volume2, VolumeX, WifiOff } from 'lucide-react';
 import type { RoleId } from '../shared/types';
 import { useRoom } from './hooks/useRoom';
 import { playDawnChime, startNightAmbience, stopNightAmbience } from './lib/ambience';
@@ -28,7 +28,8 @@ export default function App() {
   const [displaySeconds, setDisplaySeconds] = useState(240);
 
   const initialRoomFromUrl = parseRoomFromPath();
-  const { state, status, errorMsg, clearError, sendGmAction, sendUndo, sendTimerControl } = useRoom(
+  const toastTimer = useRef<number | null>(null);
+  const { state, status, errorMsg, joinError, clearError, sendGmAction, sendUndo, sendTimerControl } = useRoom(
     roomCode,
     playerName
   );
@@ -64,7 +65,14 @@ export default function App() {
 
   const showToast = (msg: string) => {
     setToast(msg);
-    window.setTimeout(() => setToast(null), 2600);
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 3200);
+  };
+
+  const leaveRoom = () => {
+    window.history.pushState({}, '', '/');
+    setRoomCode(null);
+    setPlayerName(null);
   };
 
   const handleEnterRoom = (code: string, name: string) => {
@@ -104,7 +112,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-obsidian text-parchment">
-      <header className="sticky top-0 z-30 bg-obsidian/95 border-b border-hairline">
+      <header className="sticky top-0 z-30 bg-obsidian border-b border-hairline">
         <div className="max-w-5xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-lg bg-slateink border border-amberlamp/40 flex items-center justify-center shrink-0">
@@ -117,7 +125,8 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleCopyInvite}
-                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-slateink border border-hairline hover:border-amberlamp/50 text-xs font-mono text-ash hover:text-parchment transition"
+                aria-label={`Copy invite link for room ${roomCode}`}
+                className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md bg-slateink border border-hairline hover:border-amberlamp/50 text-xs font-mono text-ash hover:text-parchment transition shrink-0"
               >
                 <span>{roomCode}</span>
                 <Copy className="w-3 h-3" />
@@ -130,7 +139,8 @@ export default function App() {
               type="button"
               onClick={toggleAmbience}
               aria-label="Toggle night ambience"
-              className={`h-9 px-2.5 rounded-lg bg-slateink border flex items-center gap-1.5 text-xs font-medium transition ${
+              aria-pressed={ambienceOn}
+              className={`h-10 min-w-10 px-2.5 rounded-lg bg-slateink border flex items-center justify-center gap-1.5 text-xs font-medium transition ${
                 ambienceOn
                   ? 'border-amberlamp/60 text-amberlamp'
                   : 'border-hairline text-ash hover:text-parchment'
@@ -143,7 +153,7 @@ export default function App() {
               type="button"
               onClick={() => openRoleInfo()}
               aria-label="Open Role Grimoire"
-              className="h-9 px-2.5 rounded-lg bg-slateink border border-amberlamp/40 hover:bg-amberlamp/15 text-amberlamp flex items-center gap-1.5 text-xs font-medium transition"
+              className="h-10 min-w-10 px-2.5 justify-center rounded-lg bg-slateink border border-amberlamp/40 hover:bg-amberlamp/15 text-amberlamp flex items-center gap-1.5 text-xs font-medium transition"
             >
               <Info className="w-4 h-4" />
               <span className="hidden sm:inline">Roles</span>
@@ -155,9 +165,34 @@ export default function App() {
       <main className="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-5 py-5 pb-16">
         {!roomCode || !playerName ? (
           <HomeView initialRoomCode={initialRoomFromUrl} onEnterRoom={handleEnterRoom} />
+        ) : joinError ? (
+          <div role="alert" className="max-w-sm mx-auto mt-16 bg-slateink border border-crimson/50 rounded-2xl p-6 text-center space-y-4">
+            <h1 className="font-serif text-xl font-semibold text-parchment">Can't join {roomCode}</h1>
+            <p className="text-sm text-ash">{joinError}</p>
+            <button
+              type="button"
+              onClick={leaveRoom}
+              className="w-full py-3 rounded-xl bg-amberlamp text-obsidian font-semibold text-sm hover:brightness-110 transition"
+            >
+              Back to start
+            </button>
+          </div>
         ) : !state ? (
-          <div className="max-w-sm mx-auto mt-16 text-center text-sm text-ash">
-            {status === 'error' ? 'Connection failed. Retrying...' : `Connecting to room ${roomCode}...`}
+          <div role="status" className="max-w-sm mx-auto mt-16 text-center text-sm text-ash space-y-4">
+            <p>
+              {status === 'error'
+                ? `Can't reach room ${roomCode}. Retrying…`
+                : `Connecting to room ${roomCode}…`}
+            </p>
+            {status === 'error' && (
+              <button
+                type="button"
+                onClick={leaveRoom}
+                className="h-10 px-4 rounded-lg bg-slateink border border-hairline hover:border-amberlamp/50 text-xs font-medium text-parchment transition"
+              >
+                Back to start
+              </button>
+            )}
           </div>
         ) : state.phase === 'LOBBY' ? (
           <LobbyView
@@ -203,11 +238,23 @@ export default function App() {
         />
       )}
 
-      {toast && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slateink border border-amberlamp/50 text-parchment text-xs font-medium shadow-xl">
-          {toast}
+      {state && status === 'reconnecting' && (
+        <div
+          role="status"
+          className="fixed top-16 left-1/2 -translate-x-1/2 z-40 px-3.5 py-2 rounded-lg bg-slateink border border-crimson/50 text-parchment text-xs font-medium flex items-center gap-2 shadow-[0_8px_24px_rgba(0,0,0,0.5)]"
+        >
+          <WifiOff className="w-3.5 h-3.5 text-crimson-ink" />
+          Connection lost. Reconnecting…
         </div>
       )}
+
+      <div aria-live="polite" role="status" className="fixed bottom-24 sm:bottom-5 left-1/2 -translate-x-1/2 z-50">
+        {toast && (
+          <div className="px-4 py-2.5 rounded-xl bg-slateink border border-amberlamp/50 text-parchment text-xs font-medium shadow-[0_8px_24px_rgba(0,0,0,0.5)] whitespace-nowrap">
+            {toast}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

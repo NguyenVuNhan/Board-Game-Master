@@ -35,7 +35,7 @@ export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
     <div className="max-w-md mx-auto mt-6 sm:mt-10 space-y-6">
       <div className="text-center space-y-3">
         <div className="w-24 mx-auto rounded-xl overflow-hidden border border-amberlamp/40 shadow-2xl">
-          <img src={CARD_BACK_IMG} alt="Miller's Hollow Emblem" className="w-full aspect-[3/4] object-cover" />
+          <img src={CARD_BACK_IMG} alt="" className="w-full aspect-[3/4] object-cover" />
         </div>
         <h1 className="font-serif text-3xl font-bold text-parchment">Miller's Hollow</h1>
         <p className="text-xs text-ash">
@@ -45,11 +45,13 @@ export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
 
       <div className="bg-slateink border border-hairline rounded-2xl p-5 space-y-4">
         <div className="space-y-1.5">
-          <label className="text-[11px] uppercase tracking-wider text-ash font-semibold">
+          <label htmlFor="display-name" className="text-[11px] uppercase tracking-wider text-ash font-semibold">
             Your Display Name
           </label>
           <input
+            id="display-name"
             type="text"
+            autoComplete="nickname"
             maxLength={18}
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -69,13 +71,18 @@ export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
 
         <div className="relative flex items-center py-1">
           <div className="flex-grow border-t border-hairline" />
-          <span className="px-3 text-[11px] text-ash uppercase tracking-wider">Or Join Room</span>
+          <span id="join-label" className="px-3 text-[11px] text-ash uppercase tracking-wider">Or Join Room</span>
           <div className="flex-grow border-t border-hairline" />
         </div>
 
-        <form onSubmit={handleJoin} className="flex gap-2">
+        <form onSubmit={handleJoin} className="space-y-2">
+          <div className="flex gap-2">
           <input
             type="text"
+            aria-labelledby="join-label"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
             maxLength={10}
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
@@ -85,11 +92,15 @@ export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
           <button
             type="submit"
             disabled={!name.trim() || !code.trim()}
-            className="px-4 py-2.5 rounded-xl bg-obsidian border border-amberlamp/50 hover:bg-amberlamp/15 disabled:opacity-40 text-amberlamp text-xs font-semibold flex items-center gap-1.5 transition"
+            className="px-4 py-2.5 rounded-xl bg-obsidian border border-amberlamp/50 hover:bg-amberlamp/15 disabled:border-hairline disabled:text-ash disabled:cursor-not-allowed text-amberlamp text-xs font-semibold flex items-center gap-1.5 transition"
           >
             <Users className="w-3.5 h-3.5" />
             Join
           </button>
+          </div>
+          {code.trim() && !name.trim() && (
+            <p className="text-[11px] text-amberlamp">Enter your display name above to join.</p>
+          )}
         </form>
       </div>
     </div>
