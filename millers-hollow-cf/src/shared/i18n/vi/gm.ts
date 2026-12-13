@@ -279,4 +279,10 @@ export const VI_GM: Record<string, string> = {
   Done: 'Xong',
   Cancel: 'Hủy',
   '{count} waiting': '{count} đang chờ',
+
+  // Table rules: Cupid, Lovers, Defender, Little Girl
+  'A Werewolf and a villager are Lovers and both alive: they win with Cupid if only those three (or the two Lovers) remain. Ending now takes that from them.':
+    'Một Ma Sói và một dân làng là Cặp Đôi và đều còn sống: họ thắng cùng Thần Tình Yêu nếu chỉ còn lại ba người đó (hoặc hai người trong Cặp Đôi). Kết thúc ngay sẽ tước cơ hội đó của họ.',
+  "Lovers also see each other's card on their phones.": 'Cặp Đôi cũng thấy lá bài của nhau trên điện thoại.',
+  'Little Girl ({name}) may not peek tonight.': 'Cô Bé ({name}) không được nhìn lén đêm nay.',
 };

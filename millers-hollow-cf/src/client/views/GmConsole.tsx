@@ -23,6 +23,7 @@ import {
 import { wolvesHaveParity } from '../../shared/engine';
 import type { MsgParam, RoleTextField } from '../../shared/i18n';
 import { isWolf, ROLES } from '../../shared/roles';
+import { tableRule } from '../../shared/tableRules';
 import type { GmAction, NightStep, Player, ProjectedRoomState, RoleId } from '../../shared/types';
 import { GmRecoveryCode } from '../components/GmRecoveryCode';
 import { VoteCounter } from '../components/VoteCounter';
@@ -605,9 +606,13 @@ export function GmConsole({
             {players.some((p) => p.alive && p.loverId && isWolf(p)) &&
               players.some((p) => p.alive && p.loverId && !isWolf(p)) && (
                 <p className="text-sm text-plum-ink">
-                  {t(
-                    'A Werewolf and a villager are Lovers and both alive: they win together if they are the last two. Ending now takes that from them.'
-                  )}
+                  {tableRule(state, 'cupidWinsWithMixedLovers')
+                    ? t(
+                        'A Werewolf and a villager are Lovers and both alive: they win with Cupid if only those three (or the two Lovers) remain. Ending now takes that from them.'
+                      )
+                    : t(
+                        'A Werewolf and a villager are Lovers and both alive: they win together if they are the last two. Ending now takes that from them.'
+                      )}
                 </p>
               )}
           </div>
@@ -766,6 +771,11 @@ export function GmConsole({
                   {currentNightRole === 'lovers' && lovers.length < 2 && (
                     <p className="text-sm text-amberlamp mt-1.5">
                       {t('Cupid did not link two Lovers. Go back with Undo, or read the call and move on.')}
+                    </p>
+                  )}
+                  {currentNightRole === 'lovers' && lovers.length === 2 && tableRule(state, 'loversSeeRoles') && (
+                    <p className="text-sm text-amberlamp mt-1.5">
+                      {t("Lovers also see each other's card on their phones.")}
                     </p>
                   )}
                   {allDead && (
@@ -959,7 +969,7 @@ export function GmConsole({
                       <strong className={ward ? 'text-sage-ink' : 'text-parchment'}>
                         {ward ? ward.name : t('tap Protect on a player below')}
                       </strong>
-                      {lastWard && lastWard.alive && (
+                      {lastWard && lastWard.alive && !tableRule(state, 'defenderMayRepeat') && (
                         <span className="block mt-1">
                           {t("{name} was protected last night and can't be chosen again.", { name: lastWard.name })}
                         </span>
@@ -975,23 +985,28 @@ export function GmConsole({
                           {wolfVictim ? wolfVictim.name : t('tap Target on a player below')}
                         </strong>
                       </p>
-                      {lg && (
-                        <button
-                          type="button"
-                          aria-pressed={pn.littleGirlCaught}
-                          onClick={() => onGmAction({ type: 'TOGGLE_LITTLE_GIRL_CAUGHT' })}
-                          className={`${chip} ${
-                            pn.littleGirlCaught
-                              ? 'bg-crimson-deep text-parchment border-crimson-deep'
-                              : 'bg-obsidian border-crimson/40 text-crimson-ink hover:bg-crimson/10'
-                          }`}
-                        >
-                          {pn.littleGirlCaught && <Check className="w-3.5 h-3.5" />}
-                          {pn.littleGirlCaught
-                            ? t('Little Girl ({name}) caught', { name: lg.name })
-                            : t('Catch Little Girl ({name})', { name: lg.name })}
-                        </button>
-                      )}
+                      {lg &&
+                        (state.round === 1 && tableRule(state, 'littleGirlPeeksFromNight2') ? (
+                          <span className="text-xs text-ash">
+                            {t('Little Girl ({name}) may not peek tonight.', { name: lg.name })}
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            aria-pressed={pn.littleGirlCaught}
+                            onClick={() => onGmAction({ type: 'TOGGLE_LITTLE_GIRL_CAUGHT' })}
+                            className={`${chip} ${
+                              pn.littleGirlCaught
+                                ? 'bg-crimson-deep text-parchment border-crimson-deep'
+                                : 'bg-obsidian border-crimson/40 text-crimson-ink hover:bg-crimson/10'
+                            }`}
+                          >
+                            {pn.littleGirlCaught && <Check className="w-3.5 h-3.5" />}
+                            {pn.littleGirlCaught
+                              ? t('Little Girl ({name}) caught', { name: lg.name })
+                              : t('Catch Little Girl ({name})', { name: lg.name })}
+                          </button>
+                        ))}
                       {father && !gm.infectUsed && (
                         <button
                           type="button"
@@ -1312,21 +1327,23 @@ export function GmConsole({
                       {looked ? t('Looked') : t('Not yet')}
                     </span>
                   )}
-                  {canAct && currentNightRole === 'cupid' && (
-                    <button
-                      type="button"
-                      aria-pressed={isCupidPick}
-                      onClick={() => onGmAction({ type: 'CUPID_TOGGLE', playerId: p.id })}
-                      className={`${chip} ${
-                        isCupidPick
-                          ? 'bg-plum-deep text-parchment border-plum-deep'
-                          : 'bg-obsidian border-hairline hover:border-plum text-parchment'
-                      }`}
-                    >
-                      <Heart className="w-3.5 h-3.5" />
-                      {isCupidPick ? t('Linked') : t('Link')}
-                    </button>
-                  )}
+                  {canAct &&
+                    currentNightRole === 'cupid' &&
+                    (tableRule(state, 'cupidMayLinkSelf') || p.role !== 'cupid') && (
+                      <button
+                        type="button"
+                        aria-pressed={isCupidPick}
+                        onClick={() => onGmAction({ type: 'CUPID_TOGGLE', playerId: p.id })}
+                        className={`${chip} ${
+                          isCupidPick
+                            ? 'bg-plum-deep text-parchment border-plum-deep'
+                            : 'bg-obsidian border-hairline hover:border-plum text-parchment'
+                        }`}
+                      >
+                        <Heart className="w-3.5 h-3.5" />
+                        {isCupidPick ? t('Linked') : t('Link')}
+                      </button>
+                    )}
                   {canAct && currentNightRole === 'seer' && p.role !== 'seer' && (
                     <button
                       type="button"
@@ -1342,22 +1359,28 @@ export function GmConsole({
                       {isInspected ? t('Inspected') : t('Inspect')}
                     </button>
                   )}
-                  {canAct && currentNightRole === 'defender' && (
-                    <button
-                      type="button"
-                      aria-pressed={isWard}
-                      disabled={p.id === gm.lastProtectedId}
-                      onClick={() => onGmAction({ type: 'DEFENDER_PROTECT', playerId: p.id })}
-                      className={`${chip} ${
-                        isWard
-                          ? 'bg-sage text-obsidian border-sage font-semibold'
-                          : 'bg-obsidian border-sage/50 hover:bg-sage/15 text-sage-ink disabled:border-hairline disabled:text-ash disabled:hover:bg-obsidian disabled:cursor-not-allowed'
-                      }`}
-                    >
-                      {isWard ? <Check className="w-3.5 h-3.5" /> : <Shield className="w-3.5 h-3.5" />}
-                      {p.id === gm.lastProtectedId ? t('Last night') : isWard ? t('Protected') : t('Protect')}
-                    </button>
-                  )}
+                  {canAct &&
+                    currentNightRole === 'defender' &&
+                    (tableRule(state, 'defenderMayProtectSelf') || p.role !== 'defender') && (
+                      <button
+                        type="button"
+                        aria-pressed={isWard}
+                        disabled={!tableRule(state, 'defenderMayRepeat') && p.id === gm.lastProtectedId}
+                        onClick={() => onGmAction({ type: 'DEFENDER_PROTECT', playerId: p.id })}
+                        className={`${chip} ${
+                          isWard
+                            ? 'bg-sage text-obsidian border-sage font-semibold'
+                            : 'bg-obsidian border-sage/50 hover:bg-sage/15 text-sage-ink disabled:border-hairline disabled:text-ash disabled:hover:bg-obsidian disabled:cursor-not-allowed'
+                        }`}
+                      >
+                        {isWard ? <Check className="w-3.5 h-3.5" /> : <Shield className="w-3.5 h-3.5" />}
+                        {!tableRule(state, 'defenderMayRepeat') && p.id === gm.lastProtectedId
+                          ? t('Last night')
+                          : isWard
+                            ? t('Protected')
+                            : t('Protect')}
+                      </button>
+                    )}
                   {canAct && currentNightRole === 'wild_child' && p.role !== 'wild_child' && (
                     <button
                       type="button"

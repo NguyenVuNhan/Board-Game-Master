@@ -80,9 +80,10 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
           </p>
         )}
         {pv.loverPartner && (
-          <p className="flex items-center justify-center gap-1.5 text-plum-ink">
+          <p className="flex items-center justify-center flex-wrap gap-1.5 text-plum-ink">
             <Heart aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
             {t('In love with')} <strong className="text-parchment">{pv.loverPartner}</strong>
+            {pv.loverPartnerRole && <span className="text-ash">({role(pv.loverPartnerRole)})</span>}
           </p>
         )}
       </>

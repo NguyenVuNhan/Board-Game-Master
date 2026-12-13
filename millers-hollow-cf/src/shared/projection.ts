@@ -1,5 +1,6 @@
 import { isWolf } from './roles';
 import { msg } from './i18n';
+import { tableRule } from './tableRules';
 import type { ProjectedRoomState, RoomState, SeatRequest } from './types';
 
 /**
@@ -90,10 +91,12 @@ export function projectStateFor(
       ? (nonHostPlayers.find((p) => p.id === state.wildChildModelId)?.name ?? null)
       : null;
 
-  const loverPartner =
+  const loverObj =
     me && me.loverId && state.phase !== 'LOBBY'
-      ? (nonHostPlayers.find((p) => p.id === me.loverId)?.name ?? null)
+      ? (nonHostPlayers.find((p) => p.id === me.loverId) ?? null)
       : null;
+  const loverPartner = loverObj?.name ?? null;
+  const loverPartnerRole = loverObj && tableRule(state, 'loversSeeRoles') ? loverObj.role : null;
 
   const firstResolution = state.pendingResolutions[0];
   const myFinalShot = Boolean(
@@ -130,6 +133,7 @@ export function projectStateFor(
         : null,
       fellowWolves,
       loverPartner,
+      loverPartnerRole,
       siblings,
       roleModel,
       charmedNames: me?.charmed ? nonHostPlayers.filter((p) => p.charmed && p.id !== me.id).map((p) => p.name) : [],
