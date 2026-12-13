@@ -339,7 +339,7 @@ export class WerewolfRoom extends Server<Env> {
         this.send(sender, { type: 'ERROR', code: 'INVALID_ACTION', message: error });
         return;
       }
-      if (msg.action.type !== 'CONFIGURE_DECK') {
+      if (msg.action.type !== 'CONFIGURE_DECK' && msg.action.type !== 'SET_TABLE_RULES') {
         this.pushUndo(prevSnapshot);
       }
       this.state = nextState;

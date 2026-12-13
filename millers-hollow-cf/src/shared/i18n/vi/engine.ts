@@ -48,6 +48,8 @@ export const VI_ENGINE: Record<string, string> = {
   "The Defender's shield turned the {who} away from {name}.": 'Khiên của Bảo Vệ đã đẩy lùi {who} khỏi {name}.',
   "{name}, the Elder, survived the {who}'s attack.": '{name}, Già Làng, đã sống sót qua đòn tấn công của {who}.',
   '{name} inherited the Captain badge.': '{name} đã thừa kế huy hiệu Trưởng Làng.',
+  '{name} the Hunter held their fire.': 'Thợ Săn {name} đã giữ lại phát súng.',
+  'The Hunter held their fire.': 'Thợ Săn đã giữ lại phát súng.',
   '{name} was elected Captain (2x vote).': '{name} đã được bầu làm Trưởng Làng (phiếu x2).',
   'The village voted out {name}, but spared the Village Idiot. {name} can no longer vote.':
     'Dân làng đã treo cổ {name}, nhưng tha cho Thằng Ngốc. {name} không còn quyền bỏ phiếu.',
@@ -81,6 +83,7 @@ export const VI_ENGINE: Record<string, string> = {
 
   // Errors
   'Deck can only be edited in Lobby.': 'Chỉ có thể chỉnh bộ bài ở phòng chờ.',
+  'Table rules can only be edited in Lobby.': 'Chỉ có thể chỉnh luật bàn ở phòng chờ.',
   'Cannot kick mid-game.': 'Không thể đuổi người chơi giữa ván.',
   'Cannot kick the Game Master.': 'Không thể đuổi Quản Trò.',
   'Need at least 4 players (plus GM) to deal roles.': 'Cần ít nhất 4 người chơi (chưa tính Quản Trò) để chia vai.',
@@ -120,6 +123,8 @@ export const VI_ENGINE: Record<string, string> = {
   'No Werewolf was dealt. The Thief must take the Werewolf card.':
     'Chưa có Ma Sói nào được chia. Kẻ Trộm phải lấy lá Ma Sói.',
   'No pending chain resolution.': 'Không có chuỗi sự kiện nào đang chờ xử lý.',
+  'No pending Hunter shot.': 'Không có phát súng Thợ Săn nào đang chờ.',
+  'The Hunter must shoot under these table rules.': 'Theo luật bàn hiện tại, Thợ Săn bắt buộc phải bắn.',
   'Target must be alive.': 'Mục tiêu phải còn sống.',
   'Captain must be alive.': 'Trưởng Làng phải còn sống.',
   'Only a living player can be voted out.': 'Chỉ có thể treo cổ người chơi còn sống.',

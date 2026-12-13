@@ -29,6 +29,10 @@ export const VI_PLAYER: Record<string, string> = {
   'Dawn {round} · Hold on': 'Bình minh {round} · Chờ chút',
   'Day {round} · Debate': 'Ngày {round} · Thảo luận',
   'Eliminated · stay silent': 'Đã bị loại · giữ im lặng',
+  'Your final shot': 'Phát súng cuối',
+  'Your final shot: tell the Game Master who you shoot.': 'Phát súng cuối của bạn: hãy nói với Quản Trò bạn bắn ai.',
+  'Your final shot: tell the Game Master who you shoot, or hold fire.':
+    'Phát súng cuối của bạn: hãy nói với Quản Trò bạn bắn ai, hoặc chọn không bắn.',
   'Debate time left': 'Thời gian thảo luận còn lại',
   'Debate ends in': 'Thảo luận kết thúc sau',
   'Last night': 'Đêm qua',

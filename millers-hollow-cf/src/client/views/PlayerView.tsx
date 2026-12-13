@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Crown, Heart, Moon, PawPrint, Skull, Timer, Users } from 'lucide-react';
+import { Crosshair, Crown, Heart, Moon, PawPrint, Skull, Timer, Users } from 'lucide-react';
 import { WOLF_ROLES } from '../../shared/roles';
 import type { ProjectedRoomState, RoleId } from '../../shared/types';
 import { HoldRevealCard } from '../components/HoldRevealCard';
@@ -163,6 +163,8 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
   }
 
   const fromVote = state.chainOrigin === 'DAY';
+  const myFinalShot = Boolean(pv.myFinalShot);
+  const canHoldFire = Boolean(state.tableRules?.hunterMayHoldFire);
   const phaseLabel =
     state.phase === 'DAWN_RESOLVE'
       ? fromVote
@@ -186,13 +188,38 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
           >
             {phaseLabel}
           </span>
-          {!me.alive && (
+          {!me.alive && !myFinalShot && (
             <span className="px-2 py-0.5 rounded bg-crimson/20 text-crimson-ink text-xs font-medium">
               {t('Eliminated · stay silent')}
             </span>
           )}
+          {myFinalShot && (
+            <span className="px-2 py-0.5 rounded bg-amberlamp/20 text-amberlamp text-xs font-medium">
+              {t('Your final shot')}
+            </span>
+          )}
         </div>
       </div>
+
+      {myFinalShot && (
+        <section
+          role="status"
+          aria-labelledby="final-shot-heading"
+          className="bg-slateink border border-amberlamp/60 rounded-xl p-4 flex items-center gap-3.5"
+        >
+          <Crosshair aria-hidden="true" className="w-6 h-6 text-amberlamp shrink-0" />
+          <div className="space-y-1">
+            <h2 id="final-shot-heading" className="font-serif text-lg font-semibold text-parchment">
+              {t('Your final shot')}
+            </h2>
+            <p className="text-sm text-parchment/90">
+              {canHoldFire
+                ? t('Your final shot: tell the Game Master who you shoot, or hold fire.')
+                : t('Your final shot: tell the Game Master who you shoot.')}
+            </p>
+          </div>
+        </section>
+      )}
 
       {timerRunning && (
         <div
@@ -235,7 +262,7 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
         </section>
       )}
 
-      {!me.alive && (
+      {!me.alive && !myFinalShot && (
         <section
           aria-labelledby="you-died"
           className="bg-slateink border border-crimson/40 rounded-xl p-3.5 flex items-center gap-3.5"

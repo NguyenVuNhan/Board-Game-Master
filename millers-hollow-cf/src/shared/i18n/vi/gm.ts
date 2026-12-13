@@ -208,6 +208,9 @@ export const VI_GM: Record<string, string> = {
   'The Hunter': 'Thợ Săn',
   '{name} names a successor': '{name} chọn người kế nhiệm',
   'The Captain': 'Trưởng Làng',
+  'Hold fire': 'Không bắn',
+  'Ask the Hunter who they shoot, then tap Shoot on that player, or tap Hold fire if they choose not to shoot.':
+    'Hỏi Thợ Săn bắn ai rồi chạm Bắn ở người chơi đó, hoặc chạm Không bắn nếu họ chọn giữ lại phát súng.',
   'Ask the Hunter who they shoot, then tap Shoot on that player. This must happen before play continues.':
     'Hỏi Thợ Săn bắn ai, rồi chạm Bắn ở người chơi đó. Phải xong bước này mới tiếp tục ván.',
   'Ask the dying Captain who inherits the badge, then tap Make Captain on that player.':
@@ -261,7 +264,10 @@ export const VI_GM: Record<string, string> = {
   Target: 'Chọn',
   Poison: 'Đầu độc',
   'Shoot {name}?': 'Bắn {name}?',
-  "{name}'s card is revealed to everyone.": 'Lá bài của {name} được lật cho mọi người thấy.',
+  '{name} is the Elder: killing them strips every villager of their powers. Their card stays face down until the game ends.':
+    '{name} là Già Làng: giết người này sẽ làm toàn bộ dân làng mất năng lực. Lá bài của họ vẫn úp cho đến khi hết ván.',
+  '{name} is eliminated. Their card stays face down until the game ends.':
+    '{name} bị loại. Lá bài của họ vẫn úp cho đến khi hết ván.',
   'Shoot {name}': 'Bắn {name}',
   'Make {name} Captain?': 'Chọn {name} làm Trưởng Làng?',
   'Make {name} Captain': 'Chọn {name} làm Trưởng Làng',

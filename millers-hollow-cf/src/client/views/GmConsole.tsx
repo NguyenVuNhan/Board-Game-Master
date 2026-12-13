@@ -1090,23 +1090,39 @@ export function GmConsole({
           const res = gm.pendingResolutions[0];
           const actor = getPlayer(res.playerId);
           const isHunter = res.type === 'HUNTER_SHOT';
+          const canHoldFire = isHunter && Boolean(state.tableRules?.hunterMayHoldFire);
           return (
             <section className="bg-slateink border border-crimson/60 rounded-2xl p-5 space-y-2">
-              <h2 className="font-serif text-xl font-semibold text-parchment flex items-center gap-2">
-                {isHunter ? (
-                  <Crosshair aria-hidden="true" className="w-5 h-5 text-crimson-ink shrink-0" />
-                ) : (
-                  <Crown aria-hidden="true" className="w-5 h-5 text-amberlamp shrink-0" />
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-serif text-xl font-semibold text-parchment flex items-center gap-2">
+                  {isHunter ? (
+                    <Crosshair aria-hidden="true" className="w-5 h-5 text-crimson-ink shrink-0" />
+                  ) : (
+                    <Crown aria-hidden="true" className="w-5 h-5 text-amberlamp shrink-0" />
+                  )}
+                  {isHunter
+                    ? t('{name} takes a final shot', { name: actor?.name ?? t('The Hunter') })
+                    : t('{name} names a successor', { name: actor?.name ?? t('The Captain') })}
+                </h2>
+                {canHoldFire && (
+                  <button
+                    type="button"
+                    onClick={() => onGmAction({ type: 'HUNTER_HOLD_FIRE' })}
+                    className="h-10 px-3 rounded-lg bg-obsidian border border-hairline hover:border-amberlamp/50 text-sm text-parchment shrink-0"
+                  >
+                    {t('Hold fire')}
+                  </button>
                 )}
-                {isHunter
-                  ? t('{name} takes a final shot', { name: actor?.name ?? t('The Hunter') })
-                  : t('{name} names a successor', { name: actor?.name ?? t('The Captain') })}
-              </h2>
+              </div>
               <p className="text-sm text-ash">
                 {isHunter
-                  ? t(
-                      'Ask the Hunter who they shoot, then tap Shoot on that player. This must happen before play continues.'
-                    )
+                  ? canHoldFire
+                    ? t(
+                        'Ask the Hunter who they shoot, then tap Shoot on that player, or tap Hold fire if they choose not to shoot.'
+                      )
+                    : t(
+                        'Ask the Hunter who they shoot, then tap Shoot on that player. This must happen before play continues.'
+                      )
                   : t('Ask the dying Captain who inherits the badge, then tap Make Captain on that player.')}
                 {fromVote && ` ${t('Unless that ends the game, night falls right after.')}`}
               </p>
@@ -1460,7 +1476,15 @@ export function GmConsole({
                           gm.pendingResolutions[0].type === 'HUNTER_SHOT'
                             ? {
                                 title: t('Shoot {name}?', { name: p.name }),
-                                detail: t("{name}'s card is revealed to everyone.", { name: p.name }),
+                                detail:
+                                  p.role === 'elder' && !state.powersLost
+                                    ? t(
+                                        '{name} is the Elder: killing them strips every villager of their powers. Their card stays face down until the game ends.',
+                                        { name: p.name }
+                                      )
+                                    : t('{name} is eliminated. Their card stays face down until the game ends.', {
+                                        name: p.name,
+                                      }),
                                 confirmLabel: t('Shoot {name}', { name: p.name }),
                                 tone: 'crimson',
                                 action: {

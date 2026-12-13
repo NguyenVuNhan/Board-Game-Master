@@ -23,6 +23,7 @@ export function projectStateFor(
   const captainSettled = state.captainSettled ?? false;
   const powersLost = state.powersLost ?? false;
   const ravenMark = state.ravenMarkId ? (state.players.find((p) => p.id === state.ravenMarkId)?.name ?? null) : null;
+  const tableRules = state.tableRules ?? {};
 
   if (isHostView) {
     return {
@@ -36,6 +37,7 @@ export function projectStateFor(
       powersLost,
       ravenMark,
       deckConfig: state.deckConfig,
+      tableRules,
       dawnSummary: state.dawnSummary,
       dawnMsgs: state.dawnMsgs ?? [],
       winner: state.winner,
@@ -93,6 +95,11 @@ export function projectStateFor(
       ? (nonHostPlayers.find((p) => p.id === me.loverId)?.name ?? null)
       : null;
 
+  const firstResolution = state.pendingResolutions[0];
+  const myFinalShot = Boolean(
+    me && state.phase === 'DAWN_RESOLVE' && firstResolution?.type === 'HUNTER_SHOT' && firstResolution.playerId === me.id
+  );
+
   return {
     roomCode: state.roomCode,
     isHostView: false,
@@ -104,6 +111,7 @@ export function projectStateFor(
     powersLost,
     ravenMark,
     deckConfig: state.deckConfig,
+    tableRules,
     dawnSummary: publicDawn,
     dawnMsgs: (state.dawnMsgs ?? []).map((m) => msg('{name}', { name: m.p?.name ?? '' })),
     winner: state.winner,
@@ -125,6 +133,7 @@ export function projectStateFor(
       siblings,
       roleModel,
       charmedNames: me?.charmed ? nonHostPlayers.filter((p) => p.charmed && p.id !== me.id).map((p) => p.name) : [],
+      myFinalShot,
       roster: nonHostPlayers.map((p) => ({
         id: p.id,
         name: p.name,

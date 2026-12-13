@@ -30,6 +30,7 @@ export function createInitialRoomState(roomCode: string): RoomState {
     round: 0,
     players: [],
     deckConfig: { ...DEFAULT_DECK_CONFIG },
+    tableRules: {},
     spareCards: [],
     nightQueue: [],
     nightStepIndex: 0,
@@ -305,6 +306,13 @@ function elderShrugs(state: RoomState, victimId: string, littleGirlCaught: boole
 
 /** After a day elimination: settle the chain it set off, or end the game, or fall into night. */
 function afterDayElimination(state: RoomState): RoomState {
+  if (state.angelWon) {
+    state.pendingResolutions = [];
+    delete state.chainOrigin;
+    state.winner = evaluateWinner(state);
+    state.phase = 'GAME_OVER';
+    return state;
+  }
   if (state.pendingResolutions.length > 0) {
     state.phase = 'DAWN_RESOLVE';
     state.chainOrigin = 'DAY';
@@ -320,6 +328,30 @@ function afterDayElimination(state: RoomState): RoomState {
   return state;
 }
 
+/** After one DAWN_RESOLVE step completes: end the game if decided, or resume day/night once the queue empties. */
+function finishChainStep(state: RoomState) {
+  if (state.angelWon) {
+    state.pendingResolutions = [];
+    delete state.chainOrigin;
+    state.winner = evaluateWinner(state);
+    state.phase = 'GAME_OVER';
+    return;
+  }
+  if (state.pendingResolutions.length > 0) return;
+  const fromVote = state.chainOrigin === 'DAY';
+  const winner = evaluateWinner(state);
+  if (winner) {
+    state.winner = winner;
+    state.phase = 'GAME_OVER';
+  } else if (fromVote) {
+    // The village already voted today: the chain closes the day.
+    endOfVote(state);
+  } else {
+    enterDayDebate(state);
+  }
+  delete state.chainOrigin;
+}
+
 export function applyGmAction(
   prevState: RoomState,
   action: GmAction,
@@ -331,6 +363,12 @@ export function applyGmAction(
     case 'CONFIGURE_DECK': {
       if (state.phase !== 'LOBBY') return { nextState: prevState, error: 'Deck can only be edited in Lobby.' };
       state.deckConfig = { ...action.deckConfig };
+      return { nextState: state };
+    }
+
+    case 'SET_TABLE_RULES': {
+      if (state.phase !== 'LOBBY') return { nextState: prevState, error: 'Table rules can only be edited in Lobby.' };
+      state.tableRules = { ...action.tableRules };
       return { nextState: state };
     }
 
@@ -893,6 +931,13 @@ export function applyGmAction(
       const marked = pn.ravenTargetId ? getPlayer(state, pn.ravenTargetId) : null;
       state.ravenMarkId = marked && marked.alive ? marked.id : null;
 
+      if (state.angelWon) {
+        state.pendingResolutions = [];
+        delete state.chainOrigin;
+        state.winner = evaluateWinner(state);
+        state.phase = 'GAME_OVER';
+        return { nextState: state };
+      }
       if (state.pendingResolutions.length > 0) {
         state.phase = 'DAWN_RESOLVE';
         state.chainOrigin = 'NIGHT';
@@ -938,19 +983,28 @@ export function applyGmAction(
         log(state, 'DAY', msg('{name} inherited the Captain badge.', { name: target.name }));
       }
 
-      if (state.pendingResolutions.length === 0) {
-        const winner = evaluateWinner(state);
-        if (winner) {
-          state.winner = winner;
-          state.phase = 'GAME_OVER';
-        } else if (fromVote) {
-          // The village already voted today: the chain closes the day.
-          endOfVote(state);
-        } else {
-          enterDayDebate(state);
-        }
-        delete state.chainOrigin;
+      finishChainStep(state);
+      return { nextState: state };
+    }
+
+    case 'HUNTER_HOLD_FIRE': {
+      if (state.phase !== 'DAWN_RESOLVE' || state.pendingResolutions[0]?.type !== 'HUNTER_SHOT') {
+        return { nextState: prevState, error: 'No pending Hunter shot.' };
       }
+      if (!state.tableRules?.hunterMayHoldFire) {
+        return { nextState: prevState, error: 'The Hunter must shoot under these table rules.' };
+      }
+      const res = state.pendingResolutions.shift()!;
+      const hunter = getPlayer(state, res.playerId);
+      const phase = state.chainOrigin === 'DAY' ? 'DAY' : state.phase;
+      log(
+        state,
+        phase,
+        hunter
+          ? msg('{name} the Hunter held their fire.', { name: hunter.name })
+          : msg('The Hunter held their fire.')
+      );
+      finishChainStep(state);
       return { nextState: state };
     }
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Check, Info, Minus, Plus, QrCode, Shuffle, X } from 'lucide-react';
 import { computeDeckAndBalance, DECK_TOGGLE_ROLE, recommendedWolves, ROLES, type DeckToggle } from '../../shared/roles';
-import type { DeckConfig, GmAction, ProjectedRoomState, RoleId } from '../../shared/types';
+import type { DeckConfig, GmAction, ProjectedRoomState, RoleId, TableRules } from '../../shared/types';
 import { useT } from '../lib/i18n';
 import { deckForPreset, matchingPreset, PRESETS } from '../lib/presets';
 
@@ -151,6 +151,10 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
 
   const updateDeck = (patch: Partial<DeckConfig>) => {
     onGmAction({ type: 'CONFIGURE_DECK', deckConfig: { ...state.deckConfig, ...patch } });
+  };
+
+  const updateTableRules = (patch: Partial<TableRules>) => {
+    onGmAction({ type: 'SET_TABLE_RULES', tableRules: { ...state.tableRules, ...patch } });
   };
 
   return (
@@ -454,6 +458,46 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
                 ? t('More roles ({count}) · {inPlay} in play', { count: expansion.length, inPlay: expansionInPlay })
                 : t('More roles ({count})', { count: expansion.length })}
           </button>
+
+          {/* Table rules */}
+          <div className="pt-4 border-t border-hairline space-y-2">
+            <h3 className="text-sm font-semibold text-ash">{t('Table rules')}</h3>
+            {(() => {
+              const holdFire = Boolean(state.tableRules?.hunterMayHoldFire);
+              return (
+                <button
+                  type="button"
+                  disabled={!isHost}
+                  aria-pressed={holdFire}
+                  onClick={() => updateTableRules({ hunterMayHoldFire: !holdFire })}
+                  className="w-full flex items-center justify-between gap-3 text-left p-2 rounded-lg disabled:cursor-default enabled:hover:bg-obsidian transition"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className={`block text-sm font-medium ${holdFire ? 'text-parchment' : 'text-ash'}`}>
+                      {t('Hunter may hold fire')}
+                    </span>
+                    <span className="block text-xs text-ash">
+                      {t('Off = the Hunter must shoot (official rule).')}
+                    </span>
+                  </span>
+                  {isHost ? (
+                    <span
+                      aria-hidden="true"
+                      className={`w-6 h-6 rounded-md border flex items-center justify-center shrink-0 ${
+                        holdFire ? 'bg-amberlamp border-amberlamp text-obsidian' : 'border-ash/60 text-transparent'
+                      }`}
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                    </span>
+                  ) : (
+                    <span className={`text-xs shrink-0 ${holdFire ? 'text-amberlamp' : 'text-ash'}`}>
+                      {holdFire ? t('On') : t('Off')}
+                    </span>
+                  )}
+                </button>
+              );
+            })()}
+          </div>
 
           {/* Footer */}
           <div className="pt-4 border-t border-hairline flex flex-col sm:flex-row sm:items-center justify-between gap-3">

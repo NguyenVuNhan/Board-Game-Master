@@ -77,6 +77,11 @@ export interface DeckConfig {
   piper?: boolean;
 }
 
+export interface TableRules {
+  /** Strict rule when false/absent: the Hunter must shoot. */
+  hunterMayHoldFire?: boolean;
+}
+
 export interface PendingNightActions {
   cupidPicked: string[];
   seerCheckedId: string | null;
@@ -134,6 +139,8 @@ export interface RoomState {
   round: number;
   players: Player[];
   deckConfig: DeckConfig;
+  /** Optional house/table rules. Absent in older rooms = strict defaults. */
+  tableRules?: TableRules;
   spareCards: RoleId[];
   nightQueue: NightStep[];
   nightStepIndex: number;
@@ -213,6 +220,7 @@ export interface ProjectedRoomState {
   /** Public: the player the Raven marked last night. */
   ravenMark: string | null;
   deckConfig: DeckConfig;
+  tableRules: TableRules;
   dawnSummary: string[];
   /** dawnSummary as Msgs: the GM's carry the cause, the players' only name and card. */
   dawnMsgs: Msg[];
@@ -259,6 +267,8 @@ export interface ProjectedRoomState {
     roleModel: string | null;
     /** Everyone charmed by the Piper, shown only to the charmed. */
     charmedNames: string[];
+    /** True only for the dying Hunter whose final shot is the current pending resolution. */
+    myFinalShot: boolean;
     roster: ProjectedPlayer[];
     chronicle: ChronicleEntry[];
   };
@@ -266,6 +276,7 @@ export interface ProjectedRoomState {
 
 export type GmAction =
   | { type: 'CONFIGURE_DECK'; deckConfig: DeckConfig }
+  | { type: 'SET_TABLE_RULES'; tableRules: TableRules }
   | { type: 'START_GAME' }
   | { type: 'BEGIN_NIGHT' }
   | { type: 'SKIP_CAPTAIN' }
@@ -281,6 +292,7 @@ export type GmAction =
   | { type: 'DEFENDER_PROTECT'; playerId: string }
   | { type: 'NEXT_NIGHT_STEP' }
   | { type: 'RESOLVE_CHAIN'; targetId: string }
+  | { type: 'HUNTER_HOLD_FIRE' }
   | { type: 'TOGGLE_CAPTAIN'; playerId: string }
   | { type: 'LYNCH_PLAYER'; playerId: string }
   | { type: 'SKIP_VOTE_TO_NIGHT' }
