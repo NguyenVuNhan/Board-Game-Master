@@ -118,6 +118,8 @@ export const VI_GM: Record<string, string> = {
   'Deal new cards': 'Chia bài mới',
   Restart: 'Chơi lại',
   Recovery: 'Khôi phục',
+  'Hide recovery code': 'Ẩn mã khôi phục',
+  More: 'Thêm',
   'The village killed its Elder.': 'Dân làng đã giết Già Làng.',
   'Every villager has lost their powers: their roles are no longer called at night and the Hunter no longer shoots.':
     'Tất cả dân làng đã mất năng lực: vai của họ không còn được gọi vào ban đêm và Thợ Săn không còn bắn.',

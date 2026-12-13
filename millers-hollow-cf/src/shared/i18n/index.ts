@@ -1,5 +1,6 @@
 import { ROLES, type RoleDefinition } from '../roles';
 import type { RoleId } from '../types';
+import { EN } from './en';
 import { VI } from './vi';
 import { VI_ROLES } from './vi/roles';
 
@@ -30,7 +31,7 @@ export function roleRef(id: RoleId): string {
   return ROLE_PREFIX + id;
 }
 
-const DICTS: Record<Lang, Record<string, string>> = { en: {}, vi: VI };
+const DICTS: Record<Lang, Record<string, string>> = { en: EN, vi: VI };
 
 export function translate(s: string, lang: Lang): string {
   return DICTS[lang][s] ?? s;

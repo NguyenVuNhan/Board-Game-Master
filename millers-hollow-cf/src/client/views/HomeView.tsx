@@ -37,7 +37,7 @@ function rememberName(name: string) {
 }
 
 const inputCls =
-  'w-full h-12 bg-obsidian border border-hairline focus:border-amberlamp rounded-xl px-3.5 text-base text-parchment placeholder:text-ash outline-none';
+  'w-full h-12 bg-ground border border-line focus:border-accent rounded-2xl px-3.5 text-base text-ink placeholder:text-muted outline-none';
 
 export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
   const { t } = useT();
@@ -71,7 +71,7 @@ export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
 
   const nameField = (
     <div className="space-y-1.5">
-      <label htmlFor="display-name" className="block text-sm font-medium text-parchment">
+      <label htmlFor="display-name" className="block text-sm font-medium text-ink">
         {t('Your name')}
       </label>
       <input
@@ -91,33 +91,33 @@ export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
   return (
     <div className="max-w-md mx-auto mt-4 sm:mt-10 space-y-6">
       <div className="text-center space-y-3">
-        <div className="w-20 mx-auto rounded-xl overflow-hidden border border-amberlamp/40 shadow-2xl">
+        <div className="w-36 sm:w-44 mx-auto rounded-2xl overflow-hidden shadow-glow -rotate-3 ring-1 ring-accent/40">
           <img src={CARD_BACK_IMG} alt="" className="w-full aspect-[3/4] object-cover" />
         </div>
         {invited ? (
           <>
-            <h1 className="font-serif text-3xl font-bold text-parchment">
-              {t('Join')} <span className="font-mono text-amberlamp">{cleanCode}</span>
+            <h1 className="font-display text-4xl font-extrabold text-ink">
+              {t('Join')} <span className="tabular-nums text-accent-ink">{cleanCode}</span>
             </h1>
-            <p className="text-sm text-ash">{t("You've been invited to a game of Miller's Hollow.")}</p>
+            <p className="text-sm text-muted">{t("You've been invited to a game of Miller's Hollow.")}</p>
           </>
         ) : (
           <>
-            <h1 className="font-serif text-3xl font-bold text-parchment">Miller's Hollow</h1>
-            <p className="text-sm text-ash">{t('One phone runs the night. Everyone else holds a secret card.')}</p>
+            <h1 className="font-display text-4xl font-extrabold text-ink">Miller's Hollow</h1>
+            <p className="text-sm text-muted">{t('One phone runs the night. Everyone else holds a secret card.')}</p>
           </>
         )}
       </div>
 
       {invited ? (
-        <div className="bg-slateink border border-hairline rounded-2xl p-5 space-y-4">
+        <div className="bg-surface border border-transparent rounded-3xl p-5 space-y-4">
           {!recovering ? (
             <form onSubmit={join} className="space-y-4">
               {nameField}
               <button
                 type="submit"
                 disabled={!cleanName}
-                className="w-full h-12 rounded-xl bg-amberlamp text-obsidian font-semibold text-base hover:brightness-110 disabled:bg-hairline disabled:text-ash disabled:cursor-not-allowed transition flex items-center justify-center gap-2"
+                className="w-full h-12 rounded-2xl bg-accent text-white font-semibold text-base hover:brightness-110 disabled:bg-line disabled:text-muted disabled:cursor-not-allowed transition flex items-center justify-center gap-2"
               >
                 <Users className="w-4 h-4" />
                 {t('Join the game')}
@@ -125,11 +125,11 @@ export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
             </form>
           ) : (
             <form onSubmit={recover} className="space-y-3">
-              <h2 className="font-serif text-lg font-semibold text-parchment">{t('Take back the Game Master seat')}</h2>
-              <p className="text-sm text-ash">
+              <h2 className="font-display text-lg font-bold text-ink">{t('Take back the Game Master seat')}</h2>
+              <p className="text-sm text-muted">
                 {t('Enter the recovery code from your old phone. That phone stops being the Game Master.')}
               </p>
-              <label htmlFor="home-recovery-code" className="block text-sm font-medium text-parchment">
+              <label htmlFor="home-recovery-code" className="block text-sm font-medium text-ink">
                 {t('Recovery code')}
               </label>
               <input
@@ -141,20 +141,20 @@ export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
                 spellCheck={false}
                 maxLength={12}
                 placeholder={t('8 letters or digits')}
-                className={`${inputCls} font-mono tracking-widest placeholder:tracking-normal placeholder:font-sans`}
+                className={`${inputCls} tabular-nums tracking-widest placeholder:tracking-normal `}
               />
               <div className="flex gap-2">
                 <button
                   type="submit"
                   disabled={!recoveryCode.trim()}
-                  className="flex-1 h-12 rounded-xl bg-amberlamp text-obsidian font-semibold text-sm hover:brightness-110 disabled:bg-hairline disabled:text-ash disabled:cursor-not-allowed transition"
+                  className="flex-1 h-12 rounded-2xl bg-accent text-white font-semibold text-sm hover:brightness-110 disabled:bg-line disabled:text-muted disabled:cursor-not-allowed transition"
                 >
                   {t('Take over')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setRecovering(false)}
-                  className="h-12 px-4 rounded-xl bg-obsidian border border-hairline hover:border-amberlamp/50 text-sm text-parchment transition"
+                  className="h-12 px-4 rounded-2xl bg-raised border border-transparent hover:bg-line text-sm text-ink transition"
                 >
                   {t('Back')}
                 </button>
@@ -164,11 +164,11 @@ export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
 
           {/* An invite link only joins: hosting a game lives on the plain home page. */}
           {!recovering && (
-            <div className="pt-3 border-t border-hairline flex justify-center">
+            <div className="pt-3 border-t border-line flex justify-center">
               <button
                 type="button"
                 onClick={() => setRecovering(true)}
-                className="h-10 px-3 text-sm text-ash hover:text-parchment flex items-center gap-1.5"
+                className="h-10 px-3 text-sm text-muted hover:text-ink flex items-center gap-1.5"
               >
                 <KeyRound aria-hidden="true" className="w-4 h-4" />
                 {t("I'm the Game Master of this room")}
@@ -177,24 +177,24 @@ export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
           )}
         </div>
       ) : (
-        <div className="bg-slateink border border-hairline rounded-2xl p-5 space-y-4">
+        <div className="bg-surface border border-transparent rounded-3xl p-5 space-y-4">
           {nameField}
 
           <button
             type="button"
             onClick={host}
-            className="w-full h-12 rounded-xl bg-amberlamp text-obsidian font-semibold text-base hover:brightness-110 transition flex items-center justify-center gap-2"
+            className="w-full h-12 rounded-2xl bg-accent text-white font-semibold text-base hover:brightness-110 transition flex items-center justify-center gap-2"
           >
             <Moon className="w-4 h-4" />
             {t('Host a new game')}
           </button>
 
           <div className="relative flex items-center py-1">
-            <div className="flex-grow border-t border-hairline" />
-            <span id="join-label" className="px-3 text-sm text-ash">
+            <div className="flex-grow border-t border-line" />
+            <span id="join-label" className="px-3 text-sm text-muted">
               {t('or join with a room code')}
             </span>
-            <div className="flex-grow border-t border-hairline" />
+            <div className="flex-grow border-t border-line" />
           </div>
 
           <form onSubmit={join} className="space-y-2">
@@ -209,18 +209,18 @@ export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
                 placeholder="MH-4829"
-                className={`${inputCls} flex-1 font-mono uppercase`}
+                className={`${inputCls} flex-1 tabular-nums uppercase`}
               />
               <button
                 type="submit"
                 disabled={!cleanName || !cleanCode}
-                className="h-12 px-5 rounded-xl bg-obsidian border border-amberlamp/50 hover:bg-amberlamp/15 disabled:border-hairline disabled:text-ash disabled:cursor-not-allowed text-amberlamp text-sm font-semibold flex items-center gap-1.5 transition"
+                className="h-12 px-5 rounded-2xl bg-ground border border-accent/50 hover:bg-accent/15 disabled:border-line disabled:text-muted disabled:cursor-not-allowed text-accent-ink text-sm font-semibold flex items-center gap-1.5 transition"
               >
                 <Users className="w-4 h-4" />
                 {t('Join')}
               </button>
             </div>
-            {cleanCode && !cleanName && <p className="text-sm text-amberlamp">{t('Enter your name above to join.')}</p>}
+            {cleanCode && !cleanName && <p className="text-sm text-accent-ink">{t('Enter your name above to join.')}</p>}
           </form>
         </div>
       )}
@@ -243,7 +243,7 @@ function PastGames() {
   return (
     <section aria-labelledby="past-heading" className="space-y-2 pt-2">
       <div className="flex items-center justify-between">
-        <h2 id="past-heading" className="text-sm font-semibold text-ash">
+        <h2 id="past-heading" className="font-display text-lg font-bold text-ink">
           {t('Your past games')}
         </h2>
         <button
@@ -252,21 +252,21 @@ function PastGames() {
             clearHistory();
             setGames([]);
           }}
-          className="h-9 px-2 text-sm text-ash hover:text-parchment"
+          className="h-9 px-2 text-sm text-muted hover:text-ink"
         >
           {t('Clear')}
         </button>
       </div>
-      <ul className="divide-y divide-hairline border-y border-hairline">
+      <ul className="bg-surface rounded-3xl px-4 divide-y divide-line/60">
         {games.slice(0, 5).map((g) => (
-          <li key={g.id} className="py-2.5 flex items-center justify-between gap-3">
+          <li key={g.id} className="py-3 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-sm text-parchment truncate">{g.title}</p>
-              <p className="text-xs text-ash">
+              <p className="text-sm text-ink truncate">{g.title}</p>
+              <p className="text-xs text-muted">
                 {line(g)} · {t('{count} players', { count: g.players })}
               </p>
             </div>
-            <time dateTime={new Date(g.endedAt).toISOString()} className="text-xs text-ash shrink-0 tabular-nums">
+            <time dateTime={new Date(g.endedAt).toISOString()} className="text-xs text-muted shrink-0 tabular-nums">
               {new Date(g.endedAt).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-GB', {
                 day: 'numeric',
                 month: 'short',

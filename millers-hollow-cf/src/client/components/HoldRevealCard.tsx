@@ -90,7 +90,7 @@ export function HoldRevealCard({ playerName, roleId, onExplainRole, secrets, onR
               className="w-full h-full object-cover"
               draggable={false}
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-obsidian/90 via-obsidian/20 to-transparent flex flex-col items-center justify-end p-5 text-center">
+            <div className="absolute inset-0 bg-gradient-to-t from-ground/90 via-ground/20 to-transparent flex flex-col items-center justify-end p-5 text-center">
               <div className="relative w-12 h-12 mb-2 flex items-center justify-center" aria-hidden="true">
                 <svg className="w-12 h-12 -rotate-90" viewBox="0 0 44 44">
                   <circle cx="22" cy="22" r="19" fill="none" stroke="rgba(237,230,216,0.2)" strokeWidth="2.5" />
@@ -99,7 +99,7 @@ export function HoldRevealCard({ playerName, roleId, onExplainRole, secrets, onR
                     cy="22"
                     r="19"
                     fill="none"
-                    stroke="#D99B43"
+                    stroke="#B69CFF"
                     strokeWidth="2.5"
                     strokeDasharray="119.38"
                     strokeDashoffset={flipped ? 0 : pressing ? 30 : 119.38}
@@ -107,29 +107,29 @@ export function HoldRevealCard({ playerName, roleId, onExplainRole, secrets, onR
                     className="transition-all duration-150"
                   />
                 </svg>
-                <Eye className="w-4 h-4 text-amberlamp absolute" />
+                <Eye className="w-4 h-4 text-accent-ink absolute" />
               </div>
-              <div className="font-serif text-base font-semibold text-parchment">{playerName}</div>
-              <div className="text-xs text-parchment/80">{t('Press & hold to peek')}</div>
+              <div className="font-display text-base font-bold text-ink">{playerName}</div>
+              <div className="text-xs text-ink/80">{t('Press & hold to peek')}</div>
             </div>
           </div>
 
           {/* Front */}
           <div className="card-face card-face-front relative" aria-hidden={!flipped}>
             <img src={roleDef.img} alt={role(roleId)} className="w-full h-full object-cover" draggable={false} />
-            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-obsidian via-obsidian/90 to-transparent p-4 pt-12 text-center">
+            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ground via-ground/90 to-transparent p-4 pt-12 text-center">
               <span
-                className={`inline-block px-2 py-0.5 rounded text-xs font-mono uppercase tracking-wider mb-1 ${
+                className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold mb-1.5 ${
                   roleDef.team === 'WEREWOLF'
-                    ? 'bg-crimson/25 text-crimson-ink border border-crimson/40'
-                    : 'bg-sage/20 text-sage-ink border border-sage/40'
+                    ? 'bg-danger/25 text-danger-ink'
+                    : 'bg-good/20 text-good-ink'
                 }`}
               >
                 {role(roleId, 'teamLabel')}
               </span>
-              <h2 className="font-serif text-2xl font-bold text-parchment">{role(roleId)}</h2>
-              <p className="text-xs text-parchment/80 mt-1">{role(roleId, 'cardLine')}</p>
-              {secrets && <div className="mt-2 pt-2 border-t border-parchment/15 space-y-1 text-xs">{secrets}</div>}
+              <h2 className="font-display text-2xl font-bold text-ink">{role(roleId)}</h2>
+              <p className="text-xs text-ink/80 mt-1">{role(roleId, 'cardLine')}</p>
+              {secrets && <div className="mt-2 pt-2 border-t border-ink/15 space-y-1 text-xs">{secrets}</div>}
             </div>
           </div>
         </div>
@@ -139,7 +139,7 @@ export function HoldRevealCard({ playerName, roleId, onExplainRole, secrets, onR
         <button
           type="button"
           onClick={() => onExplainRole(roleId)}
-          className="h-11 px-4 rounded-lg bg-slateink border border-amberlamp/40 hover:bg-amberlamp/15 text-amberlamp text-xs font-medium flex items-center gap-1.5 transition"
+          className="h-12 px-5 rounded-full bg-accent/20 hover:bg-accent/30 text-accent-ink text-sm font-bold flex items-center gap-1.5 transition"
         >
           <Info className="w-3.5 h-3.5" />
           {t('Explain My Role')}
@@ -156,7 +156,7 @@ export function HoldRevealCard({ playerName, roleId, onExplainRole, secrets, onR
               setFlipped(true);
             }
           }}
-          className="h-11 px-4 rounded-lg bg-slateink border border-hairline hover:border-parchment/40 text-parchment text-xs font-medium transition"
+          className="h-12 px-5 rounded-full bg-surface hover:bg-raised text-ink text-sm font-semibold transition"
         >
           {flipped ? t('Hide Card') : t('Show for 8s')}
         </button>

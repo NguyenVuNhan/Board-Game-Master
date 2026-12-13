@@ -27,7 +27,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     team: 'WEREWOLF',
     teamLabel: 'Werewolf Pack',
     wakeOrder: 4,
-    timing: 'Every Night',
+    timing: 'Every night',
     weight: -6,
     img: '/cards/werewolf.webp',
     summary:
@@ -43,7 +43,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     team: 'VILLAGER',
     teamLabel: 'Village',
     wakeOrder: 3,
-    timing: 'Every Night',
+    timing: 'Every night',
     weight: 7,
     img: '/cards/seer.webp',
     summary: 'Each night, choose one player to inspect and learn their true secret identity.',
@@ -58,7 +58,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     team: 'VILLAGER',
     teamLabel: 'Village',
     wakeOrder: 5,
-    timing: 'Every Night',
+    timing: 'Every night',
     weight: 6,
     img: '/cards/witch.webp',
     summary:
@@ -75,7 +75,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     team: 'VILLAGER',
     teamLabel: 'Village',
     wakeOrder: 99,
-    timing: 'On Death',
+    timing: 'On death',
     weight: 3,
     img: '/cards/hunter.webp',
     summary:
@@ -91,7 +91,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     team: 'VILLAGER',
     teamLabel: 'Village',
     wakeOrder: 2,
-    timing: 'Night 1 Only',
+    timing: 'Night 1 only',
     weight: 1,
     img: '/cards/cupid.webp',
     summary:
@@ -107,7 +107,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     team: 'VILLAGER',
     teamLabel: 'Village',
     wakeOrder: 2.5,
-    timing: 'Every Night',
+    timing: 'Every night',
     weight: 5,
     img: '/cards/defender.webp',
     summary:
@@ -139,7 +139,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     team: 'VILLAGER',
     teamLabel: 'Neutral / Village',
     wakeOrder: 1,
-    timing: 'Night 1 Only',
+    timing: 'Night 1 only',
     weight: 1,
     img: '/cards/thief.webp',
     summary:
@@ -171,7 +171,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     team: 'VILLAGER',
     teamLabel: 'Village',
     wakeOrder: 99,
-    timing: 'On a Tied Vote',
+    timing: 'On a tied vote',
     weight: 1,
     img: '/cards/scapegoat.webp',
     summary: 'If the village vote ends in a tie, you are eliminated instead of the tied players.',
@@ -186,7 +186,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     team: 'VILLAGER',
     teamLabel: 'Village',
     wakeOrder: 99,
-    timing: 'When Voted Out',
+    timing: 'When voted out',
     weight: 2,
     img: '/cards/village-idiot.webp',
     summary:
@@ -282,7 +282,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     team: 'WEREWOLF',
     teamLabel: 'Werewolf Pack',
     wakeOrder: 4.2,
-    timing: 'Every Night',
+    timing: 'Every night',
     weight: -9,
     img: '/cards/big-bad-wolf.webp',
     summary:
@@ -298,7 +298,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     team: 'WEREWOLF',
     teamLabel: 'Alone',
     wakeOrder: 4.1,
-    timing: 'Every Night, alone every 2nd',
+    timing: 'Every night, alone every 2nd',
     weight: -7,
     img: '/cards/white-werewolf.webp',
     summary:
@@ -314,7 +314,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     team: 'VILLAGER',
     teamLabel: 'Village',
     wakeOrder: 6,
-    timing: 'Every Night',
+    timing: 'Every night',
     weight: 2,
     img: '/cards/raven.webp',
     summary:
@@ -346,7 +346,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     team: 'VILLAGER',
     teamLabel: 'Alone, then Village',
     wakeOrder: 99,
-    timing: 'First Round',
+    timing: 'First round',
     weight: 0,
     img: '/cards/angel.webp',
     summary:
@@ -362,7 +362,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     team: 'VILLAGER',
     teamLabel: 'Alone',
     wakeOrder: 7,
-    timing: 'Every Night',
+    timing: 'Every night',
     weight: -3,
     img: '/cards/piper.webp',
     summary:
@@ -378,7 +378,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     team: 'VILLAGER',
     teamLabel: 'Village',
     wakeOrder: 99,
-    timing: 'Day Only',
+    timing: 'Day only',
     weight: 1,
     img: '/cards/villager.webp',
     summary: 'No nocturnal powers—your weapons are sharp observation, voting patterns, and persuasive daytime debate.',

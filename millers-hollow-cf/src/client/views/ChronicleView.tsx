@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Heart, Moon, PawPrint, Share2, Skull, Sun } from 'lucide-react';
+import { Check, Heart, PawPrint, Share2, Skull, Sun } from 'lucide-react';
 import type { Msg, MsgParam } from '../../shared/i18n';
 import { isWolf, ROLES } from '../../shared/roles';
 import type { ChronicleEntry, GmAction, ProjectedRoomState } from '../../shared/types';
@@ -152,10 +152,10 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
           : Sun;
   const winTone =
     winner.team === 'WEREWOLF' || winner.team === 'NOBODY' || winner.team === 'WHITE_WEREWOLF'
-      ? 'text-crimson-ink'
+      ? 'text-danger-ink'
       : winner.team === 'LOVERS'
-        ? 'text-plum-ink'
-        : 'text-amberlamp';
+        ? 'text-charm-ink'
+        : 'text-accent-ink';
 
   const winArt =
     winner.team === 'WEREWOLF'
@@ -179,21 +179,21 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
 
   return (
     <div className="max-w-2xl mx-auto space-y-8">
-      <header className="bg-slateink border border-amberlamp/50 rounded-2xl p-6 text-center space-y-3">
+      <header className="bg-surface border border-accent/50 rounded-3xl p-6 text-center space-y-3">
         {winArt && (
           <img
             src={winArt}
             alt=""
-            className="w-full max-w-xs mx-auto aspect-[3/4] max-h-80 rounded-xl object-cover border border-hairline"
+            className="w-full max-w-xs mx-auto aspect-[3/4] max-h-80 rounded-2xl object-cover border border-line"
           />
         )}
         <WinIcon aria-hidden="true" className={`w-8 h-8 mx-auto ${winTone}`} />
-        <h1 className="font-serif text-2xl sm:text-3xl font-bold text-parchment">{winTitle}</h1>
-        <p className="text-base text-ash">{winReason}</p>
+        <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink">{winTitle}</h1>
+        <p className="text-base text-muted">{winReason}</p>
         {myEntry && (
           <p
             className={`inline-block px-3 py-1 rounded-full text-sm font-semibold ${
-              won(myEntry) ? 'bg-sage/20 text-sage-ink' : 'bg-crimson/20 text-crimson-ink'
+              won(myEntry) ? 'bg-good/20 text-good-ink' : 'bg-danger/20 text-danger-ink'
             }`}
           >
             {won(myEntry) ? t('You won') : t('You lost')}
@@ -201,24 +201,24 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
         )}
         {state.isHostView ? (
           <div className="pt-2 space-y-3">
-            <p className="text-sm text-ash">
+            <p className="text-sm text-muted">
               {t('Read the tale below aloud, then deal again or go back to the lobby.')}
             </p>
             {confirmAgain ? (
               <div className="flex flex-wrap justify-center items-center gap-2.5">
-                <span className="text-sm text-parchment">{t('Deal new cards now? Everyone leaves this screen.')}</span>
+                <span className="text-sm text-ink">{t('Deal new cards now? Everyone leaves this screen.')}</span>
                 <button
                   type="button"
                   autoFocus
                   onClick={() => onGmAction({ type: 'START_GAME' })}
-                  className="h-11 px-4 rounded-xl bg-amberlamp text-obsidian font-semibold text-sm hover:brightness-110 transition"
+                  className="h-12 px-6 rounded-2xl bg-accent text-white font-bold text-base shadow-glow hover:brightness-110 transition"
                 >
                   {t('Deal now')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmAgain(false)}
-                  className="h-11 px-4 rounded-xl bg-obsidian border border-hairline text-parchment text-sm"
+                  className="h-12 px-5 rounded-2xl bg-raised text-ink text-base font-semibold"
                 >
                   {t('Not yet')}
                 </button>
@@ -228,14 +228,14 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
                 <button
                   type="button"
                   onClick={() => setConfirmAgain(true)}
-                  className="h-11 px-4 rounded-xl bg-amberlamp text-obsidian font-semibold text-sm hover:brightness-110 transition"
+                  className="h-12 px-6 rounded-2xl bg-accent text-white font-bold text-base shadow-glow hover:brightness-110 transition"
                 >
                   {t('Play again, same group')}
                 </button>
                 <button
                   type="button"
                   onClick={() => onGmAction({ type: 'RESET_TO_LOBBY' })}
-                  className="h-11 px-4 rounded-xl bg-obsidian border border-hairline text-parchment text-sm font-medium hover:border-amberlamp/50 transition"
+                  className="h-12 px-5 rounded-2xl bg-raised text-ink text-base font-semibold hover:bg-line transition"
                 >
                   {t('Back to lobby')}
                 </button>
@@ -243,23 +243,22 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
             )}
           </div>
         ) : (
-          <p className="text-sm text-ash pt-1">{t('The Game Master can start another round from their phone.')}</p>
+          <p className="text-sm text-muted pt-1">{t('The Game Master can start another round from their phone.')}</p>
         )}
       </header>
 
       <section aria-labelledby="tale-heading" className="space-y-5">
-        <div className="flex items-center justify-between gap-2">
-          <h2 id="tale-heading" className="font-serif text-xl font-semibold text-parchment flex items-center gap-2">
-            <Moon aria-hidden="true" className="w-5 h-5 text-amberlamp" />
+        <div className="space-y-3">
+          <h2 id="tale-heading" className="font-display text-2xl font-extrabold text-ink">
             {taleHeading}
           </h2>
           <button
             type="button"
             onClick={shareTale}
-            className="h-10 px-3 rounded-lg bg-obsidian border border-hairline hover:border-amberlamp/50 text-sm text-parchment flex items-center gap-1.5 shrink-0"
+            className="h-10 px-4 rounded-full bg-raised hover:bg-line text-sm font-semibold text-ink inline-flex items-center gap-1.5"
           >
             {shared ? (
-              <Check aria-hidden="true" className="w-4 h-4 text-sage-ink" />
+              <Check aria-hidden="true" className="w-4 h-4 text-good-ink" />
             ) : (
               <Share2 aria-hidden="true" className="w-4 h-4" />
             )}
@@ -268,8 +267,8 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
         </div>
         {storyChapters.map((ch, i) => (
           <article key={i} className="space-y-1.5">
-            <h3 className="text-sm font-semibold text-amberlamp">{ch.title}</h3>
-            <p className="font-serif text-lg leading-relaxed text-parchment/90">{ch.lines.join(' ')}</p>
+            <h3 className="text-sm font-semibold text-accent-ink">{ch.title}</h3>
+            <p className="font-display text-lg leading-relaxed text-ink/90">{ch.lines.join(' ')}</p>
           </article>
         ))}
       </section>
@@ -277,13 +276,13 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
       {sides.map(
         (side) =>
           side.members.length > 0 && (
-            <section key={side.title} aria-label={side.title} className="space-y-3 pt-6 border-t border-hairline">
+            <section key={side.title} aria-label={side.title} className="space-y-3 pt-6 border-t border-line">
               <div className="flex items-center gap-2.5">
-                <h2 className="font-serif text-xl font-semibold text-parchment">{side.title}</h2>
+                <h2 className="font-display text-xl font-extrabold text-ink">{side.title}</h2>
                 {(winner.team === 'VILLAGER' || winner.team === 'WEREWOLF' || winner.team === 'NOBODY') && (
                   <span
-                    className={`px-2 py-0.5 rounded text-xs font-semibold ${
-                      won(side.members[0]) ? 'bg-sage/20 text-sage-ink' : 'bg-crimson/20 text-crimson-ink'
+                    className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                      won(side.members[0]) ? 'bg-ink text-ground' : 'bg-raised text-muted'
                     }`}
                   >
                     {won(side.members[0]) ? t('Won') : t('Lost')}
@@ -296,17 +295,17 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
                     <img
                       src={ROLES[c.role].img}
                       alt=""
-                      className={`w-full aspect-[3/4] rounded-lg object-cover border ${
-                        won(c) ? 'border-amberlamp/50' : 'border-hairline'
+                      className={`w-full aspect-[3/4] rounded-xl object-cover border ${
+                        won(c) ? 'border-ink/40' : 'border-line'
                       } ${!c.alive && !won(c) ? 'grayscale brightness-50' : ''}`}
                     />
                     <div className="flex items-center justify-center gap-1 min-w-0">
-                      <span className={`text-sm font-medium truncate ${c.alive ? 'text-parchment' : 'text-ash'}`}>
+                      <span className={`text-sm font-medium truncate ${c.alive ? 'text-ink' : 'text-muted'}`}>
                         {c.name}
                       </span>
-                      {c.lover && <Heart aria-label={t('Lover')} className="w-3.5 h-3.5 text-plum-ink shrink-0" />}
+                      {c.lover && <Heart aria-label={t('Lover')} className="w-3.5 h-3.5 text-charm-ink shrink-0" />}
                     </div>
-                    <div className={`text-xs ${c.wolf ? 'text-crimson-ink' : 'text-ash'}`}>
+                    <div className={`text-xs ${c.wolf ? 'text-danger-ink' : 'text-muted'}`}>
                       {role(c.role)}
                       {!c.alive && <> · {t('died')}</>}
                     </div>

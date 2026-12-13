@@ -27,7 +27,7 @@ export function GmRecoveryCode({ code, compact = false }: GmRecoveryCodeProps) {
       type="button"
       onClick={() => setShown(false)}
       aria-label={t('Recovery code {code}. Tap to hide.', { code: code.split('').join(' ') })}
-      className="h-10 px-3.5 rounded-lg bg-obsidian border border-amberlamp/50 font-mono text-base font-semibold tracking-[0.2em] text-amberlamp tabular-nums"
+      className="h-10 px-3.5 rounded-xl bg-accent/10 border border-transparent tabular-nums text-base font-semibold tracking-[0.2em] text-accent-ink tabular-nums"
     >
       {code}
     </button>
@@ -35,7 +35,7 @@ export function GmRecoveryCode({ code, compact = false }: GmRecoveryCodeProps) {
     <button
       type="button"
       onClick={() => setShown(true)}
-      className="h-10 px-3.5 rounded-lg bg-obsidian border border-hairline hover:border-amberlamp/50 text-sm font-medium text-parchment transition"
+      className="h-10 px-3.5 rounded-xl bg-raised border border-transparent hover:bg-line text-sm font-medium text-ink transition"
     >
       {t('Show recovery code')}
     </button>
@@ -43,8 +43,8 @@ export function GmRecoveryCode({ code, compact = false }: GmRecoveryCodeProps) {
 
   if (compact) {
     return (
-      <div className="pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-ash">
+      <div className="pt-3 border-t border-line flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted">
           {t('If this phone dies, open the room link on another phone and enter this code.')}
         </p>
         {toggle}
@@ -55,14 +55,14 @@ export function GmRecoveryCode({ code, compact = false }: GmRecoveryCodeProps) {
   return (
     <section
       aria-labelledby="gm-recovery-heading"
-      className="mt-6 mb-10 sm:mb-0 bg-slateink border border-hairline rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3"
+      className="mt-6 mb-10 sm:mb-0 bg-surface border border-transparent rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3"
     >
       <div className="min-w-0 space-y-0.5">
-        <h2 id="gm-recovery-heading" className="text-sm font-medium text-parchment flex items-center gap-2">
-          <KeyRound aria-hidden="true" className="w-4 h-4 text-amberlamp shrink-0" />
+        <h2 id="gm-recovery-heading" className="text-sm font-medium text-ink flex items-center gap-2">
+          <KeyRound aria-hidden="true" className="w-4 h-4 text-accent-ink shrink-0" />
           {t('If this phone dies')}
         </h2>
-        <p className="text-sm text-ash">
+        <p className="text-sm text-muted">
           {t(
             'Open the room link on another phone and choose "I\'m the Game Master". Note the code somewhere private; during the game it stays under Recovery.'
           )}
