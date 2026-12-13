@@ -77,9 +77,73 @@ export interface DeckConfig {
   piper?: boolean;
 }
 
+/**
+ * House rules the GM picks in the lobby. Every field is optional: absent means the
+ * default in TABLE_RULE_DEFAULTS (src/shared/tableRules.ts), which is how the app
+ * played before table rules existed. Read them with tableRule(state, key), never directly.
+ */
 export interface TableRules {
-  /** Strict rule when false/absent: the Hunter must shoot. */
+  // Hunter
+  /** The Hunter may decline the final shot. */
   hunterMayHoldFire?: boolean;
+  /** Which deaths give the Hunter a shot. */
+  hunterShotWhen?: 'any' | 'notPoisoned' | 'lynchOnly';
+  /** The Hunter wakes each night to pin a target; on death the pinned player is shot. */
+  hunterPreAims?: boolean;
+  // Seer
+  /** What the Seer learns: the exact card, or only wolf / not wolf. */
+  seerSees?: 'card' | 'team';
+  // Witch
+  witchSelfHeal?: 'any' | 'night1' | 'never';
+  /** At most one potion per night (heal or poison). */
+  witchOnePotionPerNight?: boolean;
+  /** When the GM tells the Witch who the wolves attacked. */
+  witchSeesVictim?: 'always' | 'whileHeal' | 'never';
+  /** Witch heal may save a Little Girl caught peeking. */
+  witchCanHealCaughtLittleGirl?: boolean;
+  /** Defender shield + Witch heal on the same victim kills them. */
+  doubleSaveKills?: boolean;
+  // Deaths and cards
+  /** Dead players' cards are shown to everyone. */
+  revealOnDeath?: boolean;
+  /** Remind the GM to give last words. */
+  lastWords?: 'off' | 'lynched' | 'lynchedAndNight1';
+  /** Which Elder death strips the village's powers. */
+  elderPowerLoss?: 'byVillage' | 'anyDeath' | 'never';
+  /** The Hunter keeps the shot after the village loses its powers. */
+  elderSparesHunter?: boolean;
+  // Votes and Captain
+  /** On a tied vote (no living Scapegoat): nobody dies, the tied players face a revote, or the Captain decides. */
+  tieVote?: 'nobody' | 'revote' | 'captain';
+  /** The village may vote to eliminate nobody. */
+  allowNoLynch?: boolean;
+  captainVoteWeight?: 2 | 1.5 | 1;
+  /** A dying Captain may tear up the badge instead of passing it on. */
+  captainMayDestroyBadge?: boolean;
+  /** A spared Village Idiot is followed by a revote the same day. */
+  idiotSparedRevote?: boolean;
+  /** The dying Scapegoat names who may vote the next day. */
+  scapegoatPicksVoters?: boolean;
+  // Werewolves
+  /** Wolves win at once when they equal or outnumber everyone else. */
+  wolvesAutoWinAtParity?: boolean;
+  wolvesMayBitePackmate?: boolean;
+  /** Night 1: the pack does not kill. */
+  noWolfKillNight1?: boolean;
+  /** A werewolf may reveal by day, die, and end the day at once. */
+  wolfSelfDestruct?: boolean;
+  /** An infected player keeps their original power. */
+  infectedKeepsPower?: boolean;
+  // Thief, Little Girl
+  thiefMustTakeAnyWolf?: boolean;
+  littleGirlPeeksFromNight2?: boolean;
+  // Cupid, Lovers, Defender
+  cupidMayLinkSelf?: boolean;
+  loversSeeRoles?: boolean;
+  /** Cupid also wins when a mixed couple wins. */
+  cupidWinsWithMixedLovers?: boolean;
+  defenderMayProtectSelf?: boolean;
+  defenderMayRepeat?: boolean;
 }
 
 export interface PendingNightActions {
