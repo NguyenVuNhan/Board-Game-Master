@@ -35,10 +35,10 @@ export const VI_PLAYER: Record<string, string> = {
   'A peaceful night. Nobody died.': 'Một đêm yên bình. Không ai chết.',
   'The Raven marked {name}: two votes against them today.': 'Con Quạ đã đánh dấu {name}: chịu sẵn hai phiếu hôm nay.',
   'You have died': 'Bạn đã chết',
-  'Your card is face up for everyone. Stay at the table, but no more words, hints or votes.':
-    'Lá bài của bạn đã lật ngửa cho cả làng xem. Hãy ngồi lại bàn, nhưng không nói, không ra hiệu hay bỏ phiếu nữa.',
+  'Your card stays hidden. Stay at the table, but no more words, hints or votes.':
+    'Lá bài của bạn vẫn được giữ kín. Hãy ngồi lại bàn, nhưng không nói, không ra hiệu hay bỏ phiếu nữa.',
   'The village': 'Dân làng',
-  'Roles stay hidden until death': 'Vai được giữ bí mật cho đến khi chết',
+  'Roles stay hidden until the game ends': 'Vai được giữ bí mật cho đến khi hết ván',
   You: 'Bạn',
   Captain: 'Trưởng Làng',
   'spared, no vote': 'được tha, mất quyền bỏ phiếu',

@@ -213,13 +213,13 @@ export const VI_GM: Record<string, string> = {
   'Ask the dying Captain who inherits the badge, then tap Make Captain on that player.':
     'Hỏi Trưởng Làng sắp chết trao huy hiệu cho ai, rồi chạm Chọn Trưởng Làng ở người đó.',
   'Unless that ends the game, night falls right after.': 'Trừ khi việc đó kết thúc ván, đêm sẽ xuống ngay sau đó.',
-  '“The sun rises. Everyone, open your eyes.” Name the dead and turn their cards over. Keep how they died to yourself.':
-    '“Mặt trời mọc. Cả làng mở mắt.” Đọc tên người chết và lật bài của họ. Giữ kín nguyên nhân cái chết.',
+  '“The sun rises. Everyone, open your eyes.” Name the dead, but keep their cards face down and how they died to yourself.':
+    '“Mặt trời mọc. Cả làng mở mắt.” Đọc tên người chết, nhưng giữ úp lá bài và giữ kín nguyên nhân cái chết.',
   'Day {round}: elect a Captain': 'Ngày {round}: bầu Trưởng Làng',
   'Day {round}: debate and vote': 'Ngày {round}: thảo luận và bỏ phiếu',
   'Last night': 'Đêm qua',
-  'Read only the names and their cards. The causes are for you: players see just who died.':
-    'Chỉ đọc tên và lá bài của họ. Nguyên nhân chỉ dành cho Quản Trò: người chơi chỉ thấy ai chết.',
+  'Read only the names. Their cards and the causes are for you: players see just who died.':
+    'Chỉ đọc tên. Lá bài và nguyên nhân chỉ dành cho Quản Trò: người chơi chỉ thấy ai chết.',
   'A peaceful night. Nobody died.': 'Một đêm bình yên. Không ai chết.',
   'The village elects a Captain, whose vote counts double. Tap Make Captain on the winner.':
     'Dân làng bầu một Trưởng Làng, người có phiếu bầu tính gấp đôi. Chạm Chọn Trưởng Làng ở người thắng.',

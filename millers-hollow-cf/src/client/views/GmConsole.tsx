@@ -1114,7 +1114,7 @@ export function GmConsole({
                 <div className="pt-2 space-y-1">
                   <h3 className="text-sm font-semibold text-ash">
                     {t(
-                      '“The sun rises. Everyone, open your eyes.” Name the dead and turn their cards over. Keep how they died to yourself.'
+                      '“The sun rises. Everyone, open your eyes.” Name the dead, but keep their cards face down and how they died to yourself.'
                     )}
                   </h3>
                   {deathList}
@@ -1140,7 +1140,7 @@ export function GmConsole({
             <h3 className="text-sm font-semibold text-ash">{t('Last night')}</h3>
             {dawnLines.length > 0 && (
               <p className="text-sm text-ash">
-                {t('Read only the names and their cards. The causes are for you: players see just who died.')}
+                {t('Read only the names. Their cards and the causes are for you: players see just who died.')}
               </p>
             )}
             {dawnLines.length > 0 ? (

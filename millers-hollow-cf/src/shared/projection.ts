@@ -1,4 +1,4 @@
-import { isWolf, ROLES } from './roles';
+import { isWolf } from './roles';
 import { msg } from './i18n';
 import type { ProjectedRoomState, RoomState, SeatRequest } from './types';
 
@@ -70,13 +70,13 @@ export function projectStateFor(
       ? nonHostPlayers.filter((p) => isWolf(p) && p.id !== me.id).map((p) => p.name)
       : [];
 
-  // At the table only the dead card is turned over: how they died (poison, heartbreak) stays with the GM.
+  // At the table players learn only who died: the card and the cause (poison, heartbreak) stay with the GM.
   const publicDawn = state.dawnDeadIds
     ? state.dawnDeadIds.flatMap((id) => {
         const p = state.players.find((x) => x.id === id);
-        return p ? [`${p.name} (${ROLES[p.role].name})`] : [];
+        return p ? [p.name] : [];
       })
-    : state.dawnSummary.map((line) => line.split(' — ')[0]);
+    : state.dawnSummary.map((line) => line.split(' — ')[0].replace(/ \([^)]*\)$/, ''));
 
   const siblings =
     me && (me.role === 'sister' || me.role === 'brother') && state.phase !== 'LOBBY'
@@ -105,7 +105,7 @@ export function projectStateFor(
     ravenMark,
     deckConfig: state.deckConfig,
     dawnSummary: publicDawn,
-    dawnMsgs: (state.dawnMsgs ?? []).map((m) => msg('{name} ({role})', { name: m.p?.name ?? '', role: m.p?.role ?? '' })),
+    dawnMsgs: (state.dawnMsgs ?? []).map((m) => msg('{name}', { name: m.p?.name ?? '' })),
     winner: state.winner,
     timer: state.timer,
     playerView: {
@@ -132,8 +132,8 @@ export function projectStateFor(
         isCaptain: p.isCaptain,
         connected: p.connected,
         isHost: p.isHost,
-        // Never leak alive players' roles unless game is over
-        revealedRole: !p.alive || p.revealed || state.phase === 'GAME_OVER' ? p.role : null,
+        // Cards stay face down, even in death, until the game is over (a spared Village Idiot is the exception)
+        revealedRole: p.revealed || state.phase === 'GAME_OVER' ? p.role : null,
         revealedLover: state.phase === 'GAME_OVER' && p.loverId !== null,
         revealedPack: state.phase === 'GAME_OVER' && isWolf(p),
       })),

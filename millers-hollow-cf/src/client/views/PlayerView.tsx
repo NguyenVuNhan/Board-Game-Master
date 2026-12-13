@@ -246,7 +246,7 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
               {t('You have died')}
             </h2>
             <p className="text-sm text-ash">
-              {t('Your card is face up for everyone. Stay at the table, but no more words, hints or votes.')}
+              {t('Your card stays hidden. Stay at the table, but no more words, hints or votes.')}
             </p>
           </div>
         </section>
@@ -259,7 +259,7 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
           <h2 id="village-heading" className="text-sm font-semibold text-ash">
             {t('The village')}
           </h2>
-          <span className="text-xs text-ash">{t('Roles stay hidden until death')}</span>
+          <span className="text-xs text-ash">{t('Roles stay hidden until the game ends')}</span>
         </div>
         <ul className="divide-y divide-hairline border-y border-hairline">
           {pv.roster.map((p) => (
@@ -277,12 +277,14 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
                 )}
                 {p.isCaptain && <Crown aria-label={t('Captain')} className="w-3.5 h-3.5 text-amberlamp shrink-0" />}
               </span>
-              {p.revealedRole && (
+              {p.revealedRole ? (
                 <span
                   className={`text-xs shrink-0 ${WOLF_ROLES.includes(p.revealedRole) ? 'text-crimson-ink' : 'text-ash'}`}
                 >
                   {role(p.revealedRole)} · {p.alive ? t('spared, no vote') : t('dead')}
                 </span>
+              ) : (
+                !p.alive && <span className="text-xs shrink-0 text-ash">{t('dead')}</span>
               )}
             </li>
           ))}

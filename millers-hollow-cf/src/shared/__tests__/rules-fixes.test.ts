@@ -76,7 +76,7 @@ describe('dead roles cannot act', () => {
 });
 
 describe('dawn secrecy', () => {
-  it('players see who died and their card, never how', () => {
+  it('players see who died, never their card or how', () => {
     const s0 = night(
       [seat('w1', 'werewolf'), seat('wi', 'witch'), seat('v1', 'villager'), seat('v2', 'villager'), seat('v3', 'villager')],
       ['werewolf', 'witch']
@@ -84,8 +84,9 @@ describe('dawn secrecy', () => {
     const s = run(s0, { type: 'WOLF_TARGET', playerId: 'v1' }, next, { type: 'WITCH_SET_POISON', playerId: 'v2' }, next);
     expect(s.dawnSummary.join(' ')).toContain('poisoned');
     const seen = projectStateFor(s, 'v3').dawnSummary;
-    expect(seen).toEqual(['v1 (Simple Villager)', 'v2 (Simple Villager)']);
-    expect(seen.join(' ')).not.toMatch(/poison|devoured/);
+    expect(seen).toEqual(['v1', 'v2']);
+    expect(seen.join(' ')).not.toMatch(/poison|devoured|Villager/);
+    expect(JSON.stringify(projectStateFor(s, 'v3').dawnMsgs)).not.toMatch(/villager/i);
     expect(projectStateFor(s, 'gm').dawnSummary.join(' ')).toContain('poisoned');
   });
 });

@@ -27,8 +27,8 @@ describe('Anti-cheat state projection', () => {
     // Alive players must have revealedRole === null
     expect(projected.playerView?.roster.find((p) => p.id === 'p1')?.revealedRole).toBeNull();
     expect(projected.playerView?.roster.find((p) => p.id === 'p2')?.revealedRole).toBeNull();
-    // Dead player Dan's role IS revealed
-    expect(projected.playerView?.roster.find((p) => p.id === 'p4')?.revealedRole).toBe('witch');
+    // Dead player Dan's card stays face down too
+    expect(projected.playerView?.roster.find((p) => p.id === 'p4')?.revealedRole).toBeNull();
     // Outside the public deck composition (deckConfig lists roles in play, not who holds them),
     // the payload must not mention the Seer at all.
     const { deckConfig: _publicDeck, ...privateParts } = projected;
