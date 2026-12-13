@@ -1,0 +1,44 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          "millers-hollow-cf/e2e-report/trace/index.html"
+        ],
+        "createdAt": "2026-12-13T09:47:27.270Z",
+        "reason": "Claude: generated Playwright HTML report (gitignored test artifact), not app UI"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          "millers-hollow-cf/e2e-report/trace/workbench.qi5fVBrO.css"
+        ],
+        "createdAt": "2026-12-13T09:47:27.379Z",
+        "reason": "Claude: generated Playwright HTML report (gitignored test artifact), not app UI"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          "millers-hollow-cf/e2e-report/trace/uiMode.CYhuZWit.css"
+        ],
+        "createdAt": "2026-12-13T09:47:27.492Z",
+        "reason": "Claude: generated Playwright HTML report (gitignored test artifact), not app UI"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          "millers-hollow-cf/e2e-report/trace/settingsView.-tCPC-qy.css"
+        ],
+        "createdAt": "2026-12-13T09:47:27.606Z",
+        "reason": "Claude: generated Playwright HTML report (gitignored test artifact), not app UI"
+      }
+    ]
+  }
+}
