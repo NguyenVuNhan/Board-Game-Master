@@ -1,34 +1,59 @@
 import { useState } from 'react';
 import { Crown, Minus, Plus, RotateCcw } from 'lucide-react';
-import type { Player } from '../../shared/types';
+import type { Player, TableRules } from '../../shared/types';
+import { computeVoteState } from '../../shared/votes';
 import { useT } from '../lib/i18n';
 
 interface VoteCounterProps {
   /** Living players: each can receive votes and each casts one. */
   players: Player[];
   onLynch: (player: Player) => void;
-  onNobodyOut: () => void;
+  onNobodyOut: (reason: 'tie' | 'skip') => void;
   /** A living Scapegoat takes the blame for a tie. */
   scapegoat?: Player | null;
   /** The Raven's mark: two votes against this player before any hand is raised. */
   ravenMarkId?: string | null;
   onScapegoat?: () => void;
+  tieVote?: NonNullable<TableRules['tieVote']>;
+  allowNoLynch?: boolean;
+  captainVoteWeight?: NonNullable<TableRules['captainVoteWeight']>;
+  /** Living player ids allowed to vote today (Scapegoat rule), or null if unrestricted. */
+  scapegoatVoters?: string[] | null;
 }
 
 /**
- * A tally for the show of hands. The Captain's vote counts double, so it is entered apart:
+ * A tally for the show of hands. The Captain's vote is entered apart:
  * count everyone else's hands, then tap the crown on whoever the Captain chose.
  */
-export function VoteCounter({ players, onLynch, onNobodyOut, scapegoat, onScapegoat, ravenMarkId }: VoteCounterProps) {
+export function VoteCounter({
+  players,
+  onLynch,
+  onNobodyOut,
+  scapegoat,
+  onScapegoat,
+  ravenMarkId,
+  tieVote = 'nobody',
+  allowNoLynch = true,
+  captainVoteWeight = 2,
+  scapegoatVoters = null,
+}: VoteCounterProps) {
   const { t } = useT();
   const [votes, setVotes] = useState<Record<string, number>>({});
   const [captainPick, setCaptainPick] = useState<string | null>(null);
-  const captain = players.find((p) => p.isCaptain) ?? null;
-  // A spared Village Idiot has lost their vote.
-  const handsAvailable = players.filter((p) => !p.revealed).length - (captain ? 1 : 0);
+  const [revoteIds, setRevoteIds] = useState<string[] | null>(null);
 
-  const tally = (id: string) => (votes[id] ?? 0) + (captainPick === id ? 2 : 0) + (ravenMarkId === id ? 2 : 0);
-  const handsCounted = players.reduce((n, p) => n + (votes[p.id] ?? 0), 0);
+  const { candidates, votingCaptain, handsAvailable, handsCounted, tallies, top, outcome } = computeVoteState({
+    players,
+    votes,
+    captainPick,
+    ravenMarkId,
+    scapegoat,
+    scapegoatVoters,
+    revoteIds,
+    tieVote,
+    captainVoteWeight,
+  });
+
   const bump = (id: string, by: number) =>
     setVotes((v) => {
       const now = Math.max(0, (v[id] ?? 0) + by);
@@ -37,13 +62,21 @@ export function VoteCounter({ players, onLynch, onNobodyOut, scapegoat, onScapeg
       return { ...v, [id]: now };
     });
 
-  const top = Math.max(0, ...players.map((p) => tally(p.id)));
-  const leaders = top > 0 ? players.filter((p) => tally(p.id) === top) : [];
-  const tiedNames = leaders.map((p) => p.name).join(` ${t('and')} `);
+  const joinNames = (list: Player[]) => list.map((p) => p.name).join(` ${t('and')} `);
   const reset = () => {
     setVotes({});
     setCaptainPick(null);
+    setRevoteIds(null);
   };
+  const startRevote = (tied: Player[]) => {
+    setRevoteIds(tied.map((p) => p.id));
+    setVotes({});
+    setCaptainPick(null);
+  };
+
+  const allowedVoters = scapegoatVoters
+    ? players.filter((p) => !p.revealed && scapegoatVoters.includes(p.id))
+    : null;
 
   return (
     <section aria-labelledby="vote-heading" className="bg-slateink border border-hairline rounded-2xl p-4 space-y-3">
@@ -54,36 +87,58 @@ export function VoteCounter({ players, onLynch, onNobodyOut, scapegoat, onScapeg
         <button
           type="button"
           onClick={reset}
-          disabled={handsCounted === 0 && !captainPick}
+          disabled={handsCounted === 0 && !captainPick && !revoteIds}
           className="h-9 px-2.5 rounded-lg text-sm text-ash hover:text-parchment disabled:opacity-40 flex items-center gap-1.5"
         >
           <RotateCcw aria-hidden="true" className="w-3.5 h-3.5" />
           {t('Clear')}
         </button>
       </div>
+      {revoteIds && (
+        <p className="text-sm text-amberlamp">
+          {t('Revote between {names}. A second tie means nobody is out.', { names: joinNames(candidates) })}
+        </p>
+      )}
+      {allowedVoters && (
+        <p className="text-sm text-amberlamp">
+          {allowedVoters.length === 0
+            ? t('Nobody left may vote today (chosen by the Scapegoat).')
+            : t('Only {names} may vote today.', { names: allowedVoters.map((p) => p.name).join(', ') })}
+        </p>
+      )}
       <p className="text-sm text-ash">
-        {captain
-          ? t("Count every raised hand except {name}'s, then tap the crown on the Captain's choice: it counts twice.", {
-              name: captain.name,
-            })
+        {votingCaptain
+          ? captainVoteWeight === 2
+            ? t("Count every raised hand except {name}'s, then tap the crown on the Captain's choice: it counts twice.", {
+                name: votingCaptain.name,
+              })
+            : captainVoteWeight === 1.5
+              ? t(
+                  "Count every raised hand except {name}'s, then tap the crown on the Captain's choice: it counts 1.5 votes.",
+                  { name: votingCaptain.name }
+                )
+              : t(
+                  "Count every raised hand except {name}'s, then tap the crown on the Captain's choice: it counts 1 vote and breaks ties.",
+                  { name: votingCaptain.name }
+                )
           : t('Ask who votes for whom and count the raised hands.')}
       </p>
 
       <ul className="divide-y divide-hairline">
-        {players.map((p) => {
-          const n = tally(p.id);
-          const leading = n > 0 && n === top;
+        {candidates.map((p) => {
+          const n = tallies[p.id] ?? 0;
+          const leading = outcome.kind === 'winner' ? outcome.winner.id === p.id : n > 0 && n === top;
           return (
             <li key={p.id} className="flex items-center justify-between gap-2 py-1.5">
               <span className={`text-sm truncate ${leading ? 'text-crimson-ink font-semibold' : 'text-parchment'}`}>
                 {p.name}
               </span>
               <div className="flex items-center gap-1 shrink-0">
-                {captain && (
+                {votingCaptain && (
                   <button
                     type="button"
                     aria-pressed={captainPick === p.id}
-                    aria-label={t('{captain} votes for {name}', { captain: captain.name, name: p.name })}
+                    aria-label={t('{captain} votes for {name}', { captain: votingCaptain.name, name: p.name })}
                     onClick={() => setCaptainPick((c) => (c === p.id ? null : p.id))}
                     className={`w-10 h-10 rounded-lg border flex items-center justify-center ${
                       captainPick === p.id
@@ -109,7 +164,7 @@ export function VoteCounter({ players, onLynch, onNobodyOut, scapegoat, onScapeg
                       ? t('{name}: {count} vote', { name: p.name, count: n })
                       : t('{name}: {count} votes', { name: p.name, count: n })
                   }
-                  className="w-8 text-center font-mono font-semibold text-parchment tabular-nums"
+                  className="w-9 text-center font-mono font-semibold text-parchment tabular-nums"
                 >
                   {n}
                 </span>
@@ -131,37 +186,61 @@ export function VoteCounter({ players, onLynch, onNobodyOut, scapegoat, onScapeg
       <div aria-live="polite" className="pt-1 space-y-2">
         <p className="text-sm text-ash tabular-nums">
           {t('{counted} of {available} hands counted', { counted: handsCounted, available: handsAvailable })}
-          {captain && (
+          {votingCaptain && (
             <>
               {' · '}
               {captainPick ? t('Captain voted') : t('Captain not yet')}
             </>
           )}
         </p>
-        {leaders.length === 1 && (
+
+        {outcome.kind === 'none' && allowedVoters && handsAvailable === 0 && !votingCaptain && (
           <button
             type="button"
-            onClick={() => onLynch(leaders[0])}
-            className="w-full h-11 rounded-xl bg-crimson-deep text-parchment text-sm font-semibold"
+            onClick={() => onNobodyOut('tie')}
+            className="w-full h-11 rounded-xl bg-amberlamp text-obsidian text-sm font-semibold"
           >
-            {t('{name} has the most votes: Lynch', { name: leaders[0].name })}
+            {t('Nobody is out')}
           </button>
         )}
-        {leaders.length > 1 && (
+
+        {outcome.kind === 'none' && allowNoLynch && !(allowedVoters && handsAvailable === 0 && !votingCaptain) && (
+          <button
+            type="button"
+            onClick={() => onNobodyOut('skip')}
+            className="h-10 px-3 rounded-lg bg-obsidian border border-hairline hover:border-amberlamp/50 text-sm text-parchment"
+          >
+            {t('The village spares everyone')}
+          </button>
+        )}
+
+        {outcome.kind === 'winner' && (
+          <div className="space-y-2">
+            {outcome.brokenByCaptain && votingCaptain && (
+              <p className="text-sm text-amberlamp">
+                {t("Tied at {count}; {captain}'s vote breaks the tie.", { count: top, captain: votingCaptain.name })}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => onLynch(outcome.winner)}
+              className="w-full h-11 rounded-xl bg-crimson-deep text-parchment text-sm font-semibold"
+            >
+              {t('{name} has the most votes: Lynch', { name: outcome.winner.name })}
+            </button>
+          </div>
+        )}
+
+        {outcome.kind === 'scapegoat' && (
           <div className="space-y-2">
             <p className="text-sm text-amberlamp">
-              {scapegoat
-                ? t('Tie between {names}. {scapegoat} is the Scapegoat and takes the blame.', {
-                    names: tiedNames,
-                    scapegoat: scapegoat.name,
-                  })
-                : t(
-                    'Tie between {names}. By the base rules nobody is out. If your table lets the Captain break ties, lynch their choice.',
-                    { names: tiedNames }
-                  )}
+              {t('Tie between {names}. {scapegoat} is the Scapegoat and takes the blame.', {
+                names: joinNames(outcome.tied),
+                scapegoat: outcome.scapegoat.name,
+              })}
             </p>
             <div className="flex flex-wrap gap-2">
-              {scapegoat && onScapegoat && (
+              {onScapegoat && (
                 <button
                   type="button"
                   onClick={onScapegoat}
@@ -172,12 +251,12 @@ export function VoteCounter({ players, onLynch, onNobodyOut, scapegoat, onScapeg
               )}
               <button
                 type="button"
-                onClick={onNobodyOut}
+                onClick={() => onNobodyOut('tie')}
                 className="h-10 px-3 rounded-lg bg-obsidian border border-hairline text-sm text-parchment"
               >
                 {t('Nobody is out')}
               </button>
-              {leaders.map((p) => (
+              {outcome.tied.map((p) => (
                 <button
                   key={p.id}
                   type="button"
@@ -187,6 +266,102 @@ export function VoteCounter({ players, onLynch, onNobodyOut, scapegoat, onScapeg
                   {t('Lynch {name}', { name: p.name })}
                 </button>
               ))}
+            </div>
+          </div>
+        )}
+
+        {outcome.kind === 'revote' && (
+          <div className="space-y-2">
+            <p className="text-sm text-amberlamp">
+              {t('Tie between {names}. Hold one revote between the tied players.', {
+                names: joinNames(outcome.tied),
+              })}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => startRevote(outcome.tied)}
+                className="h-10 px-3 rounded-lg bg-amberlamp text-obsidian text-sm font-semibold"
+              >
+                {t('Revote between the tied')}
+              </button>
+              <button
+                type="button"
+                onClick={() => onNobodyOut('tie')}
+                className="h-10 px-3 rounded-lg bg-obsidian border border-hairline text-sm text-parchment"
+              >
+                {t('Nobody is out')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {outcome.kind === 'captain' && (
+          <div className="space-y-2">
+            <p className="text-sm text-amberlamp">
+              {t('Tie between {names}. Ask {captain} (the Captain) to choose who is eliminated.', {
+                names: joinNames(outcome.tied),
+                captain: outcome.captain.name,
+              })}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {outcome.tied.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => onLynch(p)}
+                  className="h-10 px-3 rounded-lg bg-crimson-deep text-sm font-semibold text-parchment"
+                >
+                  {t('Lynch {name}', { name: p.name })}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {outcome.kind === 'nobody' && (
+          <div className="space-y-2">
+            <p className="text-sm text-amberlamp">
+              {outcome.secondTie
+                ? t('Second tie between {names}. Nobody is out.', { names: joinNames(outcome.tied) })
+                : outcome.noCaptain
+                  ? t('Tie between {names}. There is no Captain to break the tie, so nobody is out.', {
+                      names: joinNames(outcome.tied),
+                    })
+                  : captainVoteWeight === 1 && votingCaptain
+                    ? t('Tie between {names}. {captain} (the Captain) breaks ties — lynch their choice, or nobody is out.', {
+                        names: joinNames(outcome.tied),
+                        captain: votingCaptain.name,
+                      })
+                    : t(
+                        'Tie between {names}. By the base rules nobody is out. If your table lets the Captain break ties, lynch their choice.',
+                        { names: joinNames(outcome.tied) }
+                      )}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => onNobodyOut('tie')}
+                className={`h-10 px-3 rounded-lg text-sm ${
+                  outcome.secondTie || outcome.noCaptain
+                    ? 'bg-amberlamp text-obsidian font-semibold'
+                    : 'bg-obsidian border border-hairline text-parchment'
+                }`}
+              >
+                {t('Nobody is out')}
+              </button>
+              {!outcome.secondTie &&
+                !outcome.noCaptain &&
+                outcome.tied.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => onLynch(p)}
+                    className="h-10 px-3 rounded-lg bg-obsidian border border-crimson/40 text-sm text-crimson-ink"
+                  >
+                    {t('Lynch {name}', { name: p.name })}
+                  </button>
+                ))}
             </div>
           </div>
         )}

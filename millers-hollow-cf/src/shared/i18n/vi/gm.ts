@@ -318,4 +318,48 @@ export const VI_GM: Record<string, string> = {
     'Một Ma Sói và một dân làng là Cặp Đôi và đều còn sống: họ thắng cùng Thần Tình Yêu nếu chỉ còn lại ba người đó (hoặc hai người trong Cặp Đôi). Kết thúc ngay sẽ tước cơ hội đó của họ.',
   "Lovers also see each other's card on their phones.": 'Cặp Đôi cũng thấy lá bài của nhau trên điện thoại.',
   'Little Girl ({name}) may not peek tonight.': 'Cô Bé ({name}) không được nhìn lén đêm nay.',
+
+  // Table rules: Votes, Captain, Scapegoat, Village Idiot
+  'Revote between {names}. A second tie means nobody is out.':
+    'Bầu lại giữa {names}. Nếu hòa lần nữa thì không ai bị treo cổ.',
+  'Nobody left may vote today (chosen by the Scapegoat).':
+    'Không còn ai được bỏ phiếu hôm nay (theo lựa chọn của Vật Tế Thần).',
+  'Only {names} may vote today.': 'Chỉ {names} được bỏ phiếu hôm nay.',
+  "Count every raised hand except {name}'s, then tap the crown on the Captain's choice: it counts 1.5 votes.":
+    'Đếm mọi cánh tay giơ lên trừ {name}, rồi chạm vào vương miện ở người Trưởng Làng chọn: phiếu đó tính 1,5 phiếu.',
+  "Count every raised hand except {name}'s, then tap the crown on the Captain's choice: it counts 1 vote and breaks ties.":
+    'Đếm mọi cánh tay giơ lên trừ {name}, rồi chạm vào vương miện ở người Trưởng Làng chọn: phiếu đó tính 1 phiếu và phá hòa.',
+  'The village spares everyone': 'Dân làng tha cho tất cả',
+  "Tied at {count}; {captain}'s vote breaks the tie.": 'Hòa {count} phiếu; phiếu của Trưởng Làng {captain} phá hòa.',
+  'Tie between {names}. Hold one revote between the tied players.':
+    'Hòa phiếu giữa {names}. Hãy bỏ phiếu lại một lần giữa nhóm hòa.',
+  'Revote between the tied': 'Bầu lại nhóm hòa',
+  'Tie between {names}. Ask {captain} (the Captain) to choose who is eliminated.':
+    'Hòa phiếu giữa {names}. Hỏi Trưởng Làng {captain} chọn người bị treo cổ.',
+  'Second tie between {names}. Nobody is out.': 'Lại hòa phiếu giữa {names}. Không ai bị treo cổ.',
+  'Tie between {names}. There is no Captain to break the tie, so nobody is out.':
+    'Hòa phiếu giữa {names}. Không có Trưởng Làng để phá hòa, nên không ai bị treo cổ.',
+  'Tie between {names}. {captain} (the Captain) breaks ties — lynch their choice, or nobody is out.':
+    'Hòa phiếu giữa {names}. Trưởng Làng {captain} có quyền phá hòa — treo cổ người họ chọn, hoặc không ai bị loại.',
+  '{name} is the Village Idiot: the card is revealed, {name} is spared and loses their vote, and the village votes again today.':
+    '{name} là Thằng Ngốc: lá bài được lật lên, {name} được tha, mất quyền bỏ phiếu, và dân làng bỏ phiếu lại ngay hôm nay.',
+  'The village spares everyone. Night {round} begins.': 'Dân làng tha cho tất cả. Đêm {round} bắt đầu.',
+  "{name} chooses tomorrow's voters": '{name} chọn người bỏ phiếu ngày mai',
+  'The Scapegoat': 'Vật Tế Thần',
+  'Tear up the badge': 'Xé huy hiệu',
+  'Save voters': 'Lưu danh sách',
+  'Ask the Scapegoat who may vote tomorrow, toggle those players below, then tap Save voters ({count} allowed).':
+    'Hỏi Vật Tế Thần ai được bỏ phiếu ngày mai, bật chọn những người đó bên dưới rồi chạm Lưu danh sách ({count} người).',
+  'Ask the dying Captain who inherits the badge, then tap Make Captain on that player, or tap Tear up the badge if they destroy it.':
+    'Hỏi Trưởng Làng sắp chết trao huy hiệu cho ai rồi chạm Chọn Trưởng Làng ở người đó, hoặc chạm Xé huy hiệu nếu họ hủy bỏ.',
+  'The village elects a Captain, whose vote counts 1.5x. Tap Make Captain on the winner.':
+    'Dân làng bầu một Trưởng Làng có phiếu tính 1,5. Chạm Chọn Trưởng Làng ở người thắng.',
+  'The village elects a Captain, who breaks tied votes. Tap Make Captain on the winner.':
+    'Dân làng bầu một Trưởng Làng có quyền phá hòa phiếu. Chạm Chọn Trưởng Làng ở người thắng.',
+  '“Only {names} may vote today (chosen by the Scapegoat).”':
+    '“Chỉ {names} được bỏ phiếu hôm nay (Vật Tế Thần chỉ định).”',
+  '“Nobody may vote today (barred by the Scapegoat).”': '“Hôm nay không ai được bỏ phiếu (Vật Tế Thần cấm).”',
+  'Barred · no vote': 'Bị cấm · mất phiếu',
+  'May vote': 'Được bầu',
+  'No vote': 'Không bầu',
 };

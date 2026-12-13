@@ -2,6 +2,7 @@ import { isWolf } from './roles';
 import { msg } from './i18n';
 import { tableRule } from './tableRules';
 import type { ProjectedRoomState, RoomState, SeatRequest } from './types';
+import { activeScapegoatVoters } from './votes';
 
 /**
  * Strictly filters RoomState per viewer so non-GM players NEVER receive
@@ -24,6 +25,7 @@ export function projectStateFor(
   const captainSettled = state.captainSettled ?? false;
   const powersLost = state.powersLost ?? false;
   const ravenMark = state.ravenMarkId ? (state.players.find((p) => p.id === state.ravenMarkId)?.name ?? null) : null;
+  const scapegoatVoters = activeScapegoatVoters(state);
   const tableRules = state.tableRules ?? {};
 
   if (isHostView) {
@@ -37,6 +39,7 @@ export function projectStateFor(
       captainSettled,
       powersLost,
       ravenMark,
+      scapegoatVoters,
       deckConfig: state.deckConfig,
       tableRules,
       dawnSummary: state.dawnSummary,
@@ -113,6 +116,7 @@ export function projectStateFor(
     captainSettled,
     powersLost,
     ravenMark,
+    scapegoatVoters,
     deckConfig: state.deckConfig,
     tableRules,
     dawnSummary: publicDawn,

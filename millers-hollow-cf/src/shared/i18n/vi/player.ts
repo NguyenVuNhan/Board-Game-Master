@@ -100,4 +100,11 @@ export const VI_PLAYER: Record<string, string> = {
 
   // Table rules: Werewolves, Thief
   'You now hunt with the Werewolves (your old power is gone)': 'Bạn giờ đi săn cùng bầy Ma Sói (năng lực cũ đã mất)',
+
+  // Table rules: Votes, Captain, Scapegoat, Village Idiot
+  'The Scapegoat allowed you to vote today.': 'Vật Tế Thần cho phép bạn bỏ phiếu hôm nay.',
+  'The Scapegoat barred you from voting today.': 'Vật Tế Thần đã cấm bạn bỏ phiếu hôm nay.',
+  'Voters today: {names}': 'Người được bỏ phiếu hôm nay: {names}',
+  'Nobody may vote today.': 'Hôm nay không ai được bỏ phiếu.',
+  'no vote today': 'không bỏ phiếu hôm nay',
 };

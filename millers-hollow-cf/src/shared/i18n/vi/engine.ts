@@ -164,4 +164,32 @@ export const VI_ENGINE: Record<string, string> = {
   'The Little Girl cannot peek on Night 1.': 'Cô Bé không được nhìn lén vào Đêm 1.',
   'The Defender cannot protect themselves under these table rules.':
     'Theo luật bàn hiện tại, Bảo Vệ không thể tự bảo vệ mình.',
+
+  // Table rules: Votes, Captain, Scapegoat, Village Idiot
+  '{name} tore up the Captain badge. The village plays on without a Captain.':
+    '{name} đã xé huy hiệu Trưởng Làng. Ngôi làng tiếp tục chơi mà không có Trưởng Làng.',
+  'The Captain badge was torn up. The village plays on without a Captain.':
+    'Huy hiệu Trưởng Làng đã bị xé. Ngôi làng tiếp tục chơi mà không có Trưởng Làng.',
+  '{name} was elected Captain (1.5x vote).': '{name} đã được bầu làm Trưởng Làng (phiếu 1,5).',
+  '{name} was elected Captain (tie-breaker).': '{name} đã được bầu làm Trưởng Làng (phá hòa).',
+  'The village votes again today.': 'Dân làng bỏ phiếu lại ngay hôm nay.',
+  '{name} the Scapegoat barred everyone from voting tomorrow.':
+    'Vật Tế Thần {name} đã cấm tất cả mọi người bỏ phiếu vào ngày mai.',
+  'The Scapegoat barred everyone from voting tomorrow.':
+    'Vật Tế Thần đã cấm tất cả mọi người bỏ phiếu vào ngày mai.',
+  '{name} the Scapegoat allowed only {names} to vote tomorrow.':
+    'Vật Tế Thần {name} chỉ cho phép {names} bỏ phiếu vào ngày mai.',
+  'The Scapegoat allowed only {names} to vote tomorrow.':
+    'Vật Tế Thần chỉ cho phép {names} bỏ phiếu vào ngày mai.',
+  'The village spared everyone — no one was eliminated.': 'Dân làng tha cho tất cả — không ai bị treo cổ.',
+  'Choose who may vote tomorrow.': 'Hãy chọn những người được bỏ phiếu vào ngày mai.',
+  'No pending Captain succession.': 'Không có lượt kế nhiệm Trưởng Làng nào đang chờ.',
+  'The Captain must name a successor under these table rules.':
+    'Theo luật bàn hiện tại, Trưởng Làng bắt buộc phải chọn người kế nhiệm.',
+  'No pending Scapegoat voter choice.': 'Không có lượt chọn người bỏ phiếu của Vật Tế Thần nào đang chờ.',
+  'The Scapegoat does not pick voters under these table rules.':
+    'Theo luật bàn hiện tại, Vật Tế Thần không chọn người bỏ phiếu.',
+  'Pick living players who may vote tomorrow.': 'Hãy chọn những người chơi còn sống được bỏ phiếu ngày mai.',
+  'The village must eliminate someone unless the vote ties.':
+    'Dân làng bắt buộc phải treo cổ một người trừ khi hòa phiếu.',
 };

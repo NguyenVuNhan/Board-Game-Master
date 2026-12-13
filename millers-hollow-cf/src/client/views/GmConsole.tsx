@@ -15,6 +15,7 @@ import {
   Sun,
   Timer,
   Undo2,
+  Users,
   Volume2,
   VolumeX,
   WifiOff,
@@ -257,8 +258,18 @@ export function GmConsole({
   const [pending, setPending] = useState<PendingConfirm | null>(null);
   const [showRecovery, setShowRecovery] = useState(false);
   const [shown, setShown] = useState<ShownCard | null>(null);
+  const [scapegoatPicks, setScapegoatPicks] = useState<string[]>([]);
   const [narrating, setNarrating] = useState(() => canNarrate() && localStorage.getItem(NARRATE_KEY) === '1');
   const gm = state.gmState!;
+  const tieVote = tableRule(state, 'tieVote');
+  const allowNoLynch = tableRule(state, 'allowNoLynch');
+  const captainVoteWeight = tableRule(state, 'captainVoteWeight');
+  const captainMayDestroyBadge = tableRule(state, 'captainMayDestroyBadge');
+  const idiotSparedRevote = tableRule(state, 'idiotSparedRevote');
+  const pendingResType = state.phase === 'DAWN_RESOLVE' ? gm.pendingResolutions[0]?.type : undefined;
+  useEffect(() => {
+    if (pendingResType !== 'SCAPEGOAT_VOTERS') setScapegoatPicks([]);
+  }, [pendingResType]);
   const currentNightRole: NightStep | null =
     state.phase === 'NIGHT' ? (gm.nightQueue[gm.nightStepIndex] ?? null) : null;
   const noWolfKillTonight = state.round === 1 && tableRule(state, 'noWolfKillNight1');
@@ -373,10 +384,15 @@ export function GmConsole({
       title: t('Lynch {name}?', { name: p.name }),
       detail:
         p.role === 'village_idiot' && !p.revealed && !state.powersLost && hasOwnPower(state, p)
-          ? t(
-              '{name} is the Village Idiot: the card is revealed, but {name} is spared and loses their vote. Night falls.',
-              { name: p.name }
-            )
+          ? idiotSparedRevote
+            ? t(
+                '{name} is the Village Idiot: the card is revealed, {name} is spared and loses their vote, and the village votes again today.',
+                { name: p.name }
+              )
+            : t(
+                '{name} is the Village Idiot: the card is revealed, but {name} is spared and loses their vote. Night falls.',
+                { name: p.name }
+              )
           : p.role === 'elder' && !state.powersLost && hasOwnPower(state, p)
             ? t(
                 '{name} is the Elder: killing them strips every villager of their powers. The card is revealed to everyone.',
@@ -397,13 +413,16 @@ export function GmConsole({
       tone: 'crimson',
       action: { type: 'WOLF_SELF_DESTRUCT', playerId: p.id },
     });
-  const askNobodyOut = () =>
+  const askNobodyOut = (reason: 'tie' | 'skip' = 'tie') =>
     setPending({
       title: t('End the day with nobody out?'),
-      detail: t('The vote is a tie. Night {round} begins.', { round: state.round + 1 }),
+      detail:
+        reason === 'skip'
+          ? t('The village spares everyone. Night {round} begins.', { round: state.round + 1 })
+          : t('The vote is a tie. Night {round} begins.', { round: state.round + 1 }),
       confirmLabel: t('Go to Night {round}', { round: state.round + 1 }),
       tone: 'amber',
-      action: { type: 'SKIP_VOTE_TO_NIGHT' },
+      action: { type: 'SKIP_VOTE_TO_NIGHT', reason },
     });
 
   const nextStep = () => {
@@ -1272,19 +1291,25 @@ export function GmConsole({
           const res = gm.pendingResolutions[0];
           const actor = getPlayer(res.playerId);
           const isHunter = res.type === 'HUNTER_SHOT';
+          const isScapegoatVoters = res.type === 'SCAPEGOAT_VOTERS';
           const canHoldFire = isHunter && Boolean(state.tableRules?.hunterMayHoldFire);
+          const canDestroyBadge = res.type === 'CAPTAIN_SUCCESSION' && captainMayDestroyBadge;
           return (
             <section className="bg-slateink border border-crimson/60 rounded-2xl p-5 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="font-serif text-xl font-semibold text-parchment flex items-center gap-2">
                   {isHunter ? (
                     <Crosshair aria-hidden="true" className="w-5 h-5 text-crimson-ink shrink-0" />
+                  ) : isScapegoatVoters ? (
+                    <Users aria-hidden="true" className="w-5 h-5 text-amberlamp shrink-0" />
                   ) : (
                     <Crown aria-hidden="true" className="w-5 h-5 text-amberlamp shrink-0" />
                   )}
                   {isHunter
                     ? t('{name} takes a final shot', { name: actor?.name ?? t('The Hunter') })
-                    : t('{name} names a successor', { name: actor?.name ?? t('The Captain') })}
+                    : isScapegoatVoters
+                      ? t("{name} chooses tomorrow's voters", { name: actor?.name ?? t('The Scapegoat') })
+                      : t('{name} names a successor', { name: actor?.name ?? t('The Captain') })}
                 </h2>
                 {canHoldFire && (
                   <button
@@ -1293,6 +1318,24 @@ export function GmConsole({
                     className="h-10 px-3 rounded-lg bg-obsidian border border-hairline hover:border-amberlamp/50 text-sm text-parchment shrink-0"
                   >
                     {t('Hold fire')}
+                  </button>
+                )}
+                {canDestroyBadge && (
+                  <button
+                    type="button"
+                    onClick={() => onGmAction({ type: 'CAPTAIN_DESTROY_BADGE' })}
+                    className="h-10 px-3 rounded-lg bg-obsidian border border-hairline hover:border-amberlamp/50 text-sm text-parchment shrink-0"
+                  >
+                    {t('Tear up the badge')}
+                  </button>
+                )}
+                {isScapegoatVoters && (
+                  <button
+                    type="button"
+                    onClick={() => onGmAction({ type: 'SCAPEGOAT_SET_VOTERS', voterIds: scapegoatPicks })}
+                    className="h-10 px-4 rounded-lg bg-amberlamp text-obsidian font-semibold text-sm hover:brightness-110 shrink-0"
+                  >
+                    {t('Save voters')}
                   </button>
                 )}
               </div>
@@ -1305,7 +1348,16 @@ export function GmConsole({
                     : t(
                         'Ask the Hunter who they shoot, then tap Shoot on that player. This must happen before play continues.'
                       )
-                  : t('Ask the dying Captain who inherits the badge, then tap Make Captain on that player.')}
+                  : isScapegoatVoters
+                    ? t(
+                        'Ask the Scapegoat who may vote tomorrow, toggle those players below, then tap Save voters ({count} allowed).',
+                        { count: scapegoatPicks.length }
+                      )
+                    : canDestroyBadge
+                      ? t(
+                          'Ask the dying Captain who inherits the badge, then tap Make Captain on that player, or tap Tear up the badge if they destroy it.'
+                        )
+                      : t('Ask the dying Captain who inherits the badge, then tap Make Captain on that player.')}
                 {fromVote && ` ${t('Unless that ends the game, night falls right after.')}`}
               </p>
               {!fromVote && dawnLines.length > 0 && (
@@ -1350,7 +1402,11 @@ export function GmConsole({
           {electing ? (
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               <p className="text-sm text-ash">
-                {t('The village elects a Captain, whose vote counts double. Tap Make Captain on the winner.')}
+                {captainVoteWeight === 2
+                  ? t('The village elects a Captain, whose vote counts double. Tap Make Captain on the winner.')
+                  : captainVoteWeight === 1.5
+                    ? t('The village elects a Captain, whose vote counts 1.5x. Tap Make Captain on the winner.')
+                    : t('The village elects a Captain, who breaks tied votes. Tap Make Captain on the winner.')}
               </p>
               <button
                 type="button"
@@ -1370,6 +1426,18 @@ export function GmConsole({
                   {t('“The Raven has marked {name}: two votes against them today.”', { name: state.ravenMark })}
                 </p>
               )}
+              {state.scapegoatVoters !== null && (() => {
+                const allowed = players.filter((p) => p.alive && !p.revealed && state.scapegoatVoters!.includes(p.id));
+                return (
+                  <p className="text-sm text-amberlamp">
+                    {allowed.length > 0
+                      ? t('“Only {names} may vote today (chosen by the Scapegoat).”', {
+                          names: allowed.map((p) => p.name).join(', '),
+                        })
+                      : t('“Nobody may vote today (barred by the Scapegoat).”')}
+                  </p>
+                );
+              })()}
               {players.some((p) => p.alive && p.role === 'stuttering_judge' && hasOwnPower(state, p)) &&
                 !gm.judgeUsed &&
                 !state.powersLost && (
@@ -1394,7 +1462,7 @@ export function GmConsole({
 
       {state.phase === 'DAY_DEBATE' && !electing && (
         <VoteCounter
-          key={`${state.round}-${gm.judgeUsed}`}
+          key={`${state.round}-${gm.judgeUsed}-${players.filter((p) => p.revealed).length}`}
           players={players.filter((p) => p.alive)}
           ravenMarkId={players.find((p) => p.name === state.ravenMark)?.id ?? null}
           scapegoat={
@@ -1402,6 +1470,10 @@ export function GmConsole({
               ? null
               : (players.find((p) => p.alive && p.role === 'scapegoat' && hasOwnPower(state, p)) ?? null)
           }
+          tieVote={tieVote}
+          allowNoLynch={allowNoLynch}
+          captainVoteWeight={captainVoteWeight}
+          scapegoatVoters={state.scapegoatVoters}
           onScapegoat={() =>
             setPending({
               title: t('The Scapegoat takes the blame?'),
@@ -1468,6 +1540,15 @@ export function GmConsole({
                         {t('Spared · no vote')}
                       </span>
                     )}
+                    {state.phase === 'DAY_DEBATE' &&
+                      state.scapegoatVoters !== null &&
+                      p.alive &&
+                      !p.revealed &&
+                      !state.scapegoatVoters.includes(p.id) && (
+                        <span className="px-1.5 py-0.5 rounded bg-obsidian border border-hairline text-ash text-xs">
+                          {t('Barred · no vote')}
+                        </span>
+                      )}
                     {isWard && currentNightRole !== 'defender' && (
                       <Shield aria-label={t('Protected tonight')} className="w-3.5 h-3.5 text-sage-ink shrink-0" />
                     )}
@@ -1669,7 +1750,28 @@ export function GmConsole({
                       {t('Poison')}
                     </button>
                   )}
-                  {state.phase === 'DAWN_RESOLVE' && gm.pendingResolutions[0] && (
+                  {state.phase === 'DAWN_RESOLVE' && gm.pendingResolutions[0]?.type === 'SCAPEGOAT_VOTERS' && (
+                    <button
+                      type="button"
+                      aria-pressed={scapegoatPicks.includes(p.id)}
+                      onClick={() =>
+                        setScapegoatPicks((prev) =>
+                          prev.includes(p.id) ? prev.filter((id) => id !== p.id) : [...prev, p.id]
+                        )
+                      }
+                      className={`${chip} ${
+                        scapegoatPicks.includes(p.id)
+                          ? 'bg-sage text-obsidian border-sage font-semibold'
+                          : 'bg-obsidian border-hairline hover:border-amberlamp/50 text-parchment'
+                      }`}
+                    >
+                      {scapegoatPicks.includes(p.id) && <Check className="w-3.5 h-3.5" />}
+                      {scapegoatPicks.includes(p.id) ? t('May vote') : t('No vote')}
+                    </button>
+                  )}
+                  {state.phase === 'DAWN_RESOLVE' &&
+                    gm.pendingResolutions[0] &&
+                    gm.pendingResolutions[0].type !== 'SCAPEGOAT_VOTERS' && (
                     <button
                       type="button"
                       onClick={() =>
@@ -1745,10 +1847,20 @@ export function GmConsole({
       </ul>
 
       {state.phase === 'DAY_DEBATE' && !electing && (
-        <div className="flex justify-center">
+        <div className="flex flex-wrap justify-center gap-2">
+          {allowNoLynch && (
+            <button
+              type="button"
+              onClick={() => askNobodyOut('skip')}
+              className="h-11 px-4 rounded-lg text-sm font-medium text-ash hover:text-parchment flex items-center gap-1.5"
+            >
+              <Moon className="w-4 h-4 text-amberlamp" />
+              {t('The village spares everyone')}
+            </button>
+          )}
           <button
             type="button"
-            onClick={askNobodyOut}
+            onClick={() => askNobodyOut('tie')}
             className="h-11 px-4 rounded-lg text-sm font-medium text-ash hover:text-parchment flex items-center gap-1.5"
           >
             <Moon className="w-4 h-4 text-amberlamp" />
