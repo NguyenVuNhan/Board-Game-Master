@@ -153,4 +153,15 @@ export const VI_ENGINE: Record<string, string> = {
   'Only a Werewolf can self-destruct.': 'Chỉ Ma Sói mới có thể tự nổ.',
   'A spare card is a Werewolf — the Thief must take a Werewolf.':
     'Có lá bài dư là Ma Sói — Kẻ Trộm bắt buộc phải lấy lá Ma Sói.',
+
+  // Table rules: Cupid, Lovers, Defender, Little Girl
+  '{a}, {b}, and Cupid ({cupid}) outlasted both Village and Pack.':
+    '{a}, {b} và Thần Tình Yêu ({cupid}) đã sống sót vượt qua cả dân làng lẫn bầy sói.',
+  '{a} and {b} outlasted both Village and Pack, and Cupid ({cupid}) wins with them.':
+    '{a} và {b} đã sống sót vượt qua cả dân làng lẫn bầy sói, và Thần Tình Yêu ({cupid}) cùng chiến thắng.',
+  'Cupid cannot link themselves under these table rules.':
+    'Theo luật bàn hiện tại, Thần Tình Yêu không thể tự ghép đôi mình.',
+  'The Little Girl cannot peek on Night 1.': 'Cô Bé không được nhìn lén vào Đêm 1.',
+  'The Defender cannot protect themselves under these table rules.':
+    'Theo luật bàn hiện tại, Bảo Vệ không thể tự bảo vệ mình.',
 };

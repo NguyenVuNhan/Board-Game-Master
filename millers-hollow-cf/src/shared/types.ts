@@ -325,6 +325,8 @@ export interface ProjectedRoomState {
     } | null;
     fellowWolves: string[];
     loverPartner: string | null;
+    /** The Lover partner's role, only populated when loversSeeRoles is enabled. */
+    loverPartnerRole: RoleId | null;
     /** The other Sisters or Brothers, who know each other from Night 1. */
     siblings: string[];
     /** The Wild Child's chosen role model. */

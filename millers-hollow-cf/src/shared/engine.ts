@@ -167,16 +167,51 @@ export function evaluateWinner(state: RoomState): RoomState['winner'] {
       reasonMsg: msg('Every soul left in Miller’s Hollow follows {name}’s tune.', { name: piper.name }),
     };
   }
-  // 1. Mixed-team Lovers take precedence if only 2 remain and are linked
-  if (alive.length === 2 && alive[0].loverId === alive[1].id) {
-    const mixed = isWolf(alive[0]) !== isWolf(alive[1]);
-    if (mixed) {
+  // 1. Mixed-team Lovers take precedence if only 2 remain and are linked (or 3 with Cupid when enabled)
+  const cupidJoins = tableRule(state, 'cupidWinsWithMixedLovers');
+  const aliveLovers = alive.filter((p) => p.loverId !== null && alive.some((o) => o.id === p.loverId));
+  const mixedLoversAlive =
+    aliveLovers.length === 2 &&
+    aliveLovers[0].loverId === aliveLovers[1].id &&
+    isWolf(aliveLovers[0]) !== isWolf(aliveLovers[1]);
+  if (mixedLoversAlive && alive.length === 2) {
+    const [a, b] = aliveLovers;
+    const cupid = cupidJoins ? state.players.find((p) => !p.isHost && p.role === 'cupid' && !p.loverId) : undefined;
+    if (cupid) {
       return {
         team: 'LOVERS',
         title: 'The Star-Crossed Lovers Prevail',
-        reason: `${alive[0].name} and ${alive[1].name} outlasted both Village and Pack.`,
+        reason: `${a.name} and ${b.name} outlasted both Village and Pack, and Cupid (${cupid.name}) wins with them.`,
         titleMsg: msg('The Star-Crossed Lovers Prevail'),
-        reasonMsg: msg('{a} and {b} outlasted both Village and Pack.', { a: alive[0].name, b: alive[1].name }),
+        reasonMsg: msg('{a} and {b} outlasted both Village and Pack, and Cupid ({cupid}) wins with them.', {
+          a: a.name,
+          b: b.name,
+          cupid: cupid.name,
+        }),
+      };
+    }
+    return {
+      team: 'LOVERS',
+      title: 'The Star-Crossed Lovers Prevail',
+      reason: `${a.name} and ${b.name} outlasted both Village and Pack.`,
+      titleMsg: msg('The Star-Crossed Lovers Prevail'),
+      reasonMsg: msg('{a} and {b} outlasted both Village and Pack.', { a: a.name, b: b.name }),
+    };
+  }
+  if (cupidJoins && mixedLoversAlive && alive.length === 3) {
+    const third = alive.find((p) => !p.loverId);
+    if (third?.role === 'cupid') {
+      const [a, b] = aliveLovers;
+      return {
+        team: 'LOVERS',
+        title: 'The Star-Crossed Lovers Prevail',
+        reason: `${a.name}, ${b.name}, and Cupid (${third.name}) outlasted both Village and Pack.`,
+        titleMsg: msg('The Star-Crossed Lovers Prevail'),
+        reasonMsg: msg('{a}, {b}, and Cupid ({cupid}) outlasted both Village and Pack.', {
+          a: a.name,
+          b: b.name,
+          cupid: third.name,
+        }),
       };
     }
   }
@@ -584,6 +619,9 @@ export function applyGmAction(
       if (blocked) return { nextState: prevState, error: blocked };
       const target = getPlayer(state, action.playerId);
       if (!target || !target.alive || target.isHost) return { nextState: prevState, error: 'Pick a living player.' };
+      if (!tableRule(state, 'cupidMayLinkSelf') && target.role === 'cupid') {
+        return { nextState: prevState, error: 'Cupid cannot link themselves under these table rules.' };
+      }
       const picked = state.pendingNight.cupidPicked;
       const existing = picked.indexOf(action.playerId);
       if (existing >= 0) picked.splice(existing, 1);
@@ -640,6 +678,9 @@ export function applyGmAction(
 
     case 'TOGGLE_LITTLE_GIRL_CAUGHT': {
       if (state.phase !== 'NIGHT') return { nextState: prevState, error: 'Not in Night phase.' };
+      if (state.round === 1 && tableRule(state, 'littleGirlPeeksFromNight2')) {
+        return { nextState: prevState, error: 'The Little Girl cannot peek on Night 1.' };
+      }
       const lg = state.players.find((p) => !p.isHost && p.alive && p.role === 'little_girl' && hasOwnPower(state, p));
       if (!lg) return { nextState: prevState, error: 'Little Girl is not alive.' };
       state.pendingNight.littleGirlCaught = !state.pendingNight.littleGirlCaught;
@@ -818,7 +859,10 @@ export function applyGmAction(
       if (blocked) return { nextState: prevState, error: blocked };
       const ward = getPlayer(state, action.playerId);
       if (!ward || !ward.alive || ward.isHost) return { nextState: prevState, error: 'Pick a living player.' };
-      if (ward.id === state.lastProtectedId) {
+      if (!tableRule(state, 'defenderMayProtectSelf') && ward.role === 'defender') {
+        return { nextState: prevState, error: 'The Defender cannot protect themselves under these table rules.' };
+      }
+      if (!tableRule(state, 'defenderMayRepeat') && ward.id === state.lastProtectedId) {
         return { nextState: prevState, error: `${ward.name} was protected last night. Pick someone else.` };
       }
       state.pendingNight.defenderProtectedId = action.playerId;

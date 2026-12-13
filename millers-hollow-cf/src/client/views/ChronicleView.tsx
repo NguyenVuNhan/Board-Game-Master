@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Check, Heart, Moon, PawPrint, Share2, Skull, Sun } from 'lucide-react';
 import type { Msg, MsgParam } from '../../shared/i18n';
 import { isWolf, ROLES } from '../../shared/roles';
+import { tableRule } from '../../shared/tableRules';
 import type { ChronicleEntry, GmAction, ProjectedRoomState } from '../../shared/types';
 import { recordGame } from '../lib/history';
 import { useT } from '../lib/i18n';
@@ -116,7 +117,7 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
 
   const won = (c: (typeof cast)[number]) =>
     winner.team === 'LOVERS'
-      ? c.lover
+      ? c.lover || (tableRule(state, 'cupidWinsWithMixedLovers') && c.role === 'cupid')
       : winner.team === 'WHITE_WEREWOLF'
         ? c.role === 'white_werewolf'
         : winner.team === 'ANGEL'
