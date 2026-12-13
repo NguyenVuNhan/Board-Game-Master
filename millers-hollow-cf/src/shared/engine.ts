@@ -9,6 +9,7 @@ import {
   VILLAGE_POWERS,
 } from './roles';
 import type { GmAction, NightStep, PendingNightActions, Player, RoleId, RoomState } from './types';
+import { tableRule } from './tableRules';
 
 export function freshPendingNight(): PendingNightActions {
   return {
@@ -286,6 +287,10 @@ function endOfVote(state: RoomState) {
 
 function advanceToNextNight(state: RoomState) {
   state.round += 1;
+  if (state.scapegoatVotersRound != null && state.round > state.scapegoatVotersRound) {
+    state.scapegoatVoters = null;
+    state.scapegoatVotersRound = null;
+  }
   state.phase = 'NIGHT';
   state.nightQueue = buildNightQueue(state.players, state.round, state.powersLost, state.packLost);
   state.nightStepIndex = 0;
@@ -336,6 +341,13 @@ function finishChainStep(state: RoomState) {
     state.winner = evaluateWinner(state);
     state.phase = 'GAME_OVER';
     return;
+  }
+  if (
+    state.pendingResolutions.length > 0 &&
+    state.pendingResolutions.every((r) => r.type === 'SCAPEGOAT_VOTERS') &&
+    evaluateWinner(state)
+  ) {
+    state.pendingResolutions = [];
   }
   if (state.pendingResolutions.length > 0) return;
   const fromVote = state.chainOrigin === 'DAY';
@@ -435,6 +447,8 @@ export function applyGmAction(
       delete state.judgeArmed;
       delete state.judgeUsed;
       delete state.angelWon;
+      delete state.scapegoatVoters;
+      delete state.scapegoatVotersRound;
       state.captainSettled = false;
       state.nightQueue = buildNightQueue(
         state.players.filter((p) => !p.isHost),
@@ -494,6 +508,8 @@ export function applyGmAction(
       delete state.judgeArmed;
       delete state.judgeUsed;
       delete state.angelWon;
+      delete state.scapegoatVoters;
+      delete state.scapegoatVotersRound;
       state.spareCards = [];
       state.nightQueue = [];
       state.nightStepIndex = 0;
@@ -954,10 +970,14 @@ export function applyGmAction(
     }
 
     case 'RESOLVE_CHAIN': {
-      const res = state.pendingResolutions.shift();
-      if (!res) return { nextState: prevState, error: 'No pending chain resolution.' };
+      const head = state.pendingResolutions[0];
+      if (!head) return { nextState: prevState, error: 'No pending chain resolution.' };
+      if (head.type === 'SCAPEGOAT_VOTERS') {
+        return { nextState: prevState, error: 'Choose who may vote tomorrow.' };
+      }
       const target = getPlayer(state, action.targetId);
       if (!target || !target.alive) return { nextState: prevState, error: 'Target must be alive.' };
+      const res = state.pendingResolutions.shift()!;
       const fromVote = state.chainOrigin === 'DAY';
 
       if (res.type === 'HUNTER_SHOT') {
@@ -1008,6 +1028,31 @@ export function applyGmAction(
       return { nextState: state };
     }
 
+    case 'CAPTAIN_DESTROY_BADGE': {
+      if (state.phase !== 'DAWN_RESOLVE' || state.pendingResolutions[0]?.type !== 'CAPTAIN_SUCCESSION') {
+        return { nextState: prevState, error: 'No pending Captain succession.' };
+      }
+      if (!tableRule(state, 'captainMayDestroyBadge')) {
+        return { nextState: prevState, error: 'The Captain must name a successor under these table rules.' };
+      }
+      const res = state.pendingResolutions.shift()!;
+      const captain = getPlayer(state, res.playerId);
+      state.players.forEach((p) => {
+        p.isCaptain = false;
+      });
+      state.captainSettled = true;
+      const phase = state.chainOrigin === 'DAY' ? 'DAY' : state.phase;
+      log(
+        state,
+        phase,
+        captain
+          ? msg('{name} tore up the Captain badge. The village plays on without a Captain.', { name: captain.name })
+          : msg('The Captain badge was torn up. The village plays on without a Captain.')
+      );
+      finishChainStep(state);
+      return { nextState: state };
+    }
+
     case 'TOGGLE_CAPTAIN': {
       const target = getPlayer(state, action.playerId);
       if (!target || !target.alive) return { nextState: prevState, error: 'Captain must be alive.' };
@@ -1018,7 +1063,16 @@ export function applyGmAction(
       state.captainSettled = true;
       if (!was) {
         target.isCaptain = true;
-        log(state, 'DAY', msg('{name} was elected Captain (2x vote).', { name: target.name }));
+        const weight = tableRule(state, 'captainVoteWeight');
+        log(
+          state,
+          'DAY',
+          weight === 2
+            ? msg('{name} was elected Captain (2x vote).', { name: target.name })
+            : weight === 1.5
+              ? msg('{name} was elected Captain (1.5x vote).', { name: target.name })
+              : msg('{name} was elected Captain (tie-breaker).', { name: target.name })
+        );
       }
       return { nextState: state };
     }
@@ -1039,6 +1093,13 @@ export function applyGmAction(
             name: condemned.name,
           })
         );
+        if (tableRule(state, 'idiotSparedRevote')) {
+          state.phase = 'DAY_DEBATE';
+          state.timer.running = false;
+          state.timer.endsAtMs = null;
+          log(state, 'DAY', msg('The village votes again today.'));
+          return { nextState: state };
+        }
         endOfVote(state);
         return { nextState: state };
       }
@@ -1052,7 +1113,47 @@ export function applyGmAction(
       if (!goat) return { nextState: prevState, error: 'There is no living Scapegoat.' };
       if (state.powersLost) return { nextState: prevState, error: 'The Scapegoat has lost their power.' };
       eliminatePlayers(state, [{ id: goat.id, cause: msg('blamed for the tied vote'), byVillage: true }]);
+      if (
+        tableRule(state, 'scapegoatPicksVoters') &&
+        (state.pendingResolutions.some((r) => r.type === 'HUNTER_SHOT') || !evaluateWinner(state))
+      ) {
+        state.pendingResolutions.push({ type: 'SCAPEGOAT_VOTERS', playerId: goat.id });
+      }
       return { nextState: afterDayElimination(state) };
+    }
+
+    case 'SCAPEGOAT_SET_VOTERS': {
+      if (state.phase !== 'DAWN_RESOLVE' || state.pendingResolutions[0]?.type !== 'SCAPEGOAT_VOTERS') {
+        return { nextState: prevState, error: 'No pending Scapegoat voter choice.' };
+      }
+      if (!tableRule(state, 'scapegoatPicksVoters')) {
+        return { nextState: prevState, error: 'The Scapegoat does not pick voters under these table rules.' };
+      }
+      const uniqueIds = [...new Set(action.voterIds)];
+      for (const id of uniqueIds) {
+        const p = getPlayer(state, id);
+        if (!p || !p.alive || p.isHost) {
+          return { nextState: prevState, error: 'Pick living players who may vote tomorrow.' };
+        }
+      }
+      const res = state.pendingResolutions.shift()!;
+      const goat = getPlayer(state, res.playerId);
+      state.scapegoatVoters = uniqueIds;
+      state.scapegoatVotersRound = state.round + 1;
+      const names = uniqueIds.map((id) => getPlayer(state, id)!.name).join(', ');
+      log(
+        state,
+        'DAY',
+        uniqueIds.length === 0
+          ? goat
+            ? msg('{name} the Scapegoat barred everyone from voting tomorrow.', { name: goat.name })
+            : msg('The Scapegoat barred everyone from voting tomorrow.')
+          : goat
+            ? msg('{name} the Scapegoat allowed only {names} to vote tomorrow.', { name: goat.name, names })
+            : msg('The Scapegoat allowed only {names} to vote tomorrow.', { names })
+      );
+      finishChainStep(state);
+      return { nextState: state };
     }
 
     case 'DECLARE_WOLF_WIN': {
@@ -1083,7 +1184,17 @@ export function applyGmAction(
 
     case 'SKIP_VOTE_TO_NIGHT': {
       if (state.phase !== 'DAY_DEBATE') return { nextState: prevState, error: 'Not in Day phase.' };
-      log(state, 'DAY', msg('Day vote ended in a tie — no one was eliminated.'));
+      const reason = action.reason ?? 'tie';
+      if (reason === 'skip' && !tableRule(state, 'allowNoLynch')) {
+        return { nextState: prevState, error: 'The village must eliminate someone unless the vote ties.' };
+      }
+      log(
+        state,
+        'DAY',
+        reason === 'skip'
+          ? msg('The village spared everyone — no one was eliminated.')
+          : msg('Day vote ended in a tie — no one was eliminated.')
+      );
       endOfVote(state);
       return { nextState: state };
     }

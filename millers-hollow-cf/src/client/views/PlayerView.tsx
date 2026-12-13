@@ -262,6 +262,36 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
         </section>
       )}
 
+      {state.phase === 'DAY_DEBATE' &&
+        state.scapegoatVoters !== null &&
+        me.alive &&
+        (() => {
+          const myEntry = pv.roster.find((p) => p.id === me.id);
+          const mayVote = state.scapegoatVoters.includes(me.id) && myEntry?.revealedRole !== 'village_idiot';
+          const allowedNames = pv.roster
+            .filter((p) => p.alive && p.revealedRole !== 'village_idiot' && state.scapegoatVoters!.includes(p.id))
+            .map((p) => p.name);
+          return (
+            <section
+              role="status"
+              className={`bg-slateink rounded-xl p-3.5 border ${
+                mayVote ? 'border-sage/50' : 'border-crimson/40'
+              } space-y-1`}
+            >
+              <p className={`text-sm font-semibold ${mayVote ? 'text-sage-ink' : 'text-crimson-ink'}`}>
+                {mayVote
+                  ? t('The Scapegoat allowed you to vote today.')
+                  : t('The Scapegoat barred you from voting today.')}
+              </p>
+              <p className="text-xs text-ash">
+                {allowedNames.length > 0
+                  ? t('Voters today: {names}', { names: allowedNames.join(', ') })
+                  : t('Nobody may vote today.')}
+              </p>
+            </section>
+          );
+        })()}
+
       {!me.alive && !myFinalShot && (
         <section
           aria-labelledby="you-died"
@@ -310,8 +340,14 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
                 >
                   {role(p.revealedRole)} · {p.alive ? t('spared, no vote') : t('dead')}
                 </span>
+              ) : !p.alive ? (
+                <span className="text-xs shrink-0 text-ash">{t('dead')}</span>
               ) : (
-                !p.alive && <span className="text-xs shrink-0 text-ash">{t('dead')}</span>
+                state.phase === 'DAY_DEBATE' &&
+                state.scapegoatVoters !== null &&
+                !state.scapegoatVoters.includes(p.id) && (
+                  <span className="text-xs shrink-0 text-ash">{t('no vote today')}</span>
+                )
               )}
             </li>
           ))}

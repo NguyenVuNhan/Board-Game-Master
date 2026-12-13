@@ -168,7 +168,7 @@ export interface PendingNightActions {
 }
 
 export interface PendingResolution {
-  type: 'HUNTER_SHOT' | 'CAPTAIN_SUCCESSION';
+  type: 'HUNTER_SHOT' | 'CAPTAIN_SUCCESSION' | 'SCAPEGOAT_VOTERS';
   playerId: string;
 }
 
@@ -236,6 +236,10 @@ export interface RoomState {
   judgeUsed?: boolean;
   /** The Angel died in the first round and wins alone. */
   angelWon?: boolean;
+  /** Living player ids the dying Scapegoat allowed to vote the next day. */
+  scapegoatVoters?: string[] | null;
+  /** Round on which scapegoatVoters applies (cleared once that day ends). */
+  scapegoatVotersRound?: number | null;
   /** GM wording, with causes. Players only learn who died and their card (see dawnDeadIds). */
   dawnSummary: string[];
   /** Same lines as dawnSummary, as Msgs with params { name, role, cause }. Absent in older saves. */
@@ -283,6 +287,8 @@ export interface ProjectedRoomState {
   powersLost: boolean;
   /** Public: the player the Raven marked last night. */
   ravenMark: string | null;
+  /** Public: living player ids allowed to vote today after a Scapegoat tie, or null if unrestricted. */
+  scapegoatVoters: string[] | null;
   deckConfig: DeckConfig;
   tableRules: TableRules;
   dawnSummary: string[];
@@ -357,9 +363,10 @@ export type GmAction =
   | { type: 'NEXT_NIGHT_STEP' }
   | { type: 'RESOLVE_CHAIN'; targetId: string }
   | { type: 'HUNTER_HOLD_FIRE' }
+  | { type: 'CAPTAIN_DESTROY_BADGE' }
   | { type: 'TOGGLE_CAPTAIN'; playerId: string }
   | { type: 'LYNCH_PLAYER'; playerId: string }
-  | { type: 'SKIP_VOTE_TO_NIGHT' }
+  | { type: 'SKIP_VOTE_TO_NIGHT'; reason?: 'tie' | 'skip' }
   | { type: 'WOLF_HOUND_CHOOSE'; wolf: boolean }
   | { type: 'WILD_CHILD_MODEL'; playerId: string }
   | { type: 'FATHER_TOGGLE_INFECT' }
@@ -371,6 +378,8 @@ export type GmAction =
   | { type: 'JUDGE_SIGNAL' }
   /** The vote tied and the Scapegoat takes the blame. */
   | { type: 'SCAPEGOAT_TIE' }
+  /** After a Scapegoat tie, record which living players may vote tomorrow. */
+  | { type: 'SCAPEGOAT_SET_VOTERS'; voterIds: string[] }
   /** Wolves now equal or outnumber everyone else: the GM may call the game for the pack. */
   | { type: 'DECLARE_WOLF_WIN' };
 

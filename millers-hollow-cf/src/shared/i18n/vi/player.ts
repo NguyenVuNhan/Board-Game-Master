@@ -97,4 +97,11 @@ export const VI_PLAYER: Record<string, string> = {
   'Back to start': 'Về trang đầu',
   'Connection lost. Reconnecting…': 'Mất kết nối. Đang kết nối lại…',
   Dismiss: 'Đóng',
+
+  // Table rules: Votes, Captain, Scapegoat, Village Idiot
+  'The Scapegoat allowed you to vote today.': 'Vật Tế Thần cho phép bạn bỏ phiếu hôm nay.',
+  'The Scapegoat barred you from voting today.': 'Vật Tế Thần đã cấm bạn bỏ phiếu hôm nay.',
+  'Voters today: {names}': 'Người được bỏ phiếu hôm nay: {names}',
+  'Nobody may vote today.': 'Hôm nay không ai được bỏ phiếu.',
+  'no vote today': 'không bỏ phiếu hôm nay',
 };
