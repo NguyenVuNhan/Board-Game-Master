@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, Info, Minus, Plus, QrCode, Shuffle, X } from 'lucide-react';
 import { computeDeckAndBalance, DECK_TOGGLE_ROLE, recommendedWolves, ROLES, type DeckToggle } from '../../shared/roles';
 import type { DeckConfig, GmAction, ProjectedRoomState, RoleId } from '../../shared/types';
@@ -135,21 +135,16 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
   const expansionInPlay = expansion.filter((r) => state.deckConfig[r]).length;
   const [showMore, setShowMore] = useState(expansionInPlay > 0);
   // The preset the GM tapped. Before the table fills, several presets trim to the same deck,
-  // so this keeps their choice highlighted and grows the deck with it as players join.
+  // so this keeps their choice highlighted and regrows its deck as players join. Any hand edit
+  // to the deck (updateDeck below) lets go of it.
   const [chosenPreset, setChosenPreset] = useState<string | null>(null);
-  const activePreset = matchingPreset(state.deckConfig, players.length, chosenPreset);
-  const lastCount = useRef(players.length);
+  const following = isHost ? PRESETS.find((p) => p.id === chosenPreset) : undefined;
+  const activePreset = following ? following.id : matchingPreset(state.deckConfig, players.length);
   useEffect(() => {
-    const before = lastCount.current;
-    lastCount.current = players.length;
-    if (!isHost || !chosenPreset || before === players.length) return;
-    const preset = PRESETS.find((p) => p.id === chosenPreset);
-    if (!preset) return;
-    // Only follow the preset while the deck is still exactly what it dealt; a hand-edited deck stays put.
-    if (!sameDeck(state.deckConfig, deckForPreset(preset, before))) return;
-    const next = deckForPreset(preset, players.length);
-    if (!sameDeck(next, state.deckConfig)) onGmAction({ type: 'CONFIGURE_DECK', deckConfig: next });
-  }, [players.length]);
+    if (!following) return;
+    const want = deckForPreset(following, players.length);
+    if (!sameDeck(want, state.deckConfig)) onGmAction({ type: 'CONFIGURE_DECK', deckConfig: want });
+  }, [following, players.length, state.deckConfig]);
   const presetNote = (() => {
     const preset = PRESETS.find((p) => p.id === activePreset);
     if (!preset) return t('Pick a starting deck sized to your table, then adjust it below.');
@@ -165,6 +160,7 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
   })();
 
   const updateDeck = (patch: Partial<DeckConfig>) => {
+    setChosenPreset(null);
     onGmAction({ type: 'CONFIGURE_DECK', deckConfig: { ...state.deckConfig, ...patch } });
   };
 
