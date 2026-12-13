@@ -132,4 +132,13 @@ export const VI_ENGINE: Record<string, string> = {
   'The Scapegoat has lost their power.': 'Vật Tế Thần đã mất năng lực.',
   'No game in progress.': 'Chưa có ván nào đang diễn ra.',
   'The village still outnumbers the Werewolves.': 'Dân làng vẫn còn đông hơn Ma Sói.',
+
+  // Table rules: Deaths, Hunter, Elder
+  '{name} ({role})': '{name} ({role})',
+  'The Elder fell. Every villager lost their special powers.':
+    'Già Làng đã ngã xuống. Mọi dân làng đều mất năng lực đặc biệt.',
+  'The Hunter aimed at {name}.': 'Thợ Săn đã ghim {name}.',
+  'The Hunter does not aim at night under these table rules.':
+    'Theo luật bàn hiện tại, Thợ Săn không ghim mục tiêu vào ban đêm.',
+  'The Hunter cannot aim at themselves.': 'Thợ Săn không thể tự ghim chính mình.',
 };

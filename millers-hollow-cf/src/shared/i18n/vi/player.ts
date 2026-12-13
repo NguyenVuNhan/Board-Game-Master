@@ -97,4 +97,11 @@ export const VI_PLAYER: Record<string, string> = {
   'Back to start': 'Về trang đầu',
   'Connection lost. Reconnecting…': 'Mất kết nối. Đang kết nối lại…',
   Dismiss: 'Đóng',
+
+  // Table rules: Deaths, Hunter, Elder
+  'Your last words': 'Lời trăn trối',
+  'Your last words: speak now': 'Lời trăn trối của bạn: hãy nói ngay bây giờ',
+  'Your card is revealed. Stay at the table, but no more words, hints or votes.':
+    'Lá bài của bạn đã được lật. Hãy ngồi lại bàn, nhưng không nói, không ra hiệu hay bỏ phiếu nữa.',
+  'Cards are revealed on death': 'Lật bài khi chết',
 };

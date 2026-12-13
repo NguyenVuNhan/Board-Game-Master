@@ -279,4 +279,24 @@ export const VI_GM: Record<string, string> = {
   Done: 'Xong',
   Cancel: 'Hủy',
   '{count} waiting': '{count} đang chờ',
+
+  // Table rules: Deaths, Hunter, Elder
+  'Hunter, open your eyes and point to the player you will shoot if you die.':
+    'Thợ Săn, hãy mở mắt và chỉ vào người bạn sẽ bắn nếu bạn chết.',
+  'The Hunter has not pinned a target.': 'Thợ Săn chưa ghim mục tiêu.',
+  'The Elder has died.': 'Già Làng đã chết.',
+  'Every villager has lost their powers: their roles are no longer called at night, except the Hunter keeps their shot.':
+    'Tất cả dân làng đã mất năng lực: vai của họ không còn được gọi vào ban đêm, chỉ Thợ Săn vẫn giữ phát súng.',
+  'Let {name} say their last words': 'Cho {name} nói lời trăn trối',
+  'Pinned target:': 'Mục tiêu đã ghim:',
+  'tap Aim on a player below': 'chạm Ghim ở người chơi bên dưới',
+  'Hunter target': 'mục tiêu Thợ Săn',
+  Aimed: 'Đã ghim',
+  Aim: 'Ghim',
+  '“The sun rises. Everyone, open your eyes.” Name the dead and turn their cards face up, but keep how they died to yourself.':
+    '“Mặt trời mọc. Cả làng mở mắt.” Đọc tên người chết và lật ngửa lá bài của họ, nhưng giữ kín nguyên nhân cái chết.',
+  'Name the dead and turn their cards face up. Keep how they died to yourself.':
+    'Đọc tên người chết và lật ngửa lá bài của họ. Giữ kín nguyên nhân cái chết.',
+  'The vote is tied, so the Scapegoat is eliminated instead. Their card stays face down until the game ends.':
+    'Phiếu bầu hòa, nên Vật Tế Thần bị loại thay. Lá bài của họ vẫn úp cho đến khi hết ván.',
 };
