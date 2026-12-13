@@ -192,4 +192,13 @@ export const VI_ENGINE: Record<string, string> = {
   'Pick living players who may vote tomorrow.': 'Hãy chọn những người chơi còn sống được bỏ phiếu ngày mai.',
   'The village must eliminate someone unless the vote ties.':
     'Dân làng bắt buộc phải treo cổ một người trừ khi hòa phiếu.',
+
+  // Table rules: Deaths, Hunter, Elder
+  '{name} ({role})': '{name} ({role})',
+  'The Elder fell. Every villager lost their special powers.':
+    'Già Làng đã ngã xuống. Mọi dân làng đều mất năng lực đặc biệt.',
+  'The Hunter aimed at {name}.': 'Thợ Săn đã ghim {name}.',
+  'The Hunter does not aim at night under these table rules.':
+    'Theo luật bàn hiện tại, Thợ Săn không ghim mục tiêu vào ban đêm.',
+  'The Hunter cannot aim at themselves.': 'Thợ Săn không thể tự ghim chính mình.',
 };

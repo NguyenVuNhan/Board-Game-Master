@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Crosshair, Crown, Heart, Moon, PawPrint, Skull, Timer, Users } from 'lucide-react';
 import { hasOwnPower } from '../../shared/engine';
 import { WOLF_ROLES } from '../../shared/roles';
+import { tableRule } from '../../shared/tableRules';
 import type { ProjectedRoomState, RoleId } from '../../shared/types';
 import { HoldRevealCard } from '../components/HoldRevealCard';
 import { useT } from '../lib/i18n';
@@ -131,6 +132,15 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
   if (state.phase === 'NIGHT') {
     return (
       <div className="fixed inset-0 z-40 bg-black flex flex-col items-center justify-center px-6 text-center overflow-y-auto">
+        {pv.myLastWords && (
+          <div
+            role="status"
+            className="mb-6 w-full max-w-xs bg-slateink border border-amberlamp/60 rounded-xl p-4 text-left space-y-1"
+          >
+            <p className="font-serif text-lg font-semibold text-parchment">{t('Your last words')}</p>
+            <p className="text-sm text-parchment/90">{t('Your last words: speak now')}</p>
+          </div>
+        )}
         <Moon aria-hidden="true" className="w-8 h-8 text-plum-ink/60 mb-4" />
         <h1 aria-live="polite" className="font-serif text-2xl font-semibold text-parchment/70">
           {t('Night {round}', { round: state.round })}
@@ -168,7 +178,9 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
 
   const fromVote = state.chainOrigin === 'DAY';
   const myFinalShot = Boolean(pv.myFinalShot);
-  const canHoldFire = Boolean(state.tableRules?.hunterMayHoldFire);
+  const myLastWords = Boolean(pv.myLastWords);
+  const canHoldFire = tableRule(state, 'hunterMayHoldFire');
+  const revealOnDeath = tableRule(state, 'revealOnDeath');
   const phaseLabel =
     state.phase === 'DAWN_RESOLVE'
       ? fromVote
@@ -192,9 +204,14 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
           >
             {phaseLabel}
           </span>
-          {!me.alive && !myFinalShot && (
+          {!me.alive && !myFinalShot && !myLastWords && (
             <span className="px-2 py-0.5 rounded bg-crimson/20 text-crimson-ink text-xs font-medium">
               {t('Eliminated · stay silent')}
+            </span>
+          )}
+          {myLastWords && !myFinalShot && (
+            <span className="px-2 py-0.5 rounded bg-amberlamp/20 text-amberlamp text-xs font-medium">
+              {t('Your last words')}
             </span>
           )}
           {myFinalShot && (
@@ -222,6 +239,19 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
                 : t('Your final shot: tell the Game Master who you shoot.')}
             </p>
           </div>
+        </section>
+      )}
+
+      {myLastWords && (
+        <section
+          role="status"
+          aria-labelledby="last-words-heading"
+          className="bg-slateink border border-amberlamp/60 rounded-xl p-4 space-y-1"
+        >
+          <h2 id="last-words-heading" className="font-serif text-lg font-semibold text-parchment">
+            {t('Your last words')}
+          </h2>
+          <p className="text-sm text-parchment/90">{t('Your last words: speak now')}</p>
         </section>
       )}
 
@@ -296,7 +326,7 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
           );
         })()}
 
-      {!me.alive && !myFinalShot && (
+      {!me.alive && !myFinalShot && !myLastWords && (
         <section
           aria-labelledby="you-died"
           className="bg-slateink border border-crimson/40 rounded-xl p-3.5 flex items-center gap-3.5"
@@ -307,7 +337,9 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
               {t('You have died')}
             </h2>
             <p className="text-sm text-ash">
-              {t('Your card stays hidden. Stay at the table, but no more words, hints or votes.')}
+              {revealOnDeath
+                ? t('Your card is revealed. Stay at the table, but no more words, hints or votes.')
+                : t('Your card stays hidden. Stay at the table, but no more words, hints or votes.')}
             </p>
           </div>
         </section>
@@ -320,7 +352,9 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
           <h2 id="village-heading" className="text-sm font-semibold text-ash">
             {t('The village')}
           </h2>
-          <span className="text-xs text-ash">{t('Roles stay hidden until the game ends')}</span>
+          <span className="text-xs text-ash">
+            {revealOnDeath ? t('Cards are revealed on death') : t('Roles stay hidden until the game ends')}
+          </span>
         </div>
         <ul className="divide-y divide-hairline border-y border-hairline">
           {pv.roster.map((p) => (

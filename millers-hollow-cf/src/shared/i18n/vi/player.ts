@@ -107,4 +107,11 @@ export const VI_PLAYER: Record<string, string> = {
   'Voters today: {names}': 'Người được bỏ phiếu hôm nay: {names}',
   'Nobody may vote today.': 'Hôm nay không ai được bỏ phiếu.',
   'no vote today': 'không bỏ phiếu hôm nay',
+
+  // Table rules: Deaths, Hunter, Elder
+  'Your last words': 'Lời trăn trối',
+  'Your last words: speak now': 'Lời trăn trối của bạn: hãy nói ngay bây giờ',
+  'Your card is revealed. Stay at the table, but no more words, hints or votes.':
+    'Lá bài của bạn đã được lật. Hãy ngồi lại bàn, nhưng không nói, không ra hiệu hay bỏ phiếu nữa.',
+  'Cards are revealed on death': 'Lật bài khi chết',
 };

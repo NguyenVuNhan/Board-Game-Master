@@ -105,6 +105,15 @@ function stepInfo(
       note: null as string | null,
     };
   }
+  if (step === 'hunter') {
+    return {
+      name: role('hunter'),
+      img: ROLES.hunter.img,
+      script: t('Hunter, open your eyes and point to the player you will shoot if you die.'),
+      closer: t('{name}, close your eyes.', { name: role('hunter') }),
+      note: null as string | null,
+    };
+  }
   const roleDef = ROLES[step];
   // The call itself never changes, so the table can't count the Witch's potions by ear; the note is for the GM only.
   let note: string | null = null;
@@ -170,19 +179,35 @@ function previewDawn(
   const byId = new Map(players.map((p) => [p.id, p]));
   const lines: string[] = [];
   const dead = new Set<string>();
-  const kill = (id: string | null, cause: string) => {
+  const shotWhen = tableRule({ tableRules }, 'hunterShotWhen');
+  const hunterPreAims = tableRule({ tableRules }, 'hunterPreAims');
+  const elderSparesHunter = tableRule({ tableRules }, 'elderSparesHunter');
+  const hunterMayHoldFire = tableRule({ tableRules }, 'hunterMayHoldFire');
+  const hunterAllowed = (kind: 'wolf' | 'poison' | 'heartbreak' | 'shot') => {
+    if (shotWhen === 'any') return true;
+    if (kind === 'heartbreak') return false;
+    if (shotWhen === 'notPoisoned') return kind !== 'poison';
+    return false;
+  };
+  const kill = (id: string | null, cause: string, kind: 'wolf' | 'poison' | 'heartbreak' | 'shot') => {
     const p = id ? byId.get(id) : undefined;
     if (!p || !p.alive || dead.has(p.id)) return;
     dead.add(p.id);
     lines.push(t('{name} ({role}) dies: {cause}.', { name: p.name, role: role(p.role), cause }));
-    if (p.loverId) kill(p.loverId, t('heartbreak over {name}', { name: p.name }));
-    if (p.role === 'hunter' && !powersLost && hasOwnPower({ tableRules }, p))
-      lines.push(t('{name} then takes a final shot.', { name: p.name }));
+    if (p.loverId) kill(p.loverId, t('heartbreak over {name}', { name: p.name }), 'heartbreak');
+    if (p.role === 'hunter' && (!powersLost || elderSparesHunter) && hunterAllowed(kind) && hasOwnPower({ tableRules }, p)) {
+      const pinned = hunterPreAims && gm.hunterAimId ? byId.get(gm.hunterAimId) : undefined;
+      if (pinned && pinned.alive && !dead.has(pinned.id) && pinned.id !== pn.witchPoisonId) {
+        kill(pinned.id, t('shot by the Hunter'), 'shot');
+      } else {
+        lines.push(t('{name} then takes a final shot.', { name: p.name }));
+      }
+    }
     if (p.isCaptain) lines.push(t('{name} names a new Captain.', { name: p.name }));
   };
   const shielded = Boolean(pn.wolfTargetId) && pn.defenderProtectedId === pn.wolfTargetId && !pn.littleGirlCaught;
   if (shielded && pn.witchHealed && tableRule({ tableRules }, 'doubleSaveKills')) {
-    kill(pn.wolfTargetId, t('saved twice and could not survive it'));
+    kill(pn.wolfTargetId, t('saved twice and could not survive it'), 'wolf');
   } else if (shielded) {
     lines.push(
       t('{name} is protected by the Defender.', { name: byId.get(pn.wolfTargetId!)?.name ?? t('The victim') })
@@ -209,7 +234,8 @@ function previewDawn(
   } else if (pn.wolfTargetId) {
     kill(
       pn.wolfTargetId,
-      pn.littleGirlCaught ? t('caught peeking at the Werewolves') : t('devoured by the Werewolves')
+      pn.littleGirlCaught ? t('caught peeking at the Werewolves') : t('devoured by the Werewolves'),
+      'wolf'
     );
   }
   for (const [id, cause] of [
@@ -219,9 +245,9 @@ function previewDawn(
     if (!id) continue;
     if (pn.defenderProtectedId === id) {
       lines.push(t('{name} is protected by the Defender.', { name: byId.get(id)?.name ?? t('A victim') }));
-    } else kill(id, cause);
+    } else kill(id, cause, 'wolf');
   }
-  kill(pn.witchPoisonId, t('poisoned by the Witch'));
+  kill(pn.witchPoisonId, t('poisoned by the Witch'), 'poison');
   if (lines.length === 0) lines.push(t('Nobody dies tonight.'));
 
   const alive = (roleId: RoleId) => players.some((p) => p.role === roleId && p.alive && hasOwnPower({ tableRules }, p));
@@ -241,6 +267,14 @@ function previewDawn(
     !pn.wolfTargetId
   )
     warnings.push(t('The Werewolves have not chosen a victim.'));
+  if (
+    gm.nightQueue.includes('hunter') &&
+    alive('hunter') &&
+    !hunterMayHoldFire &&
+    !(gm.hunterAimId && byId.get(gm.hunterAimId)?.alive)
+  ) {
+    warnings.push(t('The Hunter has not pinned a target.'));
+  }
   return { lines, warnings };
 }
 
@@ -373,6 +407,21 @@ export function GmConsole({
     state.phase === 'DAY_DEBATE' && !state.captainSettled && !players.some((p) => p.alive && p.isCaptain);
 
   const getPlayer = (id: string | null) => players.find((p) => p.id === id) ?? null;
+  const revealOnDeath = tableRule(state, 'revealOnDeath');
+  const elderPowerLoss = tableRule(state, 'elderPowerLoss');
+  const elderSparesHunter = tableRule(state, 'elderSparesHunter');
+  const hunterPreAims = tableRule(state, 'hunterPreAims');
+  const hunterMayHoldFire = tableRule(state, 'hunterMayHoldFire');
+  const lastWordsNames = (gm.lastWordsIds ?? [])
+    .map((id) => getPlayer(id)?.name)
+    .filter((n): n is string => Boolean(n));
+  const lastWordsList =
+    lastWordsNames.length <= 1
+      ? (lastWordsNames[0] ?? '')
+      : t('{head} and {last}', {
+          head: lastWordsNames.slice(0, -1).join(', '),
+          last: lastWordsNames[lastWordsNames.length - 1],
+        });
   const confirm = () => {
     if (!pending) return;
     onGmAction(pending.action);
@@ -393,14 +442,23 @@ export function GmConsole({
                 '{name} is the Village Idiot: the card is revealed, but {name} is spared and loses their vote. Night falls.',
                 { name: p.name }
               )
-          : p.role === 'elder' && !state.powersLost && hasOwnPower(state, p)
-            ? t(
-                '{name} is the Elder: killing them strips every villager of their powers. The card is revealed to everyone.',
-                { name: p.name }
-              )
-            : t("{name}'s card is revealed to everyone. Undo rewinds the game, not what people saw.", {
-                name: p.name,
-              }),
+          : p.role === 'elder' && !state.powersLost && hasOwnPower(state, p) && elderPowerLoss !== 'never'
+            ? revealOnDeath
+              ? t(
+                  '{name} is the Elder: killing them strips every villager of their powers. The card is revealed to everyone.',
+                  { name: p.name }
+                )
+              : t(
+                  '{name} is the Elder: killing them strips every villager of their powers. Their card stays face down until the game ends.',
+                  { name: p.name }
+                )
+            : revealOnDeath
+              ? t("{name}'s card is revealed to everyone. Undo rewinds the game, not what people saw.", {
+                  name: p.name,
+                })
+              : t('{name} is eliminated. Their card stays face down until the game ends.', {
+                  name: p.name,
+                }),
       confirmLabel: t('Lynch {name}', { name: p.name }),
       tone: 'crimson',
       action: { type: 'LYNCH_PLAYER', playerId: p.id },
@@ -631,10 +689,25 @@ export function GmConsole({
 
       {state.powersLost && state.phase !== 'DEAL' && (
         <p className="bg-slateink border border-hairline rounded-2xl px-4 py-3 text-sm text-ash">
-          <strong className="text-parchment">{t('The village killed its Elder.')}</strong>{' '}
-          {t(
-            'Every villager has lost their powers: their roles are no longer called at night and the Hunter no longer shoots.'
-          )}
+          <strong className="text-parchment">
+            {elderPowerLoss === 'anyDeath' ? t('The Elder has died.') : t('The village killed its Elder.')}
+          </strong>{' '}
+          {elderSparesHunter
+            ? t(
+                'Every villager has lost their powers: their roles are no longer called at night, except the Hunter keeps their shot.'
+              )
+            : t(
+                'Every villager has lost their powers: their roles are no longer called at night and the Hunter no longer shoots.'
+              )}
+        </p>
+      )}
+
+      {lastWordsList && state.phase !== 'DEAL' && (
+        <p
+          role="status"
+          className="bg-amberlamp/10 border border-amberlamp/50 rounded-2xl px-4 py-3 text-sm text-parchment font-medium"
+        >
+          {t('Let {name} say their last words', { name: lastWordsList })}
         </p>
       )}
 
@@ -746,6 +819,8 @@ export function GmConsole({
           const poisonVictim = getPlayer(pn.witchPoisonId);
           const ward = getPlayer(pn.defenderProtectedId ?? null);
           const lastWard = getPlayer(gm.lastProtectedId);
+          const hunterAim = getPlayer(gm.hunterAimId);
+          const livingHunterAim = hunterAim?.alive ? hunterAim : null;
           const shieldedVictim = Boolean(wolfVictim) && wolfVictim?.id === ward?.id && !pn.littleGirlCaught;
           const charmedNow = players.filter((p) => p.alive && p.charmed);
           const who =
@@ -1074,6 +1149,26 @@ export function GmConsole({
                     </p>
                   )}
 
+                  {currentNightRole === 'hunter' && !allDead && (
+                    <div className="mt-3 pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-2 text-sm text-ash">
+                      <p>
+                        {t('Pinned target:')}{' '}
+                        <strong className={livingHunterAim ? 'text-crimson-ink' : 'text-parchment'}>
+                          {livingHunterAim ? livingHunterAim.name : t('tap Aim on a player below')}
+                        </strong>
+                      </p>
+                      {hunterMayHoldFire && livingHunterAim && (
+                        <button
+                          type="button"
+                          onClick={() => onGmAction({ type: 'HUNTER_AIM', playerId: null })}
+                          className="h-10 px-3 rounded-lg text-sm font-medium text-ash hover:text-parchment"
+                        >
+                          {t('Nobody tonight')}
+                        </button>
+                      )}
+                    </div>
+                  )}
+
                   {currentNightRole === 'werewolf' &&
                     (noWolfKillTonight ? (
                       <p className="mt-3 pt-3 border-t border-hairline text-sm text-amberlamp">
@@ -1363,9 +1458,13 @@ export function GmConsole({
               {!fromVote && dawnLines.length > 0 && (
                 <div className="pt-2 space-y-1">
                   <h3 className="text-sm font-semibold text-ash">
-                    {t(
-                      '“The sun rises. Everyone, open your eyes.” Name the dead, but keep their cards face down and how they died to yourself.'
-                    )}
+                    {revealOnDeath
+                      ? t(
+                          '“The sun rises. Everyone, open your eyes.” Name the dead and turn their cards face up, but keep how they died to yourself.'
+                        )
+                      : t(
+                          '“The sun rises. Everyone, open your eyes.” Name the dead, but keep their cards face down and how they died to yourself.'
+                        )}
                   </h3>
                   {deathList}
                 </div>
@@ -1390,7 +1489,9 @@ export function GmConsole({
             <h3 className="text-sm font-semibold text-ash">{t('Last night')}</h3>
             {dawnLines.length > 0 && (
               <p className="text-sm text-ash">
-                {t('Read only the names. Their cards and the causes are for you: players see just who died.')}
+                {revealOnDeath
+                  ? t('Name the dead and turn their cards face up. Keep how they died to yourself.')
+                  : t('Read only the names. Their cards and the causes are for you: players see just who died.')}
               </p>
             )}
             {dawnLines.length > 0 ? (
@@ -1477,7 +1578,11 @@ export function GmConsole({
           onScapegoat={() =>
             setPending({
               title: t('The Scapegoat takes the blame?'),
-              detail: t('The vote is tied, so the Scapegoat is eliminated instead. The card is revealed to everyone.'),
+              detail: revealOnDeath
+                ? t('The vote is tied, so the Scapegoat is eliminated instead. The card is revealed to everyone.')
+                : t(
+                    'The vote is tied, so the Scapegoat is eliminated instead. Their card stays face down until the game ends.'
+                  ),
               confirmLabel: t('Eliminate the Scapegoat'),
               tone: 'crimson',
               action: { type: 'SCAPEGOAT_TIE' },
@@ -1568,6 +1673,7 @@ export function GmConsole({
                     {role(p.role)}
                     {p.wolfSide ? ` · ${hasOwnPower(state, p) ? t('with the pack') : t('pack (no power)')}` : ''}
                     {gm.wildChildModelId === p.id ? ` · ${t('role model')}` : ''}
+                    {hunterPreAims && gm.hunterAimId === p.id && p.alive ? ` · ${t('Hunter target')}` : ''}
                     {!p.alive ? ` · ${t('dead')}` : ''}
                   </div>
                 </div>
@@ -1728,6 +1834,21 @@ export function GmConsole({
                       {t('Target')}
                     </button>
                   )}
+                  {canAct && currentNightRole === 'hunter' && p.role !== 'hunter' && (
+                    <button
+                      type="button"
+                      aria-pressed={gm.hunterAimId === p.id}
+                      onClick={() => onGmAction({ type: 'HUNTER_AIM', playerId: p.id })}
+                      className={`${chip} ${
+                        gm.hunterAimId === p.id
+                          ? 'bg-crimson-deep text-parchment border-crimson-deep'
+                          : 'bg-obsidian border-crimson/40 hover:bg-crimson/15 text-crimson-ink'
+                      }`}
+                    >
+                      {gm.hunterAimId === p.id ? <Check className="w-3.5 h-3.5" /> : <Crosshair className="w-3.5 h-3.5" />}
+                      {gm.hunterAimId === p.id ? t('Aimed') : t('Aim')}
+                    </button>
+                  )}
                   {canAct && currentNightRole === 'witch' && !gm.witchPotions.poisonUsed && (
                     <button
                       type="button"
@@ -1780,14 +1901,24 @@ export function GmConsole({
                             ? {
                                 title: t('Shoot {name}?', { name: p.name }),
                                 detail:
-                                  p.role === 'elder' && !state.powersLost && hasOwnPower(state, p)
-                                    ? t(
-                                        '{name} is the Elder: killing them strips every villager of their powers. Their card stays face down until the game ends.',
-                                        { name: p.name }
-                                      )
-                                    : t('{name} is eliminated. Their card stays face down until the game ends.', {
-                                        name: p.name,
-                                      }),
+                                  p.role === 'elder' && !state.powersLost && hasOwnPower(state, p) && elderPowerLoss !== 'never'
+                                    ? revealOnDeath
+                                      ? t(
+                                          '{name} is the Elder: killing them strips every villager of their powers. The card is revealed to everyone.',
+                                          { name: p.name }
+                                        )
+                                      : t(
+                                          '{name} is the Elder: killing them strips every villager of their powers. Their card stays face down until the game ends.',
+                                          { name: p.name }
+                                        )
+                                    : revealOnDeath
+                                      ? t(
+                                          "{name}'s card is revealed to everyone. Undo rewinds the game, not what people saw.",
+                                          { name: p.name }
+                                        )
+                                      : t('{name} is eliminated. Their card stays face down until the game ends.', {
+                                          name: p.name,
+                                        }),
                                 confirmLabel: t('Shoot {name}', { name: p.name }),
                                 tone: 'crimson',
                                 action: {

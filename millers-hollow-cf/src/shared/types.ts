@@ -240,6 +240,11 @@ export interface RoomState {
   scapegoatVoters?: string[] | null;
   /** Round on which scapegoatVoters applies (cleared once that day ends). */
   scapegoatVotersRound?: number | null;
+
+  /** Who the Hunter pinned at night (hunterPreAims rule). */
+  hunterAimId?: string | null;
+  /** Dead players invited to give last words (lastWords rule). */
+  lastWordsIds?: string[];
   /** GM wording, with causes. Players only learn who died and their card (see dawnDeadIds). */
   dawnSummary: string[];
   /** Same lines as dawnSummary, as Msgs with params { name, role, cause }. Absent in older saves. */
@@ -311,6 +316,8 @@ export interface ProjectedRoomState {
     infectUsed: boolean;
     judgeArmed: boolean;
     judgeUsed: boolean;
+    hunterAimId: string | null;
+    lastWordsIds: string[];
     chronicle: ChronicleEntry[];
     undoDepth: number;
     seatRequests: SeatRequest[];
@@ -341,6 +348,8 @@ export interface ProjectedRoomState {
     charmedNames: string[];
     /** True only for the dying Hunter whose final shot is the current pending resolution. */
     myFinalShot: boolean;
+    /** True only for a newly dead player invited to give their last words. */
+    myLastWords: boolean;
     roster: ProjectedPlayer[];
     chronicle: ChronicleEntry[];
   };
@@ -366,6 +375,8 @@ export type GmAction =
   | { type: 'RESOLVE_CHAIN'; targetId: string }
   | { type: 'HUNTER_HOLD_FIRE' }
   | { type: 'CAPTAIN_DESTROY_BADGE' }
+
+  | { type: 'HUNTER_AIM'; playerId: string | null }
   | { type: 'TOGGLE_CAPTAIN'; playerId: string }
   | { type: 'LYNCH_PLAYER'; playerId: string }
   | { type: 'SKIP_VOTE_TO_NIGHT'; reason?: 'tie' | 'skip' }
