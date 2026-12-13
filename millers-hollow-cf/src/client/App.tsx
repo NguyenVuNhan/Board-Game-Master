@@ -142,6 +142,19 @@ export default function App() {
     setPlayerName(null);
   };
 
+  /** The saved seat was refused, removed or abandoned: forget it so the next refresh doesn't retry it. */
+  const forgetSeatAndLeave = () => {
+    if (roomCode) {
+      try {
+        localStorage.removeItem(`mh_session_${roomCode}`);
+        localStorage.removeItem(pendingKey(roomCode));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    leaveRoom();
+  };
+
   const handleEnterRoom = (code: string, name: string, options: JoinOptions) => {
     window.history.pushState({}, '', `/room/${code}`);
     setJoinOptions(options);
@@ -246,16 +259,7 @@ export default function App() {
             message={joinError.message}
             detail={joinError.detail}
             onRecover={recoverHost}
-            onLeave={() => {
-              // The saved seat was refused or abandoned; forget it so the next refresh doesn't retry it.
-              try {
-                localStorage.removeItem(`mh_session_${roomCode}`);
-                localStorage.removeItem(pendingKey(roomCode));
-              } catch {
-                // Ignore storage errors
-              }
-              leaveRoom();
-            }}
+            onLeave={forgetSeatAndLeave}
           />
         ) : !state ? (
           <div role="status" className="max-w-sm mx-auto mt-16 text-center text-sm text-muted space-y-4">
@@ -290,6 +294,7 @@ export default function App() {
                 onGmAction={sendGmAction}
                 onOpenShare={() => setShareOpen(true)}
                 onInspectRole={(id) => openRoleInfo(id)}
+                onLeave={forgetSeatAndLeave}
               />
             ) : state.phase === 'GAME_OVER' ? (
               <ChronicleView state={state} onGmAction={sendGmAction} />
@@ -308,6 +313,7 @@ export default function App() {
                 displaySeconds={displaySeconds}
                 onExplainRole={(id) => openRoleInfo(id, true)}
                 onPeeked={sendPeeked}
+                onLeave={forgetSeatAndLeave}
               />
             )}
             {/* Shown where the GM sets up; in play it lives behind a key button in the console. */}

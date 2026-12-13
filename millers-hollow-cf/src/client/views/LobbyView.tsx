@@ -10,6 +10,8 @@ interface LobbyViewProps {
   onGmAction: (action: GmAction) => void;
   onOpenShare: () => void;
   onInspectRole: (roleId: RoleId) => void;
+  /** A removed player leaves the room for the home page. */
+  onLeave: () => void;
 }
 
 /** The base box; everything after it folds under "More roles". */
@@ -43,7 +45,7 @@ const MIN_PLAYERS = 4;
 const MIN_WOLVES = 1;
 const MAX_WOLVES = 6;
 
-export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: LobbyViewProps) {
+export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole, onLeave }: LobbyViewProps) {
   const { t, role } = useT();
   const isHost = state.isHostView;
 
@@ -167,8 +169,15 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
   return (
     <div className="space-y-5">
       {removed && (
-        <div role="alert" className="bg-surface border border-danger/50 rounded-3xl p-4 text-sm text-ink">
-          {t('The Game Master removed you from this room. Ask them for a fresh invite to rejoin.')}
+        <div role="alert" className="bg-surface border border-danger/50 rounded-3xl p-4 text-sm text-ink space-y-3">
+          <p>{t('The Game Master removed you from this room. Ask them for a fresh invite to rejoin.')}</p>
+          <button
+            type="button"
+            onClick={onLeave}
+            className="h-11 px-5 rounded-2xl bg-raised hover:bg-line text-sm font-semibold text-ink transition"
+          >
+            {t('Back to start')}
+          </button>
         </div>
       )}
 

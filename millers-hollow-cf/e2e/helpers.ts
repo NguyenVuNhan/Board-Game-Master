@@ -193,7 +193,12 @@ export async function advanceToStep(gm: Page, title: string | RegExp) {
 export async function finishNight(gm: Page) {
   for (let i = 0; i < 25; i++) {
     if (!(await stepHeading(gm).isVisible().catch(() => false))) return;
+    const before = await stepHeading(gm).innerText();
     await nextStep(gm);
+    // Wait for the server's next state: a new step, or dawn (the step card goes away).
+    await expect
+      .poll(async () => ((await stepHeading(gm).isVisible().catch(() => false)) ? stepHeading(gm).innerText() : '#dawn'))
+      .not.toBe(before);
   }
 }
 

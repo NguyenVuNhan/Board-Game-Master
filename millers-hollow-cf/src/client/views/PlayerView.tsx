@@ -10,6 +10,8 @@ interface PlayerViewProps {
   displaySeconds: number;
   onExplainRole: (roleId: RoleId) => void;
   onPeeked: () => void;
+  /** A player with no seat in this game leaves for the home page. */
+  onLeave: () => void;
 }
 
 function formatClock(totalSec: number) {
@@ -18,7 +20,7 @@ function formatClock(totalSec: number) {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: PlayerViewProps) {
+export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked, onLeave }: PlayerViewProps) {
   const { t, tm, role } = useT();
   const [cardAtNight, setCardAtNight] = useState(false);
   const pv = state.playerView!;
@@ -27,9 +29,16 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
     return (
       <div
         role="alert"
-        className="max-w-sm mx-auto mt-16 bg-surface border border-danger/50 rounded-3xl p-6 text-center text-sm text-ink"
+        className="max-w-sm mx-auto mt-16 bg-surface border border-danger/50 rounded-3xl p-6 text-center text-sm text-ink space-y-4"
       >
-        {t("You're not seated in this game. The Game Master may have removed you before the deal.")}
+        <p>{t("You're not seated in this game. The Game Master may have removed you before the deal.")}</p>
+        <button
+          type="button"
+          onClick={onLeave}
+          className="h-11 px-5 rounded-2xl bg-raised hover:bg-line text-sm font-semibold text-ink transition"
+        >
+          {t('Back to start')}
+        </button>
       </div>
     );
   }
