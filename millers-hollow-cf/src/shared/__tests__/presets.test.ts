@@ -20,4 +20,14 @@ describe('deck presets', () => {
     expect(matchingPreset(cfg, 12)).toBe('classic');
     expect(matchingPreset({ ...cfg, thief: true }, 12)).toBeNull();
   });
+
+  it('keep the preset the GM tapped when a small table trims several presets to the same deck', () => {
+    const classic = PRESETS.find((p) => p.id === 'classic')!;
+    const cfg = deckForPreset(classic, 0);
+    // With four seats or fewer, Classic trims down to the First game deck.
+    expect(matchingPreset(cfg, 0)).toBe('first');
+    expect(matchingPreset(cfg, 0, 'classic')).toBe('classic');
+    // A preferred preset the deck no longer matches is not claimed.
+    expect(matchingPreset({ ...cfg, thief: true }, 0, 'classic')).toBeNull();
+  });
 });

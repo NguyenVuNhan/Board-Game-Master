@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Info, Minus, Plus, QrCode, Shuffle, X } from 'lucide-react';
 import { computeDeckAndBalance, DECK_TOGGLE_ROLE, recommendedWolves, ROLES, type DeckToggle } from '../../shared/roles';
 import type { DeckConfig, GmAction, ProjectedRoomState, RoleId } from '../../shared/types';
 import { useT } from '../lib/i18n';
-import { deckForPreset, matchingPreset, PRESETS } from '../lib/presets';
+import { deckForPreset, matchingPreset, PRESETS, sameDeck } from '../lib/presets';
 
 interface LobbyViewProps {
   state: ProjectedRoomState;
@@ -134,7 +134,22 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
   const expansion = SPECIAL_ROLES.slice(BASE_ROLES);
   const expansionInPlay = expansion.filter((r) => state.deckConfig[r]).length;
   const [showMore, setShowMore] = useState(expansionInPlay > 0);
-  const activePreset = matchingPreset(state.deckConfig, players.length);
+  // The preset the GM tapped. Before the table fills, several presets trim to the same deck,
+  // so this keeps their choice highlighted and grows the deck with it as players join.
+  const [chosenPreset, setChosenPreset] = useState<string | null>(null);
+  const activePreset = matchingPreset(state.deckConfig, players.length, chosenPreset);
+  const lastCount = useRef(players.length);
+  useEffect(() => {
+    const before = lastCount.current;
+    lastCount.current = players.length;
+    if (!isHost || !chosenPreset || before === players.length) return;
+    const preset = PRESETS.find((p) => p.id === chosenPreset);
+    if (!preset) return;
+    // Only follow the preset while the deck is still exactly what it dealt; a hand-edited deck stays put.
+    if (!sameDeck(state.deckConfig, deckForPreset(preset, before))) return;
+    const next = deckForPreset(preset, players.length);
+    if (!sameDeck(next, state.deckConfig)) onGmAction({ type: 'CONFIGURE_DECK', deckConfig: next });
+  }, [players.length]);
   const presetNote = (() => {
     const preset = PRESETS.find((p) => p.id === activePreset);
     if (!preset) return t('Pick a starting deck sized to your table, then adjust it below.');
@@ -285,9 +300,10 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
                       type="button"
                       aria-pressed={activePreset === p.id}
                       title={pt.description}
-                      onClick={() =>
-                        onGmAction({ type: 'CONFIGURE_DECK', deckConfig: deckForPreset(p, players.length) })
-                      }
+                      onClick={() => {
+                        setChosenPreset(p.id);
+                        onGmAction({ type: 'CONFIGURE_DECK', deckConfig: deckForPreset(p, players.length) });
+                      }}
                       className={`h-10 px-4 rounded-full border text-sm font-semibold transition ${
                         activePreset === p.id
                           ? 'bg-accent text-white border-accent'
