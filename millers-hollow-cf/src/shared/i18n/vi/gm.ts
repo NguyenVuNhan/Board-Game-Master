@@ -279,4 +279,23 @@ export const VI_GM: Record<string, string> = {
   Done: 'Xong',
   Cancel: 'Hủy',
   '{count} waiting': '{count} đang chờ',
+
+  // Table rules: Witch, Seer, saves
+  Werewolf: 'Ma Sói',
+  'Not a werewolf': 'Không phải Ma Sói',
+  'Cannot self-heal after Night 1.': 'Không thể tự cứu sau Đêm 1.',
+  'Cannot self-heal.': 'Không thể tự cứu.',
+  'Cannot save a caught Little Girl.': 'Không thể cứu Cô Bé bị bắt.',
+  'One potion per night: clear poison to heal.': 'Mỗi đêm một bình: bỏ Bình Độc để cứu.',
+  'One potion per night: undo heal to poison.': 'Mỗi đêm một bình: bỏ Bình Cứu để đầu độc.',
+  'unavailable tonight (one potion per night)': 'không dùng được đêm nay (mỗi đêm một bình)',
+  'Do not show the victim.': 'Không cho Phù Thủy thấy nạn nhân.',
+  'Do not show the victim: ask if she wants to heal whoever the wolves attacked.':
+    'Không cho Phù Thủy thấy nạn nhân: hỏi cô ấy có muốn cứu người bị Ma Sói cắn không.',
+  'Do not show the victim: her heal potion is already used.':
+    'Không cho Phù Thủy thấy nạn nhân: Bình Cứu đã được dùng rồi.',
+  'Point to {name} to show the Witch (she still has her heal potion).':
+    'Chỉ vào {name} cho Phù Thủy thấy (cô ấy vẫn còn Bình Cứu).',
+  'Point to {name} to show the Witch.': 'Chỉ vào {name} cho Phù Thủy thấy.',
+  '{name} (shielded by Defender — healing kills them)': '{name} (được Bảo Vệ che chở — cứu thêm sẽ chết)',
 };

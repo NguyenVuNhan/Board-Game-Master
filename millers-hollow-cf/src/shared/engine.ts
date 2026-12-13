@@ -8,6 +8,7 @@ import {
   ROLES,
   VILLAGE_POWERS,
 } from './roles';
+import { tableRule } from './tableRules';
 import type { GmAction, NightStep, PendingNightActions, Player, RoleId, RoomState } from './types';
 
 export function freshPendingNight(): PendingNightActions {
@@ -592,10 +593,30 @@ export function applyGmAction(
       if (state.witchPotions.healUsed) return { nextState: prevState, error: 'Heal potion already used.' };
       if (!state.pendingNight.wolfTargetId) return { nextState: prevState, error: 'No werewolf target to heal.' };
       if (
+        !tableRule(state, 'doubleSaveKills') &&
         state.pendingNight.defenderProtectedId === state.pendingNight.wolfTargetId &&
         !state.pendingNight.littleGirlCaught
       ) {
         return { nextState: prevState, error: 'Nobody to heal: the Defender already protected the victim.' };
+      }
+      if (!state.pendingNight.witchHealed) {
+        if (state.pendingNight.littleGirlCaught && !tableRule(state, 'witchCanHealCaughtLittleGirl')) {
+          return { nextState: prevState, error: 'The Witch cannot save a Little Girl caught peeking.' };
+        }
+        const victim = getPlayer(state, state.pendingNight.wolfTargetId);
+        const selfHeal = tableRule(state, 'witchSelfHeal');
+        if (victim?.role === 'witch' && (selfHeal === 'never' || (selfHeal === 'night1' && state.round !== 1))) {
+          return {
+            nextState: prevState,
+            error:
+              selfHeal === 'night1'
+                ? 'The Witch can only heal herself on Night 1.'
+                : 'The Witch cannot heal herself.',
+          };
+        }
+        if (tableRule(state, 'witchOnePotionPerNight') && state.pendingNight.witchPoisonId) {
+          return { nextState: prevState, error: 'The Witch can only use one potion per night.' };
+        }
       }
       state.pendingNight.witchHealed = !state.pendingNight.witchHealed;
       return { nextState: state };
@@ -610,6 +631,9 @@ export function applyGmAction(
       }
       if (state.witchPotions.poisonUsed && action.playerId !== null) {
         return { nextState: prevState, error: 'Poison potion already used.' };
+      }
+      if (action.playerId !== null && tableRule(state, 'witchOnePotionPerNight') && state.pendingNight.witchHealed) {
+        return { nextState: prevState, error: 'The Witch can only use one potion per night.' };
       }
       state.pendingNight.witchPoisonId = action.playerId;
       return { nextState: state };
@@ -815,7 +839,11 @@ export function applyGmAction(
           log(
             state,
             'NIGHT',
-            msg('Seer inspected {name} ({role}).', { name: target.name, role: roleRef(target.role) })
+            tableRule(state, 'seerSees') === 'team'
+              ? isWolf(target)
+                ? msg('Seer inspected {name} (Werewolf).', { name: target.name })
+                : msg('Seer inspected {name} (Not a werewolf).', { name: target.name })
+              : msg('Seer inspected {name} ({role}).', { name: target.name, role: roleRef(target.role) })
           );
         }
       }
@@ -842,13 +870,14 @@ export function applyGmAction(
       const pn = state.pendingNight;
       // The Defender's shield never covers a Little Girl caught peeking.
       const shielded = Boolean(pn.wolfTargetId) && pn.defenderProtectedId === pn.wolfTargetId && !pn.littleGirlCaught;
+      const doubleSaved = shielded && pn.witchHealed && tableRule(state, 'doubleSaveKills');
       if (pn.defenderProtectedId) {
         const ward = getPlayer(state, pn.defenderProtectedId);
         if (ward) {
           log(
             state,
             'NIGHT',
-            shielded
+            shielded && !doubleSaved
               ? msg("The Defender shielded {name}, and the Werewolves' attack failed.", { name: ward.name })
               : msg('The Defender protected {name}.', { name: ward.name })
           );
@@ -869,9 +898,16 @@ export function applyGmAction(
         }
       } else if (pn.witchHealed && pn.wolfTargetId) {
         state.witchPotions.healUsed = true;
-        const saved = getPlayer(state, pn.wolfTargetId);
-        if (saved) {
-          log(state, 'NIGHT', msg('Witch healed {name} from the Werewolves.', { name: saved.name }));
+        if (doubleSaved) {
+          victims.push({
+            id: pn.wolfTargetId,
+            cause: msg('saved twice and could not survive it'),
+          });
+        } else {
+          const saved = getPlayer(state, pn.wolfTargetId);
+          if (saved) {
+            log(state, 'NIGHT', msg('Witch healed {name} from the Werewolves.', { name: saved.name }));
+          }
         }
       } else if (pn.wolfTargetId && !shielded && elderShrugs(state, pn.wolfTargetId, pn.littleGirlCaught)) {
         state.elderWounded = true;

@@ -23,6 +23,7 @@ import {
 import { wolvesHaveParity } from '../../shared/engine';
 import type { MsgParam, RoleTextField } from '../../shared/i18n';
 import { isWolf, ROLES } from '../../shared/roles';
+import { tableRule } from '../../shared/tableRules';
 import type { GmAction, NightStep, Player, ProjectedRoomState, RoleId } from '../../shared/types';
 import { GmRecoveryCode } from '../components/GmRecoveryCode';
 import { VoteCounter } from '../components/VoteCounter';
@@ -55,10 +56,11 @@ function formatClock(totalSec: number) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-/** A card the GM turns toward one player: the Seer's answer, or the Thief's two spares. */
+/** A card (or team verdict) the GM turns toward one player: the Seer's answer, or the Thief's two spares. */
 interface ShownCard {
   heading: string;
-  cards: Array<{ role: RoleId; caption: string }>;
+  cards?: Array<{ role: RoleId; caption: string }>;
+  verdict?: { label: string; wolf: boolean };
 }
 
 type TFn = (s: string, p?: Record<string, MsgParam>) => string;
@@ -149,6 +151,7 @@ function previewDawn(
   gm: NonNullable<ProjectedRoomState['gmState']>,
   round: number,
   powersLost: boolean,
+  doubleSaveKills: boolean,
   t: TFn,
   role: RoleFn
 ) {
@@ -166,7 +169,9 @@ function previewDawn(
     if (p.isCaptain) lines.push(t('{name} names a new Captain.', { name: p.name }));
   };
   const shielded = Boolean(pn.wolfTargetId) && pn.defenderProtectedId === pn.wolfTargetId && !pn.littleGirlCaught;
-  if (shielded) {
+  if (shielded && pn.witchHealed && doubleSaveKills) {
+    kill(pn.wolfTargetId, t('saved twice and could not survive it'));
+  } else if (shielded) {
     lines.push(
       t('{name} is protected by the Defender.', { name: byId.get(pn.wolfTargetId!)?.name ?? t('The victim') })
     );
@@ -260,6 +265,13 @@ export function GmConsole({
   const offlineCount = players.filter((p) => !p.connected).length;
   const fromVote = state.chainOrigin === 'DAY';
   const pn = gm.pendingNight;
+  const seerTeamOnly = tableRule(state, 'seerSees') === 'team';
+  const witchSelfHeal = tableRule(state, 'witchSelfHeal');
+  const witchOnePotion = tableRule(state, 'witchOnePotionPerNight');
+  const witchSeesVictim = tableRule(state, 'witchSeesVictim');
+  const witchCanHealCaughtLG = tableRule(state, 'witchCanHealCaughtLittleGirl');
+  const doubleSaveKills = tableRule(state, 'doubleSaveKills');
+  const poisonBlockedByHeal = witchOnePotion && pn.witchHealed;
 
   // Narration: each time the night moves on, close the last role's eyes and call the next one.
   const speakKey =
@@ -369,7 +381,7 @@ export function GmConsole({
       onGmAction({ type: 'NEXT_NIGHT_STEP' });
       return;
     }
-    const { lines, warnings } = previewDawn(players, gm, state.round, state.powersLost, t, role);
+    const { lines, warnings } = previewDawn(players, gm, state.round, state.powersLost, doubleSaveKills, t, role);
     setPending({
       title: t('Reveal dawn to everyone?'),
       lines,
@@ -820,49 +832,74 @@ export function GmConsole({
                     </div>
                   )}
 
-                  {currentNightRole === 'seer' && !allDead && seerTarget && (
-                    <p
-                      role="status"
-                      className="mt-3 pt-3 border-t border-hairline flex items-center gap-2 text-sm text-ash"
-                    >
-                      <img src={ROLES[seerTarget.role].img} alt="" className="w-7 h-9 rounded object-cover" />
-                      <span>
-                        {t('Show the Seer:')} <strong className="text-parchment">{seerTarget.name}</strong> {t('is')}{' '}
-                        <strong
-                          className={`font-serif text-base ${
-                            seerTarget.role === 'werewolf' ? 'text-crimson-ink' : 'text-sage-ink'
-                          }`}
+                  {currentNightRole === 'seer' &&
+                    !allDead &&
+                    seerTarget &&
+                    (() => {
+                      const targetIsWolf = isWolf(seerTarget);
+                      return (
+                        <p
+                          role="status"
+                          className="mt-3 pt-3 border-t border-hairline flex items-center gap-2 text-sm text-ash"
                         >
-                          {seerTarget.role === 'werewolf'
-                            ? t('a Werewolf')
-                            : t('the {role} (Village)', { role: role(seerTarget.role) })}
-                        </strong>
-                        {seerTarget.wolfSide && (
-                          <span className="block text-amberlamp">
-                            {t('Now hunts with the pack. The Seer only sees the card.')}
+                          {!seerTeamOnly && (
+                            <img src={ROLES[seerTarget.role].img} alt="" className="w-7 h-9 rounded object-cover" />
+                          )}
+                          <span>
+                            {t('Show the Seer:')} <strong className="text-parchment">{seerTarget.name}</strong>{' '}
+                            {t('is')}{' '}
+                            <strong
+                              className={`font-serif text-base ${
+                                (seerTeamOnly ? targetIsWolf : seerTarget.role === 'werewolf')
+                                  ? 'text-crimson-ink'
+                                  : 'text-sage-ink'
+                              }`}
+                            >
+                              {seerTeamOnly
+                                ? targetIsWolf
+                                  ? t('Werewolf')
+                                  : t('Not a werewolf')
+                                : seerTarget.role === 'werewolf'
+                                  ? t('a Werewolf')
+                                  : t('the {role} (Village)', { role: role(seerTarget.role) })}
+                            </strong>
+                            {!seerTeamOnly && seerTarget.wolfSide && (
+                              <span className="block text-amberlamp">
+                                {t('Now hunts with the pack. The Seer only sees the card.')}
+                              </span>
+                            )}
                           </span>
-                        )}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setShown({
-                            heading: seerTarget.name,
-                            cards: [
-                              {
-                                role: seerTarget.role,
-                                caption: role(seerTarget.role),
-                              },
-                            ],
-                          })
-                        }
-                        className="ml-auto h-10 px-3 rounded-lg bg-amberlamp text-obsidian text-sm font-semibold flex items-center gap-1.5 shrink-0"
-                      >
-                        <Smartphone aria-hidden="true" className="w-4 h-4" />
-                        {t('Show the Seer')}
-                      </button>
-                    </p>
-                  )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setShown(
+                                seerTeamOnly
+                                  ? {
+                                      heading: seerTarget.name,
+                                      verdict: {
+                                        label: targetIsWolf ? t('Werewolf') : t('Not a werewolf'),
+                                        wolf: targetIsWolf,
+                                      },
+                                    }
+                                  : {
+                                      heading: seerTarget.name,
+                                      cards: [
+                                        {
+                                          role: seerTarget.role,
+                                          caption: role(seerTarget.role),
+                                        },
+                                      ],
+                                    }
+                              )
+                            }
+                            className="ml-auto h-10 px-3 rounded-lg bg-amberlamp text-obsidian text-sm font-semibold flex items-center gap-1.5 shrink-0"
+                          >
+                            <Smartphone aria-hidden="true" className="w-4 h-4" />
+                            {t('Show the Seer')}
+                          </button>
+                        </p>
+                      );
+                    })()}
 
                   {currentNightRole === 'wolf_hound' && !allDead && hound && (
                     <div className="mt-3 pt-3 border-t border-hairline flex flex-wrap gap-2">
@@ -1016,68 +1053,143 @@ export function GmConsole({
                     </div>
                   )}
 
-                  {currentNightRole === 'witch' && !allDead && (
-                    <div className="mt-3 pt-3 border-t border-hairline space-y-2 text-sm text-ash">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p>
-                          {t('Werewolf victim:')}{' '}
-                          <strong className={wolfVictim && !shieldedVictim ? 'text-crimson-ink' : 'text-parchment'}>
-                            {!wolfVictim
-                              ? t('none')
-                              : shieldedVictim
-                                ? t('none (the Defender saved {name})', { name: wolfVictim.name })
-                                : pn.infect && !pn.littleGirlCaught
-                                  ? t('none ({name} is infected, not killed)', { name: wolfVictim.name })
-                                  : wolfVictim.name}
-                          </strong>
-                        </p>
-                        <button
-                          type="button"
-                          aria-pressed={pn.witchHealed}
-                          disabled={gm.witchPotions.healUsed || !wolfVictim || shieldedVictim || Boolean(pn.infect)}
-                          onClick={() => onGmAction({ type: 'WITCH_TOGGLE_HEAL' })}
-                          className={`${chip} ${
-                            pn.witchHealed
-                              ? 'bg-sage text-obsidian border-sage font-semibold'
-                              : 'bg-obsidian border-sage/50 text-sage-ink hover:bg-sage/15 disabled:border-hairline disabled:text-ash disabled:hover:bg-obsidian disabled:cursor-not-allowed'
-                          }`}
-                        >
-                          {pn.witchHealed && <Check className="w-3.5 h-3.5" />}
-                          {gm.witchPotions.healUsed
-                            ? t('Heal potion used')
-                            : pn.witchHealed
-                              ? t('Healing')
-                              : t('Use heal potion')}
-                        </button>
-                      </div>
-                      <div className="flex items-center justify-between gap-2 min-h-10">
-                        <p>
-                          {t('Poison:')}{' '}
-                          <span className="text-parchment">
-                            {gm.witchPotions.poisonUsed
-                              ? t('already used')
-                              : poisonVictim
-                                ? t('on {name}', { name: poisonVictim.name })
-                                : t('tap Poison on a player below')}
-                          </span>
-                        </p>
-                        {pn.witchPoisonId && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onGmAction({
-                                type: 'WITCH_SET_POISON',
-                                playerId: null,
-                              })
-                            }
-                            className="h-10 px-3 rounded-lg text-sm font-medium text-plum-ink hover:bg-plum/15"
-                          >
-                            {t('Clear poison')}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )}
+                  {currentNightRole === 'witch' &&
+                    !allDead &&
+                    (() => {
+                      const shieldBlocksHeal = shieldedVictim && !doubleSaveKills;
+                      const selfHealBlocked =
+                        !pn.witchHealed &&
+                        wolfVictim?.role === 'witch' &&
+                        (witchSelfHeal === 'never' || (witchSelfHeal === 'night1' && state.round !== 1));
+                      const caughtLgBlocked = !pn.witchHealed && pn.littleGirlCaught && !witchCanHealCaughtLG;
+                      const healBlockedByPoison = !pn.witchHealed && witchOnePotion && Boolean(pn.witchPoisonId);
+                      const healDisabled =
+                        gm.witchPotions.healUsed ||
+                        !wolfVictim ||
+                        shieldBlocksHeal ||
+                        Boolean(pn.infect) ||
+                        selfHealBlocked ||
+                        caughtLgBlocked ||
+                        healBlockedByPoison;
+                      const healReason =
+                        gm.witchPotions.healUsed || !wolfVictim || shieldBlocksHeal || Boolean(pn.infect)
+                          ? null
+                          : selfHealBlocked
+                            ? witchSelfHeal === 'night1'
+                              ? t('Cannot self-heal after Night 1.')
+                              : t('Cannot self-heal.')
+                            : caughtLgBlocked
+                              ? t('Cannot save a caught Little Girl.')
+                              : healBlockedByPoison
+                                ? t('One potion per night: clear poison to heal.')
+                                : null;
+                      const hasVictimToShow =
+                        Boolean(wolfVictim) && !shieldBlocksHeal && !(pn.infect && !pn.littleGirlCaught);
+                      const victimGuidance =
+                        witchSeesVictim === 'never'
+                          ? gm.witchPotions.healUsed
+                            ? t('Do not show the victim.')
+                            : t('Do not show the victim: ask if she wants to heal whoever the wolves attacked.')
+                          : witchSeesVictim === 'whileHeal'
+                            ? gm.witchPotions.healUsed
+                              ? t('Do not show the victim: her heal potion is already used.')
+                              : hasVictimToShow
+                                ? t('Point to {name} to show the Witch (she still has her heal potion).', {
+                                    name: wolfVictim!.name,
+                                  })
+                                : null
+                            : hasVictimToShow
+                              ? t('Point to {name} to show the Witch.', { name: wolfVictim!.name })
+                              : null;
+
+                      return (
+                        <div className="mt-3 pt-3 border-t border-hairline space-y-2 text-sm text-ash">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p>
+                              {t('Werewolf victim:')}{' '}
+                              <strong
+                                className={
+                                  wolfVictim && !shieldBlocksHeal && !(pn.infect && !pn.littleGirlCaught)
+                                    ? 'text-crimson-ink'
+                                    : 'text-parchment'
+                                }
+                              >
+                                {!wolfVictim
+                                  ? t('none')
+                                  : shieldBlocksHeal
+                                    ? t('none (the Defender saved {name})', { name: wolfVictim.name })
+                                    : pn.infect && !pn.littleGirlCaught
+                                      ? t('none ({name} is infected, not killed)', { name: wolfVictim.name })
+                                      : shieldedVictim && doubleSaveKills
+                                        ? t('{name} (shielded by Defender — healing kills them)', {
+                                            name: wolfVictim.name,
+                                          })
+                                        : wolfVictim.name}
+                              </strong>
+                            </p>
+                            <button
+                              type="button"
+                              aria-pressed={pn.witchHealed}
+                              disabled={healDisabled}
+                              onClick={() => onGmAction({ type: 'WITCH_TOGGLE_HEAL' })}
+                              className={`${chip} ${
+                                pn.witchHealed
+                                  ? 'bg-sage text-obsidian border-sage font-semibold'
+                                  : 'bg-obsidian border-sage/50 text-sage-ink hover:bg-sage/15 disabled:border-hairline disabled:text-ash disabled:hover:bg-obsidian disabled:cursor-not-allowed'
+                              }`}
+                            >
+                              {pn.witchHealed && <Check className="w-3.5 h-3.5" />}
+                              {gm.witchPotions.healUsed
+                                ? t('Heal potion used')
+                                : pn.witchHealed
+                                  ? t('Healing')
+                                  : t('Use heal potion')}
+                            </button>
+                          </div>
+                          {victimGuidance && (
+                            <p
+                              className={
+                                witchSeesVictim === 'never' ||
+                                (witchSeesVictim === 'whileHeal' && gm.witchPotions.healUsed)
+                                  ? 'text-amberlamp'
+                                  : 'text-ash'
+                              }
+                            >
+                              {victimGuidance}
+                            </p>
+                          )}
+                          {healReason && <p className="text-amberlamp">{healReason}</p>}
+                          <div className="flex items-center justify-between gap-2 min-h-10">
+                            <p>
+                              {t('Poison:')}{' '}
+                              <span className="text-parchment">
+                                {gm.witchPotions.poisonUsed
+                                  ? t('already used')
+                                  : poisonBlockedByHeal
+                                    ? t('unavailable tonight (one potion per night)')
+                                    : poisonVictim
+                                      ? t('on {name}', { name: poisonVictim.name })
+                                      : t('tap Poison on a player below')}
+                              </span>
+                            </p>
+                            {pn.witchPoisonId && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onGmAction({
+                                    type: 'WITCH_SET_POISON',
+                                    playerId: null,
+                                  })
+                                }
+                                className="h-10 px-3 rounded-lg text-sm font-medium text-plum-ink hover:bg-plum/15"
+                              >
+                                {t('Clear poison')}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
                 </div>
               </div>
             </section>
@@ -1452,6 +1564,8 @@ export function GmConsole({
                     <button
                       type="button"
                       aria-pressed={isPoisonTarget}
+                      disabled={poisonBlockedByHeal}
+                      title={poisonBlockedByHeal ? t('One potion per night: undo heal to poison.') : undefined}
                       onClick={() =>
                         onGmAction({
                           type: 'WITCH_SET_POISON',
@@ -1461,7 +1575,7 @@ export function GmConsole({
                       className={`${chip} ${
                         isPoisonTarget
                           ? 'bg-plum-deep text-parchment border-plum-deep'
-                          : 'bg-obsidian border-plum/40 hover:bg-plum/15 text-plum-ink'
+                          : 'bg-obsidian border-plum/40 hover:bg-plum/15 text-plum-ink disabled:border-hairline disabled:text-ash disabled:hover:bg-obsidian disabled:cursor-not-allowed'
                       }`}
                     >
                       {isPoisonTarget && <Check className="w-3.5 h-3.5" />}
@@ -1558,22 +1672,34 @@ export function GmConsole({
             onClick={() => setShown(null)}
           >
             <p className="font-serif text-2xl font-semibold text-parchment text-center">{shown.heading}</p>
-            <div className="flex gap-4 justify-center">
-              {shown.cards.map((c, i) => (
-                <figure key={i} className="text-center space-y-2">
-                  <img
-                    src={ROLES[c.role].img}
-                    alt=""
-                    className={`${shown.cards.length > 1 ? 'w-36' : 'w-56'} aspect-[3/4] rounded-xl object-cover border border-hairline`}
-                  />
-                  <figcaption
-                    className={`font-serif text-xl font-semibold ${c.role === 'werewolf' || c.role === 'accursed_wolf_father' ? 'text-crimson-ink' : 'text-parchment'}`}
-                  >
-                    {c.caption}
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
+            {shown.verdict ? (
+              <div
+                className={`px-8 py-6 rounded-2xl border-2 text-center ${
+                  shown.verdict.wolf
+                    ? 'bg-crimson/15 border-crimson/60 text-crimson-ink'
+                    : 'bg-sage/15 border-sage/60 text-sage-ink'
+                }`}
+              >
+                <p className="font-serif text-3xl font-bold">{shown.verdict.label}</p>
+              </div>
+            ) : (
+              <div className="flex gap-4 justify-center">
+                {(shown.cards ?? []).map((c, i) => (
+                  <figure key={i} className="text-center space-y-2">
+                    <img
+                      src={ROLES[c.role].img}
+                      alt=""
+                      className={`${(shown.cards?.length ?? 0) > 1 ? 'w-36' : 'w-56'} aspect-[3/4] rounded-xl object-cover border border-hairline`}
+                    />
+                    <figcaption
+                      className={`font-serif text-xl font-semibold ${c.role === 'werewolf' || c.role === 'accursed_wolf_father' ? 'text-crimson-ink' : 'text-parchment'}`}
+                    >
+                      {c.caption}
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+            )}
             <button
               type="button"
               autoFocus

@@ -132,4 +132,13 @@ export const VI_ENGINE: Record<string, string> = {
   'The Scapegoat has lost their power.': 'Vật Tế Thần đã mất năng lực.',
   'No game in progress.': 'Chưa có ván nào đang diễn ra.',
   'The village still outnumbers the Werewolves.': 'Dân làng vẫn còn đông hơn Ma Sói.',
+
+  // Table rules: Witch, Seer, saves
+  'Seer inspected {name} (Werewolf).': 'Tiên Tri đã soi {name} (Ma Sói).',
+  'Seer inspected {name} (Not a werewolf).': 'Tiên Tri đã soi {name} (Không phải Ma Sói).',
+  'saved twice and could not survive it': 'được cứu hai lần nên không qua khỏi',
+  'The Witch cannot heal herself.': 'Phù Thủy không thể tự cứu mình.',
+  'The Witch can only heal herself on Night 1.': 'Phù Thủy chỉ có thể tự cứu mình vào Đêm 1.',
+  'The Witch can only use one potion per night.': 'Phù Thủy chỉ được dùng một bình mỗi đêm.',
+  'The Witch cannot save a Little Girl caught peeking.': 'Phù Thủy không thể cứu Cô Bé bị bắt gặp nhìn trộm.',
 };
