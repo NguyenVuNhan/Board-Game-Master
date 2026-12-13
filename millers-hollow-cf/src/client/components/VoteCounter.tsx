@@ -138,6 +138,15 @@ export function VoteCounter({ players, onLynch, onNobodyOut, scapegoat, onScapeg
             </>
           )}
         </p>
+        {leaders.length === 0 && (
+          <button
+            type="button"
+            onClick={onNobodyOut}
+            className="w-full h-11 rounded-2xl bg-raised hover:bg-line text-sm font-semibold text-ink transition"
+          >
+            {t('Nobody is out')}
+          </button>
+        )}
         {leaders.length === 1 && (
           <button
             type="button"

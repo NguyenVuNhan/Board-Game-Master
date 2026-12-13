@@ -24,6 +24,7 @@ export const EN: Record<string, string> = {
   'Tabletop Tip': 'Tabletop tip',
   'Win Condition': 'Win condition',
   'Make Captain': 'Make captain',
+  'Even pacing': '8s per step',
   '{count} Player Joined': '{count} player joined',
   '{count} Players Joined': '{count} players joined',
 };

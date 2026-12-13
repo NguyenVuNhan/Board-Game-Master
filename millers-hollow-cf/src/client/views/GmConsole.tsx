@@ -568,10 +568,10 @@ export function GmConsole({
                 <button
                   type="button"
                   onClick={() => onTimerControl('START', 60)}
-                  aria-label={t('Restart the timer at one minute')}
-                  className="h-8 px-2 rounded-lg hover:bg-raised text-sm text-muted hover:text-ink tabular-nums"
+                  title={t('Restart the timer at one minute')}
+                  className="h-8 px-2.5 rounded-lg hover:bg-raised text-sm text-muted hover:text-ink"
                 >
-                  1:00
+                  {t('1-min defense')}
                 </button>
               </div>
             )}
@@ -1585,18 +1585,6 @@ export function GmConsole({
         })}
       </ul>
 
-      {state.phase === 'DAY_DEBATE' && !electing && (
-        <div className="flex justify-center">
-          <button
-            type="button"
-            onClick={askNobodyOut}
-            className="h-11 px-4 rounded-xl text-sm font-medium text-muted hover:text-ink flex items-center gap-1.5"
-          >
-            <Moon className="w-4 h-4 text-accent-ink" />
-            {t('Tie vote: nobody is out')}
-          </button>
-        </div>
-      )}
 
       {/* Full-screen card to turn toward one player; nothing else of the console shows. */}
       {shown &&

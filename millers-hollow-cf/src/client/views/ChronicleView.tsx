@@ -101,16 +101,21 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
     ].join('\n');
   const shareTale = async () => {
     const text = taleText();
-    try {
-      if (navigator.share) {
+    if (navigator.share) {
+      try {
         await navigator.share({ title: taleHeading, text });
         return;
+      } catch (err) {
+        // The player closed the share sheet: nothing to do. Any other failure falls back to copying.
+        if (err instanceof DOMException && err.name === 'AbortError') return;
       }
+    }
+    try {
       await navigator.clipboard.writeText(text);
       setShared(true);
       window.setTimeout(() => setShared(false), 2500);
     } catch {
-      // The share sheet was dismissed: nothing to do.
+      // No clipboard either (an insecure page or a refused permission): nothing more to try.
     }
   };
 
