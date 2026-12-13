@@ -1,6 +1,13 @@
 import { useState } from 'react';
-import { Check, Info, Minus, Plus, QrCode, Shuffle, X } from 'lucide-react';
+import { Check, ChevronDown, Info, Minus, Plus, QrCode, Shuffle, X } from 'lucide-react';
 import { computeDeckAndBalance, DECK_TOGGLE_ROLE, recommendedWolves, ROLES, type DeckToggle } from '../../shared/roles';
+import {
+  TABLE_RULE_DEFAULTS,
+  TABLE_RULE_DEFS,
+  tableRule,
+  VN_TABLE_PRESET,
+  type TableRuleGroup,
+} from '../../shared/tableRules';
 import type { DeckConfig, GmAction, ProjectedRoomState, RoleId, TableRules } from '../../shared/types';
 import { useT } from '../lib/i18n';
 import { deckForPreset, matchingPreset, PRESETS } from '../lib/presets';
@@ -42,6 +49,16 @@ const SPECIAL_ROLES: DeckToggle[] = [
 const MIN_PLAYERS = 4;
 const MIN_WOLVES = 1;
 const MAX_WOLVES = 6;
+
+const TABLE_RULE_GROUPS: { id: TableRuleGroup; label: string }[] = [
+  { id: 'deaths', label: 'Deaths and cards' },
+  { id: 'votes', label: 'Votes and Captain' },
+  { id: 'wolves', label: 'Werewolves' },
+  { id: 'seer', label: 'Seer' },
+  { id: 'witch', label: 'Witch' },
+  { id: 'hunter', label: 'Hunter' },
+  { id: 'others', label: 'Other roles' },
+];
 
 export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: LobbyViewProps) {
   const { t, role } = useT();
@@ -153,8 +170,20 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
     onGmAction({ type: 'CONFIGURE_DECK', deckConfig: { ...state.deckConfig, ...patch } });
   };
 
-  const updateTableRules = (patch: Partial<TableRules>) => {
-    onGmAction({ type: 'SET_TABLE_RULES', tableRules: { ...state.tableRules, ...patch } });
+  const deckRoles = new Set<RoleId>(deck.cards);
+  const visibleRules = TABLE_RULE_DEFS.filter((def) => !def.roles || def.roles.some((r) => deckRoles.has(r)));
+  const changedRules = visibleRules.filter((def) => tableRule(state, def.key) !== TABLE_RULE_DEFAULTS[def.key]).length;
+  const [showRules, setShowRules] = useState(false);
+
+  const matchesRulesPreset = (preset: TableRules) =>
+    TABLE_RULE_DEFS.every((def) => tableRule(state, def.key) === tableRule({ tableRules: preset }, def.key));
+  const isOfficialRules = matchesRulesPreset({});
+  const isVietnameseRules = matchesRulesPreset(VN_TABLE_PRESET);
+
+  const setRule = (key: keyof TableRules, value: string | number | boolean) => {
+    const next: TableRules = { ...state.tableRules };
+    (next as Record<keyof TableRules, unknown>)[key] = value;
+    onGmAction({ type: 'SET_TABLE_RULES', tableRules: next });
   };
 
   return (
@@ -460,43 +489,158 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
           </button>
 
           {/* Table rules */}
-          <div className="pt-4 border-t border-hairline space-y-2">
-            <h3 className="text-sm font-semibold text-ash">{t('Table rules')}</h3>
-            {(() => {
-              const holdFire = Boolean(state.tableRules?.hunterMayHoldFire);
-              return (
-                <button
-                  type="button"
-                  disabled={!isHost}
-                  aria-pressed={holdFire}
-                  onClick={() => updateTableRules({ hunterMayHoldFire: !holdFire })}
-                  className="w-full flex items-center justify-between gap-3 text-left p-2 rounded-lg disabled:cursor-default enabled:hover:bg-obsidian transition"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className={`block text-sm font-medium ${holdFire ? 'text-parchment' : 'text-ash'}`}>
-                      {t('Hunter may hold fire')}
-                    </span>
-                    <span className="block text-xs text-ash">
-                      {t('Off = the Hunter must shoot (official rule).')}
-                    </span>
-                  </span>
-                  {isHost ? (
-                    <span
-                      aria-hidden="true"
-                      className={`w-6 h-6 rounded-md border flex items-center justify-center shrink-0 ${
-                        holdFire ? 'bg-amberlamp border-amberlamp text-obsidian' : 'border-ash/60 text-transparent'
+          <div className="pt-4 border-t border-hairline space-y-4">
+            <button
+              type="button"
+              aria-expanded={showRules}
+              onClick={() => setShowRules((v) => !v)}
+              className="w-full h-11 px-3 rounded-lg border border-hairline text-sm text-parchment hover:border-amberlamp/50 flex items-center justify-between gap-2 transition"
+            >
+              <span>
+                {changedRules > 0
+                  ? t('Table rules · {count} changed', { count: changedRules })
+                  : t('Table rules')}
+              </span>
+              <ChevronDown
+                aria-hidden="true"
+                className={`w-4 h-4 text-ash shrink-0 transition-transform ${showRules ? 'rotate-180' : ''}`}
+              />
+            </button>
+
+            {showRules && (
+              <div className="space-y-4">
+                {isHost ? (
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      aria-pressed={isOfficialRules}
+                      onClick={() => onGmAction({ type: 'SET_TABLE_RULES', tableRules: {} })}
+                      className={`h-10 px-3 rounded-lg border text-sm font-medium transition ${
+                        isOfficialRules
+                          ? 'bg-amberlamp text-obsidian border-amberlamp'
+                          : 'bg-obsidian border-hairline text-parchment hover:border-amberlamp/50'
                       }`}
                     >
-                      <Check className="w-3.5 h-3.5" />
-                    </span>
-                  ) : (
-                    <span className={`text-xs shrink-0 ${holdFire ? 'text-amberlamp' : 'text-ash'}`}>
-                      {holdFire ? t('On') : t('Off')}
-                    </span>
-                  )}
-                </button>
-              );
-            })()}
+                      {t('Official rules')}
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={isVietnameseRules}
+                      onClick={() => onGmAction({ type: 'SET_TABLE_RULES', tableRules: { ...VN_TABLE_PRESET } })}
+                      className={`h-10 px-3 rounded-lg border text-sm font-medium transition ${
+                        isVietnameseRules
+                          ? 'bg-amberlamp text-obsidian border-amberlamp'
+                          : 'bg-obsidian border-hairline text-parchment hover:border-amberlamp/50'
+                      }`}
+                    >
+                      {t('Vietnamese table')}
+                    </button>
+                  </div>
+                ) : isOfficialRules || isVietnameseRules ? (
+                  <p className="text-xs font-medium text-amberlamp px-2">
+                    {isOfficialRules ? t('Official rules') : t('Vietnamese table')}
+                  </p>
+                ) : null}
+
+                {TABLE_RULE_GROUPS.map((group) => {
+                  const rules = visibleRules.filter((def) => def.group === group.id);
+                  if (rules.length === 0) return null;
+                  return (
+                    <div key={group.id} className="space-y-1">
+                      <h3 className="text-xs font-semibold uppercase tracking-wide text-ash px-2 pt-1">
+                        {t(group.label)}
+                      </h3>
+                      {rules.map((def) => {
+                        const current = tableRule(state, def.key);
+                        const isChanged = current !== TABLE_RULE_DEFAULTS[def.key];
+
+                        if (def.options) {
+                          const selectedOption = def.options.find((opt) => opt.value === current);
+                          if (!isHost) {
+                            return (
+                              <div key={def.key} className="flex items-center justify-between gap-3 p-2 rounded-lg">
+                                <span className="min-w-0 flex-1">
+                                  <span className="block text-sm font-medium text-parchment">{t(def.label)}</span>
+                                  {def.help && <span className="block text-xs text-ash">{t(def.help)}</span>}
+                                </span>
+                                <span
+                                  className={`text-xs shrink-0 text-right ${isChanged ? 'text-amberlamp font-medium' : 'text-ash'}`}
+                                >
+                                  {selectedOption ? t(selectedOption.label) : String(current)}
+                                </span>
+                              </div>
+                            );
+                          }
+                          return (
+                            <div key={def.key} className="p-2 rounded-lg space-y-2">
+                              <div>
+                                <span className="block text-sm font-medium text-parchment">{t(def.label)}</span>
+                                {def.help && <span className="block text-xs text-ash">{t(def.help)}</span>}
+                              </div>
+                              <div role="group" aria-label={t(def.label)} className="flex flex-wrap gap-1.5">
+                                {def.options.map((opt) => {
+                                  const selected = current === opt.value;
+                                  return (
+                                    <button
+                                      key={String(opt.value)}
+                                      type="button"
+                                      aria-pressed={selected}
+                                      onClick={() => setRule(def.key, opt.value)}
+                                      className={`min-h-9 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition ${
+                                        selected
+                                          ? 'bg-amberlamp text-obsidian border-amberlamp'
+                                          : 'bg-obsidian border-hairline text-parchment hover:border-amberlamp/50'
+                                      }`}
+                                    >
+                                      {t(opt.label)}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          );
+                        }
+
+                        const checked = Boolean(current);
+                        return (
+                          <button
+                            key={def.key}
+                            type="button"
+                            disabled={!isHost}
+                            aria-pressed={checked}
+                            onClick={() => setRule(def.key, !checked)}
+                            className="w-full flex items-center justify-between gap-3 text-left p-2 rounded-lg disabled:cursor-default enabled:hover:bg-obsidian transition"
+                          >
+                            <span className="min-w-0 flex-1">
+                              <span className={`block text-sm font-medium ${checked ? 'text-parchment' : 'text-ash'}`}>
+                                {t(def.label)}
+                              </span>
+                              {def.help && <span className="block text-xs text-ash">{t(def.help)}</span>}
+                            </span>
+                            {isHost ? (
+                              <span
+                                aria-hidden="true"
+                                className={`w-6 h-6 rounded-md border flex items-center justify-center shrink-0 ${
+                                  checked
+                                    ? 'bg-amberlamp border-amberlamp text-obsidian'
+                                    : 'border-ash/60 text-transparent'
+                                }`}
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                              </span>
+                            ) : (
+                              <span className={`text-xs shrink-0 ${checked ? 'text-amberlamp' : 'text-ash'}`}>
+                                {checked ? t('On') : t('Off')}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Footer */}
