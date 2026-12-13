@@ -1,36 +1,68 @@
 import { useEffect, useState } from 'react';
 import { Check, Heart, Moon, PawPrint, Share2, Skull, Sun } from 'lucide-react';
+import type { Msg, MsgParam } from '../../shared/i18n';
 import { isWolf, ROLES } from '../../shared/roles';
 import type { ChronicleEntry, GmAction, ProjectedRoomState } from '../../shared/types';
 import { recordGame } from '../lib/history';
+import { useT } from '../lib/i18n';
 
 interface ChronicleViewProps {
   state: ProjectedRoomState;
   onGmAction: (action: GmAction) => void;
 }
 
-const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+type TFn = (s: string, p?: Record<string, MsgParam>) => string;
 
-/** "The first night", "The second day": the chronicle reads as chapters the GM can read aloud. */
-function chapterTitle(entry: ChronicleEntry) {
-  if (entry.phase === 'SETUP') return 'The cards are dealt';
-  const nth = ORDINALS[entry.round - 1] ?? `${entry.round}th`;
-  const part = entry.phase === 'NIGHT' ? 'night' : entry.phase === 'DAWN_RESOLVE' ? 'dawn' : 'day';
-  return `The ${nth} ${part}`;
+function ordinal(n: number, t: TFn): string {
+  switch (n) {
+    case 1:
+      return t('first');
+    case 2:
+      return t('second');
+    case 3:
+      return t('third');
+    case 4:
+      return t('fourth');
+    case 5:
+      return t('fifth');
+    case 6:
+      return t('sixth');
+    case 7:
+      return t('seventh');
+    case 8:
+      return t('eighth');
+    case 9:
+      return t('ninth');
+    case 10:
+      return t('tenth');
+    default:
+      return t('{n}th', { n });
+  }
 }
 
-function chapters(entries: ChronicleEntry[]) {
+/** "The first night", "The second day": the chronicle reads as chapters the GM can read aloud. */
+function chapterTitle(entry: ChronicleEntry, t: TFn): string {
+  if (entry.phase === 'SETUP') return t('The cards are dealt');
+  const nth = ordinal(entry.round, t);
+  if (entry.phase === 'NIGHT') return t('The {nth} night', { nth });
+  if (entry.phase === 'DAWN_RESOLVE') return t('The {nth} dawn', { nth });
+  return t('The {nth} day', { nth });
+}
+
+function chapters(entries: ChronicleEntry[], t: TFn, tm: (m: Msg) => string) {
   const out: Array<{ title: string; lines: string[] }> = [];
   for (const e of entries) {
-    const title = chapterTitle(e);
+    const title = chapterTitle(e, t);
+    const line = e.msg ? tm(e.msg) : e.text;
     const last = out[out.length - 1];
-    if (last && last.title === title) last.lines.push(e.text);
-    else out.push({ title, lines: [e.text] });
+    if (last && last.title === title) last.lines.push(line);
+    else out.push({ title, lines: [line] });
   }
   return out;
 }
 
 export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
+  const { t, tm, role } = useT();
   const [confirmAgain, setConfirmAgain] = useState(false);
   const winner = state.winner!;
   const cast = state.isHostView
@@ -55,18 +87,23 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
   const chronicle = state.isHostView ? (state.gmState?.chronicle ?? []) : (state.playerView?.chronicle ?? []);
   const [shared, setShared] = useState(false);
 
+  const winTitle = winner.titleMsg ? tm(winner.titleMsg) : winner.title;
+  const winReason = winner.reasonMsg ? tm(winner.reasonMsg) : winner.reason;
+  const storyChapters = chapters(chronicle, t, tm);
+  const taleHeading = t('The tale of {roomCode}', { roomCode: state.roomCode });
+
   const taleText = () =>
     [
-      `The tale of ${state.roomCode}`,
-      `${winner.title}. ${winner.reason}`,
+      taleHeading,
+      `${winTitle}. ${winReason}`,
       '',
-      ...chapters(chronicle).map((ch) => `${ch.title}: ${ch.lines.join(' ')}`),
+      ...storyChapters.map((ch) => `${ch.title}: ${ch.lines.join(' ')}`),
     ].join('\n');
   const shareTale = async () => {
     const text = taleText();
     try {
       if (navigator.share) {
-        await navigator.share({ title: `The tale of ${state.roomCode}`, text });
+        await navigator.share({ title: taleHeading, text });
         return;
       }
       await navigator.clipboard.writeText(text);
@@ -136,8 +173,8 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
                 : null;
 
   const sides: Array<{ title: string; members: typeof cast }> = [
-    { title: 'The pack', members: cast.filter((c) => c.wolf) },
-    { title: 'The village', members: cast.filter((c) => !c.wolf) },
+    { title: t('The pack'), members: cast.filter((c) => c.wolf) },
+    { title: t('The village'), members: cast.filter((c) => !c.wolf) },
   ];
 
   return (
@@ -151,37 +188,39 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
           />
         )}
         <WinIcon aria-hidden="true" className={`w-8 h-8 mx-auto ${winTone}`} />
-        <h1 className="font-serif text-2xl sm:text-3xl font-bold text-parchment">{winner.title}</h1>
-        <p className="text-base text-ash">{winner.reason}</p>
+        <h1 className="font-serif text-2xl sm:text-3xl font-bold text-parchment">{winTitle}</h1>
+        <p className="text-base text-ash">{winReason}</p>
         {myEntry && (
           <p
             className={`inline-block px-3 py-1 rounded-full text-sm font-semibold ${
               won(myEntry) ? 'bg-sage/20 text-sage-ink' : 'bg-crimson/20 text-crimson-ink'
             }`}
           >
-            {won(myEntry) ? 'You won' : 'You lost'}
+            {won(myEntry) ? t('You won') : t('You lost')}
           </p>
         )}
         {state.isHostView ? (
           <div className="pt-2 space-y-3">
-            <p className="text-sm text-ash">Read the tale below aloud, then deal again or go back to the lobby.</p>
+            <p className="text-sm text-ash">
+              {t('Read the tale below aloud, then deal again or go back to the lobby.')}
+            </p>
             {confirmAgain ? (
               <div className="flex flex-wrap justify-center items-center gap-2.5">
-                <span className="text-sm text-parchment">Deal new cards now? Everyone leaves this screen.</span>
+                <span className="text-sm text-parchment">{t('Deal new cards now? Everyone leaves this screen.')}</span>
                 <button
                   type="button"
                   autoFocus
                   onClick={() => onGmAction({ type: 'START_GAME' })}
                   className="h-11 px-4 rounded-xl bg-amberlamp text-obsidian font-semibold text-sm hover:brightness-110 transition"
                 >
-                  Deal now
+                  {t('Deal now')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmAgain(false)}
                   className="h-11 px-4 rounded-xl bg-obsidian border border-hairline text-parchment text-sm"
                 >
-                  Not yet
+                  {t('Not yet')}
                 </button>
               </div>
             ) : (
@@ -191,20 +230,20 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
                   onClick={() => setConfirmAgain(true)}
                   className="h-11 px-4 rounded-xl bg-amberlamp text-obsidian font-semibold text-sm hover:brightness-110 transition"
                 >
-                  Play again, same group
+                  {t('Play again, same group')}
                 </button>
                 <button
                   type="button"
                   onClick={() => onGmAction({ type: 'RESET_TO_LOBBY' })}
                   className="h-11 px-4 rounded-xl bg-obsidian border border-hairline text-parchment text-sm font-medium hover:border-amberlamp/50 transition"
                 >
-                  Back to lobby
+                  {t('Back to lobby')}
                 </button>
               </div>
             )}
           </div>
         ) : (
-          <p className="text-sm text-ash pt-1">The Game Master can start another round from their phone.</p>
+          <p className="text-sm text-ash pt-1">{t('The Game Master can start another round from their phone.')}</p>
         )}
       </header>
 
@@ -212,7 +251,7 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
         <div className="flex items-center justify-between gap-2">
           <h2 id="tale-heading" className="font-serif text-xl font-semibold text-parchment flex items-center gap-2">
             <Moon aria-hidden="true" className="w-5 h-5 text-amberlamp" />
-            The tale of {state.roomCode}
+            {taleHeading}
           </h2>
           <button
             type="button"
@@ -224,10 +263,10 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
             ) : (
               <Share2 aria-hidden="true" className="w-4 h-4" />
             )}
-            {shared ? 'Copied' : 'Share the tale'}
+            {shared ? t('Copied') : t('Share the tale')}
           </button>
         </div>
-        {chapters(chronicle).map((ch, i) => (
+        {storyChapters.map((ch, i) => (
           <article key={i} className="space-y-1.5">
             <h3 className="text-sm font-semibold text-amberlamp">{ch.title}</h3>
             <p className="font-serif text-lg leading-relaxed text-parchment/90">{ch.lines.join(' ')}</p>
@@ -247,7 +286,7 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
                       won(side.members[0]) ? 'bg-sage/20 text-sage-ink' : 'bg-crimson/20 text-crimson-ink'
                     }`}
                   >
-                    {won(side.members[0]) ? 'Won' : 'Lost'}
+                    {won(side.members[0]) ? t('Won') : t('Lost')}
                   </span>
                 )}
               </div>
@@ -265,11 +304,11 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
                       <span className={`text-sm font-medium truncate ${c.alive ? 'text-parchment' : 'text-ash'}`}>
                         {c.name}
                       </span>
-                      {c.lover && <Heart aria-label="Lover" className="w-3.5 h-3.5 text-plum-ink shrink-0" />}
+                      {c.lover && <Heart aria-label={t('Lover')} className="w-3.5 h-3.5 text-plum-ink shrink-0" />}
                     </div>
                     <div className={`text-xs ${c.wolf ? 'text-crimson-ink' : 'text-ash'}`}>
-                      {ROLES[c.role].name}
-                      {!c.alive && ' · died'}
+                      {role(c.role)}
+                      {!c.alive && <> · {t('died')}</>}
                     </div>
                   </li>
                 ))}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Copy, Info, Moon, Volume2, VolumeX, WifiOff, X } from 'lucide-react';
+import { translate } from '../shared/i18n';
 import type { RoleId } from '../shared/types';
 import { pendingKey, useRoom, type JoinOptions } from './hooks/useRoom';
 import { useWakeLock } from './hooks/useWakeLock';
@@ -38,7 +39,7 @@ function savedNameFor(roomCode: string): string | null {
 }
 
 export default function App() {
-  const { lang, setLang } = useT();
+  const { lang, setLang, t } = useT();
   const [roomCode, setRoomCode] = useState<string | null>(() => {
     const code = parseRoomFromPath();
     return savedNameFor(code) ? code : null;
@@ -123,10 +124,10 @@ export default function App() {
 
   useEffect(() => {
     if (errorMsg) {
-      showToast(errorMsg, true);
+      showToast(translate(errorMsg, lang), true);
       clearError();
     }
-  }, [errorMsg, clearError]);
+  }, [errorMsg, clearError, lang]);
 
   /** Notices fade; errors stay until dismissed, because in a dim room nobody reads 3 seconds of text. */
   const showToast = (msg: string, error = false) => {
@@ -151,7 +152,7 @@ export default function App() {
   const handleCopyInvite = () => {
     if (!roomCode) return;
     const url = `${window.location.origin}/room/${roomCode}`;
-    navigator.clipboard?.writeText(url).then(() => showToast(`Copied invite link (${roomCode})`));
+    navigator.clipboard?.writeText(url).then(() => showToast(t('Copied invite link ({roomCode})', { roomCode })));
   };
 
   /** With no role, open the full list: the header button must never put a player's own card on screen. */
@@ -172,7 +173,7 @@ export default function App() {
       setAmbienceOn(false);
     } else if (startNightAmbience()) {
       setAmbienceOn(true);
-      showToast('Night ambience active');
+      showToast(t('Night ambience active'));
     }
   };
 
@@ -182,14 +183,12 @@ export default function App() {
         <div className="max-w-5xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <Moon aria-hidden="true" className="w-5 h-5 text-amberlamp shrink-0" />
-            <span className="font-serif text-base sm:text-lg font-semibold truncate">
-              Miller's Hollow
-            </span>
+            <span className="font-serif text-base sm:text-lg font-semibold truncate">Miller's Hollow</span>
             {roomCode && (
               <button
                 type="button"
                 onClick={handleCopyInvite}
-                aria-label={`Copy invite link for room ${roomCode}`}
+                aria-label={t('Copy invite link for room {roomCode}', { roomCode })}
                 className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md bg-slateink border border-hairline hover:border-amberlamp/50 text-xs font-mono text-ash hover:text-parchment transition shrink-0"
               >
                 <span>{roomCode}</span>
@@ -211,25 +210,23 @@ export default function App() {
             <button
               type="button"
               onClick={toggleAmbience}
-              aria-label="Toggle night ambience"
+              aria-label={t('Toggle night ambience')}
               aria-pressed={ambienceOn}
               className={`h-10 min-w-10 px-2.5 rounded-lg bg-slateink border flex items-center justify-center gap-1.5 text-xs font-medium transition ${
-                ambienceOn
-                  ? 'border-amberlamp/60 text-amberlamp'
-                  : 'border-hairline text-ash hover:text-parchment'
+                ambienceOn ? 'border-amberlamp/60 text-amberlamp' : 'border-hairline text-ash hover:text-parchment'
               }`}
             >
               {ambienceOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-              <span className="hidden sm:inline">{ambienceOn ? 'Ambience On' : 'Ambience'}</span>
+              <span className="hidden sm:inline">{ambienceOn ? t('Ambience On') : t('Ambience')}</span>
             </button>
             <button
               type="button"
               onClick={() => openRoleInfo()}
-              aria-label="Open the role guide"
+              aria-label={t('Open the role guide')}
               className="h-10 min-w-10 px-2.5 justify-center rounded-lg bg-slateink border border-amberlamp/40 hover:bg-amberlamp/15 text-amberlamp flex items-center gap-1.5 text-xs font-medium transition"
             >
               <Info className="w-4 h-4" />
-              <span>Roles</span>
+              <span className="whitespace-nowrap">{t('Roles')}</span>
             </button>
           </div>
         </div>
@@ -260,8 +257,8 @@ export default function App() {
           <div role="status" className="max-w-sm mx-auto mt-16 text-center text-sm text-ash space-y-4">
             <p>
               {status === 'error'
-                ? `Can't reach room ${roomCode}. Retrying…`
-                : `Connecting to room ${roomCode}…`}
+                ? t("Can't reach room {roomCode}. Retrying…", { roomCode })
+                : t('Connecting to room {roomCode}…', { roomCode })}
             </p>
             {status === 'error' && (
               <button
@@ -269,7 +266,7 @@ export default function App() {
                 onClick={leaveRoom}
                 className="h-10 px-4 rounded-lg bg-slateink border border-hairline hover:border-amberlamp/50 text-xs font-medium text-parchment transition"
               >
-                Back to start
+                {t('Back to start')}
               </button>
             )}
           </div>
@@ -342,7 +339,7 @@ export default function App() {
           className="fixed top-16 left-1/2 -translate-x-1/2 z-40 px-3.5 py-2 rounded-lg bg-slateink border border-crimson/50 text-parchment text-xs font-medium flex items-center gap-2 shadow-[0_8px_24px_rgba(0,0,0,0.5)]"
         >
           <WifiOff className="w-3.5 h-3.5 text-crimson-ink" />
-          Connection lost. Reconnecting…
+          {t('Connection lost. Reconnecting…')}
         </div>
       )}
 
@@ -361,7 +358,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setToast(null)}
-              aria-label="Dismiss"
+              aria-label={t('Dismiss')}
               className="w-9 h-9 rounded-lg flex items-center justify-center text-ash hover:text-parchment shrink-0"
             >
               <X className="w-4 h-4" />

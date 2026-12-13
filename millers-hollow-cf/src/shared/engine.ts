@@ -37,6 +37,7 @@ export function createInitialRoomState(roomCode: string): RoomState {
     pendingNight: freshPendingNight(),
     pendingResolutions: [],
     dawnSummary: [],
+    dawnMsgs: [],
     winner: null,
     chronicle: [],
     undoDepth: 0,
@@ -114,6 +115,10 @@ export function evaluateWinner(state: RoomState): RoomState['winner'] {
       team: 'ANGEL',
       title: 'The Angel Ascends',
       reason: `${angel?.name ?? 'The Angel'} fell in the very first round, exactly as they wished, and wins alone.`,
+      titleMsg: msg('The Angel Ascends'),
+      reasonMsg: angel
+        ? msg('{name} fell in the very first round, exactly as they wished, and wins alone.', { name: angel.name })
+        : msg('The Angel fell in the very first round, exactly as they wished, and wins alone.'),
     };
   }
   if (alive.length === 0) {
@@ -121,6 +126,10 @@ export function evaluateWinner(state: RoomState): RoomState['winner'] {
       team: 'NOBODY',
       title: 'Nobody Is Left in the Hollow',
       reason: 'The last villagers and the last Werewolves fell together. No side survives to claim the village.',
+      titleMsg: msg('Nobody Is Left in the Hollow'),
+      reasonMsg: msg(
+        'The last villagers and the last Werewolves fell together. No side survives to claim the village.'
+      ),
     };
   }
   const piper = alive.find((p) => p.role === 'piper');
@@ -129,6 +138,8 @@ export function evaluateWinner(state: RoomState): RoomState['winner'] {
       team: 'PIPER',
       title: 'The Piper Leads Them Away',
       reason: `Every soul left in Miller’s Hollow follows ${piper.name}’s tune.`,
+      titleMsg: msg('The Piper Leads Them Away'),
+      reasonMsg: msg('Every soul left in Miller’s Hollow follows {name}’s tune.', { name: piper.name }),
     };
   }
   // 1. Mixed-team Lovers take precedence if only 2 remain and are linked
@@ -139,6 +150,8 @@ export function evaluateWinner(state: RoomState): RoomState['winner'] {
         team: 'LOVERS',
         title: 'The Star-Crossed Lovers Prevail',
         reason: `${alive[0].name} and ${alive[1].name} outlasted both Village and Pack.`,
+        titleMsg: msg('The Star-Crossed Lovers Prevail'),
+        reasonMsg: msg('{a} and {b} outlasted both Village and Pack.', { a: alive[0].name, b: alive[1].name }),
       };
     }
   }
@@ -148,6 +161,8 @@ export function evaluateWinner(state: RoomState): RoomState['winner'] {
       team: 'WHITE_WEREWOLF',
       title: 'The White Werewolf Stands Alone',
       reason: `${white.name} betrayed the pack and outlived everyone in Miller’s Hollow.`,
+      titleMsg: msg('The White Werewolf Stands Alone'),
+      reasonMsg: msg('{name} betrayed the pack and outlived everyone in Miller’s Hollow.', { name: white.name }),
     };
   }
   if (wolves.length === 0) {
@@ -155,6 +170,8 @@ export function evaluateWinner(state: RoomState): RoomState['winner'] {
       team: 'VILLAGER',
       title: 'The Village Survives',
       reason: 'All Werewolves have been banished from Miller’s Hollow.',
+      titleMsg: msg('The Village Survives'),
+      reasonMsg: msg('All Werewolves have been banished from Miller’s Hollow.'),
     };
   }
   // Only villagers gone, but the White Werewolf is still among the wolves: the betrayal plays out.
@@ -164,6 +181,8 @@ export function evaluateWinner(state: RoomState): RoomState['winner'] {
       team: 'WEREWOLF',
       title: 'The Werewolves Claim the Hollow',
       reason: 'The last innocent villager has fallen beneath the moon.',
+      titleMsg: msg('The Werewolves Claim the Hollow'),
+      reasonMsg: msg('The last innocent villager has fallen beneath the moon.'),
     };
   }
   return null;
@@ -179,10 +198,10 @@ function log(state: RoomState, phase: string, m: Msg) {
   state.chronicle.push({ round: state.round, phase, text: fmt(m, 'en'), msg: m });
 }
 
-type Victim = { id: string; cause: string; byVillage?: boolean };
+type Victim = { id: string; cause: Msg; byVillage?: boolean };
 
-function eliminatePlayers(state: RoomState, initialVictims: Victim[]): Array<{ player: Player; cause: string }> {
-  const newlyDead: Array<{ player: Player; cause: string }> = [];
+function eliminatePlayers(state: RoomState, initialVictims: Victim[]): Array<{ player: Player; cause: Msg }> {
+  const newlyDead: Array<{ player: Player; cause: Msg }> = [];
   const queue: Victim[] = [...initialVictims];
 
   while (queue.length > 0) {
@@ -191,12 +210,13 @@ function eliminatePlayers(state: RoomState, initialVictims: Victim[]): Array<{ p
     if (!p || !p.alive) continue;
     p.alive = false;
     newlyDead.push({ player: p, cause: item.cause });
-    state.chronicle.push({
-      round: state.round,
-      // A chain set off by the vote still happens in daylight.
-      phase: state.phase === 'DAWN_RESOLVE' && state.chainOrigin === 'DAY' ? 'DAY' : state.phase,
-      text: `${p.name} (${ROLES[p.role].name}) died — ${item.cause}.`,
-    });
+    // A chain set off by the vote still happens in daylight.
+    const phase = state.phase === 'DAWN_RESOLVE' && state.chainOrigin === 'DAY' ? 'DAY' : state.phase;
+    log(
+      state,
+      phase,
+      msg('{name} ({role}) died — {cause}.', { name: p.name, role: roleRef(p.role), cause: item.cause })
+    );
 
     if (isWolf(p)) state.packLost = true;
     if (p.role === 'angel' && state.round === 1) state.angelWon = true;
@@ -205,27 +225,27 @@ function eliminatePlayers(state: RoomState, initialVictims: Victim[]): Array<{ p
       const child = state.players.find((c) => c.role === 'wild_child' && c.alive && !c.wolfSide);
       if (child) {
         child.wolfSide = true;
-        state.chronicle.push({
-          round: state.round,
-          phase: state.chronicle.at(-1)?.phase ?? state.phase,
-          text: `${child.name}'s role model was gone: the Wild Child joined the Werewolves.`,
-        });
+        log(
+          state,
+          state.chronicle.at(-1)?.phase ?? state.phase,
+          msg("{name}'s role model was gone: the Wild Child joined the Werewolves.", { name: child.name })
+        );
       }
     }
 
     if (p.role === 'elder' && item.byVillage && !state.powersLost) {
       state.powersLost = true;
-      state.chronicle.push({
-        round: state.round,
-        phase: state.chronicle.at(-1)?.phase ?? state.phase,
-        text: 'The village killed its own Elder. Every villager lost their special powers.',
-      });
+      log(
+        state,
+        state.chronicle.at(-1)?.phase ?? state.phase,
+        msg('The village killed its own Elder. Every villager lost their special powers.')
+      );
     }
 
     if (p.loverId) {
       const partner = getPlayer(state, p.loverId);
       if (partner && partner.alive) {
-        queue.push({ id: partner.id, cause: `heartbreak over ${p.name}` });
+        queue.push({ id: partner.id, cause: msg('heartbreak over {name}', { name: p.name }) });
       }
     }
     if (p.role === 'hunter' && !state.powersLost) {
@@ -257,7 +277,7 @@ function endOfVote(state: RoomState) {
     state.phase = 'DAY_DEBATE';
     state.timer.running = false;
     state.timer.endsAtMs = null;
-    state.chronicle.push({ round: state.round, phase: 'DAY', text: 'The Stuttering Judge called for a second vote.' });
+    log(state, 'DAY', msg('The Stuttering Judge called for a second vote.'));
     return;
   }
   advanceToNextNight(state);
@@ -270,6 +290,7 @@ function advanceToNextNight(state: RoomState) {
   state.nightStepIndex = 0;
   state.pendingNight = freshPendingNight();
   state.dawnSummary = [];
+  state.dawnMsgs = [];
   state.dawnDeadIds = [];
   state.ravenMarkId = null;
   state.timer.running = false;
@@ -387,13 +408,15 @@ export function applyGmAction(
       state.pendingResolutions = [];
       delete state.chainOrigin;
       state.dawnSummary = [];
+      state.dawnMsgs = [];
       state.dawnDeadIds = [];
       state.winner = null;
       // Also used to restart mid-game: a fresh deal must not inherit a running clock.
       state.timer.running = false;
       state.timer.endsAtMs = null;
       state.timer.remainingSeconds = state.timer.baseSeconds;
-      state.chronicle = [{ round: 1, phase: 'SETUP', text: `Roles dealt to ${activePlayers.length} players.` }];
+      state.chronicle = [];
+      log(state, 'SETUP', msg('Roles dealt to {count} players.', { count: activePlayers.length }));
       return { nextState: state };
     }
 
@@ -407,7 +430,7 @@ export function applyGmAction(
     case 'SKIP_CAPTAIN': {
       if (state.phase !== 'DAY_DEBATE') return { nextState: prevState, error: 'Not in Day phase.' };
       state.captainSettled = true;
-      state.chronicle.push({ round: state.round, phase: 'DAY', text: 'The village chose not to elect a Captain.' });
+      log(state, 'DAY', msg('The village chose not to elect a Captain.'));
       return { nextState: state };
     }
 
@@ -443,6 +466,7 @@ export function applyGmAction(
       delete state.captainSettled;
       delete state.lastProtectedId;
       state.dawnSummary = [];
+      state.dawnMsgs = [];
       delete state.dawnDeadIds;
       state.winner = null;
       state.chronicle = [];
@@ -456,11 +480,7 @@ export function applyGmAction(
       if (!thief || !chosen) return { nextState: prevState, error: 'Invalid Thief swap.' };
       thief.role = chosen;
       state.spareCards[action.spareIndex] = 'thief';
-      state.chronicle.push({
-        round: state.round,
-        phase: 'NIGHT',
-        text: `Thief (${thief.name}) swapped into ${ROLES[chosen].name}.`,
-      });
+      log(state, 'NIGHT', msg('Thief ({name}) swapped into {role}.', { name: thief.name, role: roleRef(chosen) }));
       state.nightQueue = buildNightQueue(
         state.players.filter((p) => !p.isHost),
         1
@@ -698,21 +718,11 @@ export function applyGmAction(
 
       if (currentRole === 'big_bad_wolf' && state.pendingNight.bigBadTargetId) {
         const prey = getPlayer(state, state.pendingNight.bigBadTargetId);
-        if (prey)
-          state.chronicle.push({
-            round: state.round,
-            phase: 'NIGHT',
-            text: `The Big Bad Wolf chose ${prey.name} as a second victim.`,
-          });
+        if (prey) log(state, 'NIGHT', msg('The Big Bad Wolf chose {name} as a second victim.', { name: prey.name }));
       }
       if (currentRole === 'white_werewolf' && state.pendingNight.whiteTargetId) {
         const prey = getPlayer(state, state.pendingNight.whiteTargetId);
-        if (prey)
-          state.chronicle.push({
-            round: state.round,
-            phase: 'NIGHT',
-            text: `The White Werewolf turned on ${prey.name}.`,
-          });
+        if (prey) log(state, 'NIGHT', msg('The White Werewolf turned on {name}.', { name: prey.name }));
       }
       if (currentRole === 'piper') {
         const picked = (state.pendingNight.piperPicks ?? [])
@@ -721,71 +731,66 @@ export function applyGmAction(
         picked.forEach((p) => {
           p.charmed = true;
         });
-        if (picked.length > 0) {
-          state.chronicle.push({
-            round: state.round,
-            phase: 'NIGHT',
-            text: `The Piper charmed ${picked.map((p) => p.name).join(' and ')}.`,
-          });
+        if (picked.length === 1) {
+          log(state, 'NIGHT', msg('The Piper charmed {a}.', { a: picked[0].name }));
+        } else if (picked.length >= 2) {
+          log(state, 'NIGHT', msg('The Piper charmed {a} and {b}.', { a: picked[0].name, b: picked[1].name }));
         }
       }
       if (currentRole === 'raven' && state.pendingNight.ravenTargetId) {
         const t = getPlayer(state, state.pendingNight.ravenTargetId);
-        if (t) state.chronicle.push({ round: state.round, phase: 'NIGHT', text: `The Raven marked ${t.name}.` });
+        if (t) log(state, 'NIGHT', msg('The Raven marked {name}.', { name: t.name }));
       }
       if (currentRole === 'wolf_hound') {
         const hound = state.players.find((p) => !p.isHost && p.role === 'wolf_hound');
         if (hound) {
-          state.chronicle.push({
-            round: state.round,
-            phase: 'NIGHT',
-            text: hound.wolfSide
-              ? `The Wolf-Hound (${hound.name}) chose to run with the Werewolves.`
-              : `The Wolf-Hound (${hound.name}) chose to stay with the village.`,
-          });
+          log(
+            state,
+            'NIGHT',
+            hound.wolfSide
+              ? msg('The Wolf-Hound ({name}) chose to run with the Werewolves.', { name: hound.name })
+              : msg('The Wolf-Hound ({name}) chose to stay with the village.', { name: hound.name })
+          );
         }
       }
       if (currentRole === 'wild_child' && state.wildChildModelId) {
         const child = state.players.find((p) => !p.isHost && p.role === 'wild_child');
         const model = getPlayer(state, state.wildChildModelId);
         if (child && model) {
-          state.chronicle.push({
-            round: state.round,
-            phase: 'NIGHT',
-            text: `The Wild Child (${child.name}) chose ${model.name} as a role model.`,
-          });
+          log(
+            state,
+            'NIGHT',
+            msg('The Wild Child ({child}) chose {model} as a role model.', { child: child.name, model: model.name })
+          );
         }
       }
       if (currentRole === 'cupid') {
         const [a, b] = state.pendingNight.cupidPicked.map((id) => getPlayer(state, id));
         if (a && b && !state.chronicle.some((e) => e.text.startsWith('Cupid bound '))) {
-          state.chronicle.push({
-            round: state.round,
-            phase: 'NIGHT',
-            text: `Cupid bound ${a.name} and ${b.name} as Lovers.`,
-          });
+          log(state, 'NIGHT', msg('Cupid bound {a} and {b} as Lovers.', { a: a.name, b: b.name }));
         }
       }
 
       if (currentRole === 'seer' && state.pendingNight.seerCheckedId) {
         const target = getPlayer(state, state.pendingNight.seerCheckedId);
         if (target) {
-          state.chronicle.push({
-            round: state.round,
-            phase: 'NIGHT',
-            text: `Seer inspected ${target.name} (${ROLES[target.role].name}).`,
-          });
+          log(
+            state,
+            'NIGHT',
+            msg('Seer inspected {name} ({role}).', { name: target.name, role: roleRef(target.role) })
+          );
         }
       }
       if (currentRole === 'werewolf' && state.pendingNight.wolfTargetId) {
         const target = getPlayer(state, state.pendingNight.wolfTargetId);
         if (target) {
-          const suffix = state.pendingNight.littleGirlCaught ? ' (caught Little Girl peeking)' : '';
-          state.chronicle.push({
-            round: state.round,
-            phase: 'NIGHT',
-            text: `Werewolves targeted ${target.name}${suffix}.`,
-          });
+          log(
+            state,
+            'NIGHT',
+            state.pendingNight.littleGirlCaught
+              ? msg('Werewolves targeted {name} (caught Little Girl peeking).', { name: target.name })
+              : msg('Werewolves targeted {name}.', { name: target.name })
+          );
         }
       }
 
@@ -802,13 +807,13 @@ export function applyGmAction(
       if (pn.defenderProtectedId) {
         const ward = getPlayer(state, pn.defenderProtectedId);
         if (ward) {
-          state.chronicle.push({
-            round: state.round,
-            phase: 'NIGHT',
-            text: shielded
-              ? `The Defender shielded ${ward.name}, and the Werewolves' attack failed.`
-              : `The Defender protected ${ward.name}.`,
-          });
+          log(
+            state,
+            'NIGHT',
+            shielded
+              ? msg("The Defender shielded {name}, and the Werewolves' attack failed.", { name: ward.name })
+              : msg('The Defender protected {name}.', { name: ward.name })
+          );
         }
       }
       // Remember tonight's choice: the Defender can't repeat it tomorrow (skipping clears it).
@@ -818,58 +823,56 @@ export function applyGmAction(
         const turned = getPlayer(state, pn.wolfTargetId);
         if (turned) {
           turned.wolfSide = true;
-          state.chronicle.push({
-            round: state.round,
-            phase: 'NIGHT',
-            text: `The Accursed Wolf-Father infected ${turned.name}, who now hunts with the pack.`,
-          });
+          log(
+            state,
+            'NIGHT',
+            msg('The Accursed Wolf-Father infected {name}, who now hunts with the pack.', { name: turned.name })
+          );
         }
       } else if (pn.witchHealed && pn.wolfTargetId) {
         state.witchPotions.healUsed = true;
         const saved = getPlayer(state, pn.wolfTargetId);
         if (saved) {
-          state.chronicle.push({
-            round: state.round,
-            phase: 'NIGHT',
-            text: `Witch healed ${saved.name} from the Werewolves.`,
-          });
+          log(state, 'NIGHT', msg('Witch healed {name} from the Werewolves.', { name: saved.name }));
         }
       } else if (pn.wolfTargetId && !shielded && elderShrugs(state, pn.wolfTargetId, pn.littleGirlCaught)) {
         state.elderWounded = true;
-        state.chronicle.push({
-          round: state.round,
-          phase: 'NIGHT',
-          text: `The Werewolves attacked ${getPlayer(state, pn.wolfTargetId)!.name}, but the Elder survived the first wound.`,
-        });
+        log(
+          state,
+          'NIGHT',
+          msg('The Werewolves attacked {name}, but the Elder survived the first wound.', {
+            name: getPlayer(state, pn.wolfTargetId)!.name,
+          })
+        );
       } else if (pn.wolfTargetId && !shielded) {
         victims.push({
           id: pn.wolfTargetId,
-          cause: pn.littleGirlCaught ? 'caught peeking at the Werewolves' : 'devoured by Werewolves',
+          cause: pn.littleGirlCaught ? msg('caught peeking at the Werewolves') : msg('devoured by Werewolves'),
         });
       }
 
       // The lone wolves' kills: the Defender's shield holds against them too.
-      const lone: Array<{ id: string | null | undefined; cause: string; who: string }> = [
-        { id: pn.bigBadTargetId, cause: 'devoured by the Big Bad Wolf', who: 'the Big Bad Wolf' },
-        { id: pn.whiteTargetId, cause: 'torn apart by the White Werewolf', who: 'the White Werewolf' },
+      const lone: Array<{ id: string | null | undefined; cause: Msg; who: RoleId }> = [
+        { id: pn.bigBadTargetId, cause: msg('devoured by the Big Bad Wolf'), who: 'big_bad_wolf' },
+        { id: pn.whiteTargetId, cause: msg('torn apart by the White Werewolf'), who: 'white_werewolf' },
       ];
       for (const k of lone) {
         if (!k.id) continue;
         const prey = getPlayer(state, k.id);
         if (!prey) continue;
         if (pn.defenderProtectedId === k.id) {
-          state.chronicle.push({
-            round: state.round,
-            phase: 'NIGHT',
-            text: `The Defender's shield turned ${k.who} away from ${prey.name}.`,
-          });
+          log(
+            state,
+            'NIGHT',
+            msg("The Defender's shield turned the {who} away from {name}.", { who: roleRef(k.who), name: prey.name })
+          );
         } else if (elderShrugs(state, k.id, false)) {
           state.elderWounded = true;
-          state.chronicle.push({
-            round: state.round,
-            phase: 'NIGHT',
-            text: `${prey.name}, the Elder, survived ${k.who}'s attack.`,
-          });
+          log(
+            state,
+            'NIGHT',
+            msg("{name}, the Elder, survived the {who}'s attack.", { name: prey.name, who: roleRef(k.who) })
+          );
         } else {
           victims.push({ id: k.id, cause: k.cause });
         }
@@ -877,11 +880,14 @@ export function applyGmAction(
 
       if (pn.witchPoisonId) {
         state.witchPotions.poisonUsed = true;
-        victims.push({ id: pn.witchPoisonId, cause: 'poisoned by the Witch', byVillage: true });
+        victims.push({ id: pn.witchPoisonId, cause: msg('poisoned by the Witch'), byVillage: true });
       }
 
       const dead = eliminatePlayers(state, victims);
-      state.dawnSummary = dead.map((d) => `${d.player.name} (${ROLES[d.player.role].name}) — ${d.cause}`);
+      state.dawnMsgs = dead.map((d) =>
+        msg('{name} ({role}) — {cause}', { name: d.player.name, role: roleRef(d.player.role), cause: d.cause })
+      );
+      state.dawnSummary = state.dawnMsgs.map((m) => fmt(m, 'en'));
       state.dawnDeadIds = dead.map((d) => d.player.id);
       // The Raven's mark is announced at dawn, but only on a living player.
       const marked = pn.ravenTargetId ? getPlayer(state, pn.ravenTargetId) : null;
@@ -910,11 +916,17 @@ export function applyGmAction(
       const fromVote = state.chainOrigin === 'DAY';
 
       if (res.type === 'HUNTER_SHOT') {
-        const dead = eliminatePlayers(state, [{ id: target.id, cause: 'shot by the Hunter', byVillage: true }]);
+        const dead = eliminatePlayers(state, [{ id: target.id, cause: msg('shot by the Hunter'), byVillage: true }]);
         // After a vote the shot belongs to the day, not to "last night".
         if (!fromVote) {
           dead.forEach((d) => {
-            state.dawnSummary.push(`${d.player.name} (${ROLES[d.player.role].name}) — ${d.cause}`);
+            const m = msg('{name} ({role}) — {cause}', {
+              name: d.player.name,
+              role: roleRef(d.player.role),
+              cause: d.cause,
+            });
+            state.dawnSummary.push(fmt(m, 'en'));
+            state.dawnMsgs = [...(state.dawnMsgs ?? []), m];
             state.dawnDeadIds = [...(state.dawnDeadIds ?? []), d.player.id];
           });
         }
@@ -923,11 +935,7 @@ export function applyGmAction(
           p.isCaptain = false;
         });
         target.isCaptain = true;
-        state.chronicle.push({
-          round: state.round,
-          phase: 'DAY',
-          text: `${target.name} inherited the Captain badge.`,
-        });
+        log(state, 'DAY', msg('{name} inherited the Captain badge.', { name: target.name }));
       }
 
       if (state.pendingResolutions.length === 0) {
@@ -956,11 +964,7 @@ export function applyGmAction(
       state.captainSettled = true;
       if (!was) {
         target.isCaptain = true;
-        state.chronicle.push({
-          round: state.round,
-          phase: 'DAY',
-          text: `${target.name} was elected Captain (2x vote).`,
-        });
+        log(state, 'DAY', msg('{name} was elected Captain (2x vote).', { name: target.name }));
       }
       return { nextState: state };
     }
@@ -974,15 +978,17 @@ export function applyGmAction(
       // The Village Idiot is spared the first time: the card turns face up and they lose their vote.
       if (condemned.role === 'village_idiot' && !condemned.revealed && !state.powersLost) {
         condemned.revealed = true;
-        state.chronicle.push({
-          round: state.round,
-          phase: 'DAY',
-          text: `The village voted out ${condemned.name}, but spared the Village Idiot. ${condemned.name} can no longer vote.`,
-        });
+        log(
+          state,
+          'DAY',
+          msg('The village voted out {name}, but spared the Village Idiot. {name} can no longer vote.', {
+            name: condemned.name,
+          })
+        );
         endOfVote(state);
         return { nextState: state };
       }
-      eliminatePlayers(state, [{ id: action.playerId, cause: 'eliminated by Village Vote', byVillage: true }]);
+      eliminatePlayers(state, [{ id: action.playerId, cause: msg('eliminated by Village Vote'), byVillage: true }]);
       return { nextState: afterDayElimination(state) };
     }
 
@@ -991,7 +997,7 @@ export function applyGmAction(
       const goat = state.players.find((p) => !p.isHost && p.alive && p.role === 'scapegoat');
       if (!goat) return { nextState: prevState, error: 'There is no living Scapegoat.' };
       if (state.powersLost) return { nextState: prevState, error: 'The Scapegoat has lost their power.' };
-      eliminatePlayers(state, [{ id: goat.id, cause: 'blamed for the tied vote', byVillage: true }]);
+      eliminatePlayers(state, [{ id: goat.id, cause: msg('blamed for the tied vote'), byVillage: true }]);
       return { nextState: afterDayElimination(state) };
     }
 
@@ -1005,15 +1011,17 @@ export function applyGmAction(
       delete state.chainOrigin;
       state.timer.running = false;
       state.timer.endsAtMs = null;
-      state.chronicle.push({
-        round: state.round,
-        phase: state.phase,
-        text: 'The Werewolves now matched the villagers, and the Game Master called the game for the pack.',
-      });
+      log(
+        state,
+        state.phase,
+        msg('The Werewolves now matched the villagers, and the Game Master called the game for the pack.')
+      );
       state.winner = {
         team: 'WEREWOLF',
         title: 'The Werewolves Claim the Hollow',
         reason: 'The pack matched the village in number, and no vote could stop them.',
+        titleMsg: msg('The Werewolves Claim the Hollow'),
+        reasonMsg: msg('The pack matched the village in number, and no vote could stop them.'),
       };
       state.phase = 'GAME_OVER';
       return { nextState: state };
@@ -1021,11 +1029,7 @@ export function applyGmAction(
 
     case 'SKIP_VOTE_TO_NIGHT': {
       if (state.phase !== 'DAY_DEBATE') return { nextState: prevState, error: 'Not in Day phase.' };
-      state.chronicle.push({
-        round: state.round,
-        phase: 'DAY',
-        text: 'Day vote ended in a tie — no one was eliminated.',
-      });
+      log(state, 'DAY', msg('Day vote ended in a tie — no one was eliminated.'));
       endOfVote(state);
       return { nextState: state };
     }

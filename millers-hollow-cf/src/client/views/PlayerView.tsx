@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Crown, Heart, Moon, PawPrint, Skull, Timer, Users } from 'lucide-react';
-import { ROLES, WOLF_ROLES } from '../../shared/roles';
+import { WOLF_ROLES } from '../../shared/roles';
 import type { ProjectedRoomState, RoleId } from '../../shared/types';
 import { HoldRevealCard } from '../components/HoldRevealCard';
+import { useT } from '../lib/i18n';
 
 interface PlayerViewProps {
   state: ProjectedRoomState;
@@ -18,6 +19,7 @@ function formatClock(totalSec: number) {
 }
 
 export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: PlayerViewProps) {
+  const { t, tm, role } = useT();
   const [cardAtNight, setCardAtNight] = useState(false);
   const pv = state.playerView!;
   const me = pv.me;
@@ -27,12 +29,13 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
         role="alert"
         className="max-w-sm mx-auto mt-16 bg-slateink border border-crimson/50 rounded-2xl p-6 text-center text-sm text-parchment"
       >
-        You're not seated in this game. The Game Master may have removed you before the deal.
+        {t("You're not seated in this game. The Game Master may have removed you before the deal.")}
       </div>
     );
   }
 
-  const siblingWord = me.role === 'sister' ? 'Your sister' : pv.siblings.length > 1 ? 'Your brothers' : 'Your brother';
+  const siblingWord =
+    me.role === 'sister' ? t('Your sister') : pv.siblings.length > 1 ? t('Your brothers') : t('Your brother');
   const secrets =
     pv.fellowWolves.length > 0 ||
     pv.loverPartner ||
@@ -44,10 +47,10 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
         {me.charmed && (
           <p className="flex items-center justify-center gap-1.5 text-plum-ink">
             <Users aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
-            Charmed by the Piper
+            {t('Charmed by the Piper')}
             {pv.charmedNames.length > 0 && (
               <>
-                , with <strong className="text-parchment">{pv.charmedNames.join(', ')}</strong>
+                , {t('with')} <strong className="text-parchment">{pv.charmedNames.join(', ')}</strong>
               </>
             )}
           </p>
@@ -55,13 +58,13 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
         {me.wolfSide && (
           <p className="flex items-center justify-center gap-1.5 text-crimson-ink font-semibold">
             <PawPrint aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
-            You now hunt with the Werewolves
+            {t('You now hunt with the Werewolves')}
           </p>
         )}
         {pv.roleModel && !me.wolfSide && (
           <p className="flex items-center justify-center gap-1.5 text-amberlamp">
             <Users aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
-            Your role model: <strong className="text-parchment">{pv.roleModel}</strong>
+            {t('Your role model')}: <strong className="text-parchment">{pv.roleModel}</strong>
           </p>
         )}
         {pv.siblings.length > 0 && (
@@ -73,13 +76,13 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
         {pv.fellowWolves.length > 0 && (
           <p className="flex items-center justify-center gap-1.5 text-crimson-ink">
             <PawPrint aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
-            Your pack: <strong className="text-parchment">{pv.fellowWolves.join(', ')}</strong>
+            {t('Your pack')}: <strong className="text-parchment">{pv.fellowWolves.join(', ')}</strong>
           </p>
         )}
         {pv.loverPartner && (
           <p className="flex items-center justify-center gap-1.5 text-plum-ink">
             <Heart aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
-            In love with <strong className="text-parchment">{pv.loverPartner}</strong>
+            {t('In love with')} <strong className="text-parchment">{pv.loverPartner}</strong>
           </p>
         )}
       </>
@@ -103,17 +106,18 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
       <div className="max-w-xl mx-auto space-y-5">
         <div className="text-center space-y-1.5 px-2">
           <h1 aria-live="polite" className="font-serif text-2xl font-semibold text-parchment">
-            {hasPeeked ? 'Now keep it to yourself' : 'Your card is dealt'}
+            {hasPeeked ? t('Now keep it to yourself') : t('Your card is dealt')}
           </h1>
           <p className="text-sm text-ash">
             {hasPeeked
-              ? 'Put your phone face down. The Game Master starts the night once everyone has looked.'
-              : 'Hold the card to look at your role. Shield the screen with your hand.'}
+              ? t('Put your phone face down. The Game Master starts the night once everyone has looked.')
+              : t('Hold the card to look at your role. Shield the screen with your hand.')}
           </p>
         </div>
         {card(onPeeked)}
         <p className="text-center text-sm text-ash tabular-nums">
-          <strong className="text-parchment">{state.peekedIds.length}</strong> of {total} players have looked
+          <strong className="text-parchment">{state.peekedIds.length}</strong>{' '}
+          {t('of {total} players have looked', { total })}
         </p>
       </div>
     );
@@ -125,12 +129,12 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
       <div className="fixed inset-0 z-40 bg-black flex flex-col items-center justify-center px-6 text-center overflow-y-auto">
         <Moon aria-hidden="true" className="w-8 h-8 text-plum-ink/60 mb-4" />
         <h1 aria-live="polite" className="font-serif text-2xl font-semibold text-parchment/70">
-          Night {state.round}
+          {t('Night {round}', { round: state.round })}
         </h1>
         <p className="mt-2 text-sm text-ash/80 max-w-xs">
           {me.alive
-            ? 'Eyes closed, phone face down. The Game Master will wake you if your role acts.'
-            : 'You are out of the game. Keep your eyes closed with everyone else.'}
+            ? t('Eyes closed, phone face down. The Game Master will wake you if your role acts.')
+            : t('You are out of the game. Keep your eyes closed with everyone else.')}
         </p>
         <div className="mt-8 w-full max-w-xs">
           {cardAtNight ? (
@@ -141,7 +145,7 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
                 onClick={() => setCardAtNight(false)}
                 className="h-10 px-4 rounded-lg text-sm text-ash hover:text-parchment"
               >
-                Put the card away
+                {t('Put the card away')}
               </button>
             </div>
           ) : (
@@ -150,7 +154,7 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
               onClick={() => setCardAtNight(true)}
               className="h-11 px-4 rounded-lg border border-hairline text-sm text-ash hover:text-parchment hover:border-parchment/30"
             >
-              Check my card
+              {t('Check my card')}
             </button>
           )}
         </div>
@@ -161,9 +165,12 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
   const fromVote = state.chainOrigin === 'DAY';
   const phaseLabel =
     state.phase === 'DAWN_RESOLVE'
-      ? `${fromVote ? 'Day' : 'Dawn'} ${state.round} · Hold on`
-      : `Day ${state.round} · Debate`;
+      ? fromVote
+        ? t('Day {round} · Hold on', { round: state.round })
+        : t('Dawn {round} · Hold on', { round: state.round })
+      : t('Day {round} · Debate', { round: state.round });
   const timerRunning = state.phase === 'DAY_DEBATE' && state.timer.running;
+  const dawnLines = state.dawnMsgs?.length > 0 ? state.dawnMsgs.map(tm) : state.dawnSummary;
 
   return (
     <div className="max-w-xl mx-auto space-y-5">
@@ -181,7 +188,7 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
           </span>
           {!me.alive && (
             <span className="px-2 py-0.5 rounded bg-crimson/20 text-crimson-ink text-xs font-medium">
-              Eliminated · stay silent
+              {t('Eliminated · stay silent')}
             </span>
           )}
         </div>
@@ -190,11 +197,11 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
       {timerRunning && (
         <div
           role="timer"
-          aria-label="Debate time left"
+          aria-label={t('Debate time left')}
           className="flex items-center justify-center gap-2 text-parchment"
         >
           <Timer aria-hidden="true" className="w-5 h-5 text-amberlamp" />
-          <span className="text-sm text-ash">Debate ends in</span>
+          <span className="text-sm text-ash">{t('Debate ends in')}</span>
           <span className="font-mono text-2xl font-semibold tabular-nums">{formatClock(displaySeconds)}</span>
         </div>
       )}
@@ -206,11 +213,11 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
         >
           <img src="/cards/dawn-banner.webp" alt="" className="w-full h-24 object-cover" />
           <h2 id="last-night" className="text-sm font-semibold text-ash px-3.5 pt-2">
-            Last night
+            {t('Last night')}
           </h2>
-          {state.dawnSummary.length > 0 ? (
+          {dawnLines.length > 0 ? (
             <ul className="space-y-1 px-3.5">
-              {state.dawnSummary.map((line, i) => (
+              {dawnLines.map((line, i) => (
                 <li key={i} className="text-sm text-crimson-ink font-medium flex items-center gap-2">
                   <Skull aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
                   {line}
@@ -218,11 +225,11 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-sage-ink font-medium px-3.5">A peaceful night. Nobody died.</p>
+            <p className="text-sm text-sage-ink font-medium px-3.5">{t('A peaceful night. Nobody died.')}</p>
           )}
           {state.ravenMark && (
             <p className="text-sm text-amberlamp px-3.5">
-              The Raven marked <strong>{state.ravenMark}</strong>: two votes against them today.
+              {t('The Raven marked {name}: two votes against them today.', { name: state.ravenMark })}
             </p>
           )}
         </section>
@@ -236,10 +243,10 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
           <img src="/cards/death-card.webp" alt="" className="w-20 aspect-[3/4] rounded-lg object-cover shrink-0" />
           <div className="space-y-1">
             <h2 id="you-died" className="font-serif text-lg font-semibold text-parchment">
-              You have died
+              {t('You have died')}
             </h2>
             <p className="text-sm text-ash">
-              Your card is face up for everyone. Stay at the table, but no more words, hints or votes.
+              {t('Your card is face up for everyone. Stay at the table, but no more words, hints or votes.')}
             </p>
           </div>
         </section>
@@ -250,9 +257,9 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
       <section aria-labelledby="village-heading" className="space-y-2 px-1">
         <div className="flex items-baseline justify-between">
           <h2 id="village-heading" className="text-sm font-semibold text-ash">
-            The village
+            {t('The village')}
           </h2>
-          <span className="text-xs text-ash">Roles stay hidden until death</span>
+          <span className="text-xs text-ash">{t('Roles stay hidden until death')}</span>
         </div>
         <ul className="divide-y divide-hairline border-y border-hairline">
           {pv.roster.map((p) => (
@@ -264,15 +271,17 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
                   {p.name}
                 </span>
                 {p.id === me.id && (
-                  <span className="px-1.5 py-0.5 rounded bg-amberlamp/15 text-amberlamp text-xs font-medium">You</span>
+                  <span className="px-1.5 py-0.5 rounded bg-amberlamp/15 text-amberlamp text-xs font-medium">
+                    {t('You')}
+                  </span>
                 )}
-                {p.isCaptain && <Crown aria-label="Captain" className="w-3.5 h-3.5 text-amberlamp shrink-0" />}
+                {p.isCaptain && <Crown aria-label={t('Captain')} className="w-3.5 h-3.5 text-amberlamp shrink-0" />}
               </span>
               {p.revealedRole && (
                 <span
                   className={`text-xs shrink-0 ${WOLF_ROLES.includes(p.revealedRole) ? 'text-crimson-ink' : 'text-ash'}`}
                 >
-                  {ROLES[p.revealedRole].name} · {p.alive ? 'spared, no vote' : 'dead'}
+                  {role(p.revealedRole)} · {p.alive ? t('spared, no vote') : t('dead')}
                 </span>
               )}
             </li>

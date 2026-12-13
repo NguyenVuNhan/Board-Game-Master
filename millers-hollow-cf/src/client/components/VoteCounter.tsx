@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Crown, Minus, Plus, RotateCcw } from 'lucide-react';
 import type { Player } from '../../shared/types';
+import { useT } from '../lib/i18n';
 
 interface VoteCounterProps {
   /** Living players: each can receive votes and each casts one. */
@@ -19,6 +20,7 @@ interface VoteCounterProps {
  * count everyone else's hands, then tap the crown on whoever the Captain chose.
  */
 export function VoteCounter({ players, onLynch, onNobodyOut, scapegoat, onScapegoat, ravenMarkId }: VoteCounterProps) {
+  const { t } = useT();
   const [votes, setVotes] = useState<Record<string, number>>({});
   const [captainPick, setCaptainPick] = useState<string | null>(null);
   const captain = players.find((p) => p.isCaptain) ?? null;
@@ -37,6 +39,7 @@ export function VoteCounter({ players, onLynch, onNobodyOut, scapegoat, onScapeg
 
   const top = Math.max(0, ...players.map((p) => tally(p.id)));
   const leaders = top > 0 ? players.filter((p) => tally(p.id) === top) : [];
+  const tiedNames = leaders.map((p) => p.name).join(` ${t('and')} `);
   const reset = () => {
     setVotes({});
     setCaptainPick(null);
@@ -46,7 +49,7 @@ export function VoteCounter({ players, onLynch, onNobodyOut, scapegoat, onScapeg
     <section aria-labelledby="vote-heading" className="bg-slateink border border-hairline rounded-2xl p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h2 id="vote-heading" className="font-serif text-lg font-semibold text-parchment">
-          Count the vote
+          {t('Count the vote')}
         </h2>
         <button
           type="button"
@@ -55,13 +58,15 @@ export function VoteCounter({ players, onLynch, onNobodyOut, scapegoat, onScapeg
           className="h-9 px-2.5 rounded-lg text-sm text-ash hover:text-parchment disabled:opacity-40 flex items-center gap-1.5"
         >
           <RotateCcw aria-hidden="true" className="w-3.5 h-3.5" />
-          Clear
+          {t('Clear')}
         </button>
       </div>
       <p className="text-sm text-ash">
         {captain
-          ? `Count every raised hand except ${captain.name}'s, then tap the crown on the Captain's choice: it counts twice.`
-          : 'Ask who votes for whom and count the raised hands.'}
+          ? t("Count every raised hand except {name}'s, then tap the crown on the Captain's choice: it counts twice.", {
+              name: captain.name,
+            })
+          : t('Ask who votes for whom and count the raised hands.')}
       </p>
 
       <ul className="divide-y divide-hairline">
@@ -78,7 +83,7 @@ export function VoteCounter({ players, onLynch, onNobodyOut, scapegoat, onScapeg
                   <button
                     type="button"
                     aria-pressed={captainPick === p.id}
-                    aria-label={`${captain.name} votes for ${p.name}`}
+                    aria-label={t('{captain} votes for {name}', { captain: captain.name, name: p.name })}
                     onClick={() => setCaptainPick((c) => (c === p.id ? null : p.id))}
                     className={`w-10 h-10 rounded-lg border flex items-center justify-center ${
                       captainPick === p.id
@@ -91,7 +96,7 @@ export function VoteCounter({ players, onLynch, onNobodyOut, scapegoat, onScapeg
                 )}
                 <button
                   type="button"
-                  aria-label={`One vote fewer for ${p.name}`}
+                  aria-label={t('One vote fewer for {name}', { name: p.name })}
                   disabled={!votes[p.id]}
                   onClick={() => bump(p.id, -1)}
                   className="w-10 h-10 rounded-lg bg-obsidian border border-hairline text-parchment flex items-center justify-center disabled:text-ash disabled:cursor-not-allowed"
@@ -99,14 +104,18 @@ export function VoteCounter({ players, onLynch, onNobodyOut, scapegoat, onScapeg
                   <Minus className="w-4 h-4" />
                 </button>
                 <span
-                  aria-label={`${p.name}: ${n} ${n === 1 ? 'vote' : 'votes'}`}
+                  aria-label={
+                    n === 1
+                      ? t('{name}: {count} vote', { name: p.name, count: n })
+                      : t('{name}: {count} votes', { name: p.name, count: n })
+                  }
                   className="w-8 text-center font-mono font-semibold text-parchment tabular-nums"
                 >
                   {n}
                 </span>
                 <button
                   type="button"
-                  aria-label={`One vote more for ${p.name}`}
+                  aria-label={t('One vote more for {name}', { name: p.name })}
                   disabled={handsCounted >= handsAvailable}
                   onClick={() => bump(p.id, 1)}
                   className="w-10 h-10 rounded-lg bg-obsidian border border-hairline text-parchment flex items-center justify-center disabled:text-ash disabled:cursor-not-allowed"
@@ -121,8 +130,13 @@ export function VoteCounter({ players, onLynch, onNobodyOut, scapegoat, onScapeg
 
       <div aria-live="polite" className="pt-1 space-y-2">
         <p className="text-sm text-ash tabular-nums">
-          {handsCounted} of {handsAvailable} hands counted
-          {captain && (captainPick ? ' · Captain voted' : ' · Captain not yet')}
+          {t('{counted} of {available} hands counted', { counted: handsCounted, available: handsAvailable })}
+          {captain && (
+            <>
+              {' · '}
+              {captainPick ? t('Captain voted') : t('Captain not yet')}
+            </>
+          )}
         </p>
         {leaders.length === 1 && (
           <button
@@ -130,15 +144,21 @@ export function VoteCounter({ players, onLynch, onNobodyOut, scapegoat, onScapeg
             onClick={() => onLynch(leaders[0])}
             className="w-full h-11 rounded-xl bg-crimson-deep text-parchment text-sm font-semibold"
           >
-            {leaders[0].name} has the most votes: Lynch
+            {t('{name} has the most votes: Lynch', { name: leaders[0].name })}
           </button>
         )}
         {leaders.length > 1 && (
           <div className="space-y-2">
             <p className="text-sm text-amberlamp">
               {scapegoat
-                ? `Tie between ${leaders.map((p) => p.name).join(' and ')}. ${scapegoat.name} is the Scapegoat and takes the blame.`
-                : `Tie between ${leaders.map((p) => p.name).join(' and ')}. By the base rules nobody is out. If your table lets the Captain break ties, lynch their choice.`}
+                ? t('Tie between {names}. {scapegoat} is the Scapegoat and takes the blame.', {
+                    names: tiedNames,
+                    scapegoat: scapegoat.name,
+                  })
+                : t(
+                    'Tie between {names}. By the base rules nobody is out. If your table lets the Captain break ties, lynch their choice.',
+                    { names: tiedNames }
+                  )}
             </p>
             <div className="flex flex-wrap gap-2">
               {scapegoat && onScapegoat && (
@@ -147,7 +167,7 @@ export function VoteCounter({ players, onLynch, onNobodyOut, scapegoat, onScapeg
                   onClick={onScapegoat}
                   className="h-10 px-3 rounded-lg bg-crimson-deep text-sm font-semibold text-parchment"
                 >
-                  Eliminate the Scapegoat
+                  {t('Eliminate the Scapegoat')}
                 </button>
               )}
               <button
@@ -155,7 +175,7 @@ export function VoteCounter({ players, onLynch, onNobodyOut, scapegoat, onScapeg
                 onClick={onNobodyOut}
                 className="h-10 px-3 rounded-lg bg-obsidian border border-hairline text-sm text-parchment"
               >
-                Nobody is out
+                {t('Nobody is out')}
               </button>
               {leaders.map((p) => (
                 <button
@@ -164,7 +184,7 @@ export function VoteCounter({ players, onLynch, onNobodyOut, scapegoat, onScapeg
                   onClick={() => onLynch(p)}
                   className="h-10 px-3 rounded-lg bg-obsidian border border-crimson/40 text-sm text-crimson-ink"
                 >
-                  Lynch {p.name}
+                  {t('Lynch {name}', { name: p.name })}
                 </button>
               ))}
             </div>

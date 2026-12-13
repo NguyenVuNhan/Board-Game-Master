@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Eye, Info } from 'lucide-react';
 import { CARD_BACK_IMG, ROLES } from '../../shared/roles';
 import type { RoleId } from '../../shared/types';
+import { useT } from '../lib/i18n';
 
 interface HoldRevealCardProps {
   playerName: string;
@@ -21,7 +22,8 @@ export function HoldRevealCard({ playerName, roleId, onExplainRole, secrets, onR
   const [pinned, setPinned] = useState(false);
   const [pressing, setPressing] = useState(false);
   const timerRef = useRef<number | null>(null);
-  const role = ROLES[roleId];
+  const { t, role } = useT();
+  const roleDef = ROLES[roleId];
 
   useEffect(() => {
     const onVis = () => {
@@ -84,7 +86,7 @@ export function HoldRevealCard({ playerName, roleId, onExplainRole, secrets, onR
           <div className="card-face relative cursor-pointer" aria-hidden={flipped}>
             <img
               src={CARD_BACK_IMG}
-              alt="Hidden Role Card"
+              alt={t('Hidden Role Card')}
               className="w-full h-full object-cover"
               draggable={false}
             />
@@ -108,25 +110,25 @@ export function HoldRevealCard({ playerName, roleId, onExplainRole, secrets, onR
                 <Eye className="w-4 h-4 text-amberlamp absolute" />
               </div>
               <div className="font-serif text-base font-semibold text-parchment">{playerName}</div>
-              <div className="text-xs text-parchment/80">Press &amp; hold to peek</div>
+              <div className="text-xs text-parchment/80">{t('Press & hold to peek')}</div>
             </div>
           </div>
 
           {/* Front */}
           <div className="card-face card-face-front relative" aria-hidden={!flipped}>
-            <img src={role.img} alt={role.name} className="w-full h-full object-cover" draggable={false} />
+            <img src={roleDef.img} alt={role(roleId)} className="w-full h-full object-cover" draggable={false} />
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-obsidian via-obsidian/90 to-transparent p-4 pt-12 text-center">
               <span
                 className={`inline-block px-2 py-0.5 rounded text-xs font-mono uppercase tracking-wider mb-1 ${
-                  role.team === 'WEREWOLF'
+                  roleDef.team === 'WEREWOLF'
                     ? 'bg-crimson/25 text-crimson-ink border border-crimson/40'
                     : 'bg-sage/20 text-sage-ink border border-sage/40'
                 }`}
               >
-                {role.teamLabel}
+                {role(roleId, 'teamLabel')}
               </span>
-              <h2 className="font-serif text-2xl font-bold text-parchment">{role.name}</h2>
-              <p className="text-xs text-parchment/80 mt-1">{role.cardLine}</p>
+              <h2 className="font-serif text-2xl font-bold text-parchment">{role(roleId)}</h2>
+              <p className="text-xs text-parchment/80 mt-1">{role(roleId, 'cardLine')}</p>
               {secrets && <div className="mt-2 pt-2 border-t border-parchment/15 space-y-1 text-xs">{secrets}</div>}
             </div>
           </div>
@@ -140,7 +142,7 @@ export function HoldRevealCard({ playerName, roleId, onExplainRole, secrets, onR
           className="h-11 px-4 rounded-lg bg-slateink border border-amberlamp/40 hover:bg-amberlamp/15 text-amberlamp text-xs font-medium flex items-center gap-1.5 transition"
         >
           <Info className="w-3.5 h-3.5" />
-          Explain My Role
+          {t('Explain My Role')}
         </button>
         <button
           type="button"
@@ -156,7 +158,7 @@ export function HoldRevealCard({ playerName, roleId, onExplainRole, secrets, onR
           }}
           className="h-11 px-4 rounded-lg bg-slateink border border-hairline hover:border-parchment/40 text-parchment text-xs font-medium transition"
         >
-          {flipped ? 'Hide Card' : 'Show for 8s'}
+          {flipped ? t('Hide Card') : t('Show for 8s')}
         </button>
       </div>
     </div>

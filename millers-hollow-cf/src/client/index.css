@@ -77,7 +77,8 @@ p {
 
 /* The active night step breathes like a lantern: border only, no halo. */
 @keyframes lanternPulse {
-  0%, 100% {
+  0%,
+  100% {
     border-color: rgba(217, 155, 67, 0.35);
   }
   50% {

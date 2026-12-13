@@ -2,7 +2,8 @@ let audioCtx: AudioContext | null = null;
 let activeNodes: { noise: AudioBufferSourceNode; lfo: OscillatorNode; gain: GainNode } | null = null;
 
 export function startNightAmbience(): boolean {
-  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  const AudioCtx =
+    window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtx) return false;
   if (!audioCtx) audioCtx = new AudioCtx();
   if (audioCtx.state === 'suspended') void audioCtx.resume();

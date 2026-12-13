@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { KeyRound, Moon, Users } from 'lucide-react';
 import { CARD_BACK_IMG, ROLES } from '../../shared/roles';
 import { clearHistory, readHistory, type PastGame } from '../lib/history';
+import { useT } from '../lib/i18n';
 import type { JoinOptions } from '../hooks/useRoom';
 
 interface HomeViewProps {
@@ -39,6 +40,7 @@ const inputCls =
   'w-full h-12 bg-obsidian border border-hairline focus:border-amberlamp rounded-xl px-3.5 text-base text-parchment placeholder:text-ash outline-none';
 
 export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
+  const { t } = useT();
   const [name, setName] = useState(readLastName);
   const [code, setCode] = useState(initialRoomCode.toUpperCase());
   // Arriving from an invite link or QR means "join this room": hosting becomes the side door.
@@ -58,19 +60,19 @@ export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
 
   const host = () => {
     if (cleanName) rememberName(cleanName);
-    onEnterRoom(generateRoomCode(), cleanName || 'Game Master', { intent: 'create' });
+    onEnterRoom(generateRoomCode(), cleanName || t('Game Master'), { intent: 'create' });
   };
 
   const recover = (e: React.FormEvent) => {
     e.preventDefault();
     if (!cleanCode || !recoveryCode.trim()) return;
-    onEnterRoom(cleanCode, cleanName || 'Game Master', { intent: 'join', recoveryCode: recoveryCode.trim() });
+    onEnterRoom(cleanCode, cleanName || t('Game Master'), { intent: 'join', recoveryCode: recoveryCode.trim() });
   };
 
   const nameField = (
     <div className="space-y-1.5">
       <label htmlFor="display-name" className="block text-sm font-medium text-parchment">
-        Your name
+        {t('Your name')}
       </label>
       <input
         id="display-name"
@@ -80,7 +82,7 @@ export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
         maxLength={18}
         value={name}
         onChange={(e) => setName(e.target.value)}
-        placeholder="e.g. Alex"
+        placeholder={t('e.g. Alex')}
         className={inputCls}
       />
     </div>
@@ -95,14 +97,14 @@ export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
         {invited ? (
           <>
             <h1 className="font-serif text-3xl font-bold text-parchment">
-              Join <span className="font-mono text-amberlamp">{cleanCode}</span>
+              {t('Join')} <span className="font-mono text-amberlamp">{cleanCode}</span>
             </h1>
-            <p className="text-sm text-ash">You've been invited to a game of Miller's Hollow.</p>
+            <p className="text-sm text-ash">{t("You've been invited to a game of Miller's Hollow.")}</p>
           </>
         ) : (
           <>
             <h1 className="font-serif text-3xl font-bold text-parchment">Miller's Hollow</h1>
-            <p className="text-sm text-ash">One phone runs the night. Everyone else holds a secret card.</p>
+            <p className="text-sm text-ash">{t('One phone runs the night. Everyone else holds a secret card.')}</p>
           </>
         )}
       </div>
@@ -118,17 +120,17 @@ export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
                 className="w-full h-12 rounded-xl bg-amberlamp text-obsidian font-semibold text-base hover:brightness-110 disabled:bg-hairline disabled:text-ash disabled:cursor-not-allowed transition flex items-center justify-center gap-2"
               >
                 <Users className="w-4 h-4" />
-                Join the game
+                {t('Join the game')}
               </button>
             </form>
           ) : (
             <form onSubmit={recover} className="space-y-3">
-              <h2 className="font-serif text-lg font-semibold text-parchment">Take back the Game Master seat</h2>
+              <h2 className="font-serif text-lg font-semibold text-parchment">{t('Take back the Game Master seat')}</h2>
               <p className="text-sm text-ash">
-                Enter the recovery code from your old phone. That phone stops being the Game Master.
+                {t('Enter the recovery code from your old phone. That phone stops being the Game Master.')}
               </p>
               <label htmlFor="home-recovery-code" className="block text-sm font-medium text-parchment">
-                Recovery code
+                {t('Recovery code')}
               </label>
               <input
                 id="home-recovery-code"
@@ -138,7 +140,7 @@ export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
                 autoCapitalize="characters"
                 spellCheck={false}
                 maxLength={12}
-                placeholder="8 letters or digits"
+                placeholder={t('8 letters or digits')}
                 className={`${inputCls} font-mono tracking-widest placeholder:tracking-normal placeholder:font-sans`}
               />
               <div className="flex gap-2">
@@ -147,14 +149,14 @@ export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
                   disabled={!recoveryCode.trim()}
                   className="flex-1 h-12 rounded-xl bg-amberlamp text-obsidian font-semibold text-sm hover:brightness-110 disabled:bg-hairline disabled:text-ash disabled:cursor-not-allowed transition"
                 >
-                  Take over
+                  {t('Take over')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setRecovering(false)}
                   className="h-12 px-4 rounded-xl bg-obsidian border border-hairline hover:border-amberlamp/50 text-sm text-parchment transition"
                 >
-                  Back
+                  {t('Back')}
                 </button>
               </div>
             </form>
@@ -169,7 +171,7 @@ export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
                 className="h-10 px-3 text-sm text-ash hover:text-parchment flex items-center gap-1.5"
               >
                 <KeyRound aria-hidden="true" className="w-4 h-4" />
-                I'm the Game Master of this room
+                {t("I'm the Game Master of this room")}
               </button>
             </div>
           )}
@@ -184,13 +186,13 @@ export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
             className="w-full h-12 rounded-xl bg-amberlamp text-obsidian font-semibold text-base hover:brightness-110 transition flex items-center justify-center gap-2"
           >
             <Moon className="w-4 h-4" />
-            Host a new game
+            {t('Host a new game')}
           </button>
 
           <div className="relative flex items-center py-1">
             <div className="flex-grow border-t border-hairline" />
             <span id="join-label" className="px-3 text-sm text-ash">
-              or join with a room code
+              {t('or join with a room code')}
             </span>
             <div className="flex-grow border-t border-hairline" />
           </div>
@@ -215,10 +217,10 @@ export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
                 className="h-12 px-5 rounded-xl bg-obsidian border border-amberlamp/50 hover:bg-amberlamp/15 disabled:border-hairline disabled:text-ash disabled:cursor-not-allowed text-amberlamp text-sm font-semibold flex items-center gap-1.5 transition"
               >
                 <Users className="w-4 h-4" />
-                Join
+                {t('Join')}
               </button>
             </div>
-            {cleanCode && !cleanName && <p className="text-sm text-amberlamp">Enter your name above to join.</p>}
+            {cleanCode && !cleanName && <p className="text-sm text-amberlamp">{t('Enter your name above to join.')}</p>}
           </form>
         </div>
       )}
@@ -229,17 +231,20 @@ export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
 
 /** The last few games played on this device, newest first. Stored locally only. */
 function PastGames() {
+  const { t, role, lang } = useT();
   const [games, setGames] = useState<PastGame[]>(readHistory);
   if (games.length === 0) return null;
   const line = (g: PastGame) =>
     g.myRole === undefined
-      ? 'You ran this game'
-      : `You ${g.won ? 'won' : 'lost'} as the ${ROLES[g.myRole]?.name ?? 'villager'}`;
+      ? t('You ran this game')
+      : g.won
+        ? t('You won as the {role}', { role: ROLES[g.myRole] ? role(g.myRole) : t('villager') })
+        : t('You lost as the {role}', { role: ROLES[g.myRole] ? role(g.myRole) : t('villager') });
   return (
     <section aria-labelledby="past-heading" className="space-y-2 pt-2">
       <div className="flex items-center justify-between">
         <h2 id="past-heading" className="text-sm font-semibold text-ash">
-          Your past games
+          {t('Your past games')}
         </h2>
         <button
           type="button"
@@ -249,7 +254,7 @@ function PastGames() {
           }}
           className="h-9 px-2 text-sm text-ash hover:text-parchment"
         >
-          Clear
+          {t('Clear')}
         </button>
       </div>
       <ul className="divide-y divide-hairline border-y border-hairline">
@@ -258,11 +263,14 @@ function PastGames() {
             <div className="min-w-0">
               <p className="text-sm text-parchment truncate">{g.title}</p>
               <p className="text-xs text-ash">
-                {line(g)} · {g.players} players
+                {line(g)} · {t('{count} players', { count: g.players })}
               </p>
             </div>
             <time dateTime={new Date(g.endedAt).toISOString()} className="text-xs text-ash shrink-0 tabular-nums">
-              {new Date(g.endedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+              {new Date(g.endedAt).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-GB', {
+                day: 'numeric',
+                month: 'short',
+              })}
             </time>
           </li>
         ))}

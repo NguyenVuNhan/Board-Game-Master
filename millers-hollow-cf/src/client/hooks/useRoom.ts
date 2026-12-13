@@ -77,8 +77,8 @@ export function useRoom(roomCode: string | null, playerName: string | null, opti
       const joinMsg: ClientMsg = saved
         ? { type: 'JOIN', name: playerName, reconnectToken: saved.reconnectToken, intent: 'join' }
         : recoveryCode
-        ? { type: 'JOIN', name: playerName, recoveryCode }
-        : { type: 'JOIN', name: playerName, intent };
+          ? { type: 'JOIN', name: playerName, recoveryCode }
+          : { type: 'JOIN', name: playerName, intent };
       socket.send(JSON.stringify(joinMsg));
     });
 
@@ -166,10 +166,7 @@ export function useRoom(roomCode: string | null, playerName: string | null, opti
     }
   }, []);
 
-  const sendGmAction = useCallback(
-    (action: GmAction) => send({ type: 'GM_ACTION', action }),
-    [send]
-  );
+  const sendGmAction = useCallback((action: GmAction) => send({ type: 'GM_ACTION', action }), [send]);
 
   const sendUndo = useCallback(() => send({ type: 'UNDO' }), [send]);
 
@@ -188,8 +185,7 @@ export function useRoom(roomCode: string | null, playerName: string | null, opti
   const sendSeatDeny = useCallback((requestId: string) => send({ type: 'SEAT_DENY', requestId }), [send]);
 
   const sendTimerControl = useCallback(
-    (op: 'START' | 'PAUSE' | 'RESET', seconds?: number) =>
-      send({ type: 'TIMER_CONTROL', op, seconds }),
+    (op: 'START' | 'PAUSE' | 'RESET', seconds?: number) => send({ type: 'TIMER_CONTROL', op, seconds }),
     [send]
   );
 

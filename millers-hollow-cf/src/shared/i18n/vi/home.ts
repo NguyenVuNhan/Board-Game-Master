@@ -1,2 +1,61 @@
 /** Vietnamese phrases for the home area, keyed by the exact English text. */
-export const VI_HOME: Record<string, string> = {};
+export const VI_HOME: Record<string, string> = {
+  'Game Master': 'Quản Trò',
+  'Your name': 'Tên của bạn',
+  'e.g. Alex': 'VD: Minh',
+  Join: 'Tham gia',
+  "You've been invited to a game of Miller's Hollow.": "Bạn được mời tham gia một ván Miller's Hollow.",
+  'One phone runs the night. Everyone else holds a secret card.':
+    'Một điện thoại điều khiển đêm tối. Mọi người giữ một lá bài bí mật.',
+  'Join the game': 'Vào ván chơi',
+  'Take back the Game Master seat': 'Lấy lại quyền Quản Trò',
+  'Enter the recovery code from your old phone. That phone stops being the Game Master.':
+    'Nhập mã khôi phục từ điện thoại cũ. Điện thoại đó sẽ không còn là Quản Trò nữa.',
+  'Recovery code': 'Mã khôi phục',
+  '8 letters or digits': '8 chữ cái hoặc số',
+  'Take over': 'Tiếp quản',
+  Back: 'Quay lại',
+  "I'm the Game Master of this room": 'Tôi là Quản Trò của phòng này',
+  'Host a new game': 'Tạo ván mới',
+  'or join with a room code': 'hoặc vào bằng mã phòng',
+  'Enter your name above to join.': 'Nhập tên của bạn ở trên để tham gia.',
+  'You ran this game': 'Bạn làm Quản Trò ván này',
+  'You won as the {role}': 'Bạn thắng với vai {role}',
+  'You lost as the {role}': 'Bạn thua với vai {role}',
+  villager: 'Dân Làng',
+  'Your past games': 'Các ván đã chơi',
+  Clear: 'Xóa',
+  '{count} players': '{count} người chơi',
+  'Your old phone stops being the Game Master as soon as this one takes over.':
+    'Điện thoại cũ sẽ không còn là Quản Trò ngay khi máy này tiếp quản.',
+  'Waiting for your seat': 'Đang chờ xếp chỗ',
+  "The game in {roomCode} has already started. Tell the Game Master you're here: they'll give you back your seat, and your card appears on this screen.":
+    'Ván chơi ở phòng {roomCode} đã bắt đầu. Hãy báo với Quản Trò là bạn đã vào: họ sẽ trả lại chỗ cho bạn và lá bài sẽ hiện trên màn hình này.',
+  'Not in this game? Stay on this screen: you get a seat when the next round starts.':
+    'Không có mặt trong ván này? Cứ ở lại màn hình này: bạn sẽ có chỗ khi ván sau bắt đầu.',
+  Cancel: 'Hủy',
+  "I'm the Game Master on a new device": 'Tôi là Quản Trò trên thiết bị mới',
+  'Recovery code from your old device': 'Mã khôi phục từ thiết bị cũ',
+  'Back to waiting': 'Quay lại chờ',
+  'Removed from {roomCode}': 'Đã bị mời khỏi phòng {roomCode}',
+  'Seat request turned down': 'Yêu cầu vào chỗ bị từ chối',
+  'You are no longer the Game Master here': 'Bạn không còn là Quản Trò ở phòng này',
+  'No game called {roomCode}': 'Không có phòng nào tên {roomCode}',
+  "That recovery code didn't work": 'Mã khôi phục không hợp lệ',
+  'That room code is taken': 'Mã phòng này đã được dùng',
+  "Can't join {roomCode}": 'Không thể vào phòng {roomCode}',
+  'Back to start': 'Về trang chủ',
+  'Invite Friends': 'Mời bạn bè',
+  'Scan with a phone camera, or share the code.': 'Quét bằng camera điện thoại hoặc chia sẻ mã phòng.',
+  'Close invite': 'Đóng lời mời',
+  'QR code linking to {url}': 'Mã QR dẫn tới {url}',
+  'Room Code': 'Mã phòng',
+  'Copy Link': 'Sao chép liên kết',
+  'Recovery code {code}. Tap to hide.': 'Mã khôi phục {code}. Chạm để ẩn.',
+  'Show recovery code': 'Hiện mã khôi phục',
+  'If this phone dies, open the room link on another phone and enter this code.':
+    'Nếu điện thoại này hết pin, mở liên kết phòng trên máy khác và nhập mã này.',
+  'If this phone dies': 'Nếu điện thoại này hết pin',
+  'Open the room link on another phone and choose "I\'m the Game Master". Note the code somewhere private; during the game it stays under Recovery.':
+    'Mở liên kết phòng trên máy khác và chọn "Tôi là Quản Trò". Ghi lại mã ở nơi kín đáo; trong ván chơi, mã nằm trong mục Khôi phục.',
+};

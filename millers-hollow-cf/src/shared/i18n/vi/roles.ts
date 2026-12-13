@@ -2,4 +2,256 @@ import type { RoleId } from '../../types';
 import type { RoleText } from '../index';
 
 /** Vietnamese role card text. A missing field reads in English. */
-export const VI_ROLES: Partial<Record<RoleId, Partial<RoleText>>> = {};
+export const VI_ROLES: Record<RoleId, RoleText> = {
+  werewolf: {
+    name: 'Ma Sói',
+    teamLabel: 'Phe Ma Sói',
+    timing: 'Mỗi đêm',
+    cardLine: 'Săn mồi cùng bầy sói về đêm. Ẩn mình vào ban ngày.',
+    summary:
+      'Mỗi đêm, thức dậy cùng bầy sói và lặng lẽ chọn một dân làng để ăn thịt. Ban ngày, hãy ẩn mình trong cuộc thảo luận.',
+    winCondition: 'Tiêu diệt toàn bộ dân làng.',
+    tip: 'Khéo léo phối hợp lời khai vào ban ngày—đừng bênh đồng bọn quá lộ liễu.',
+    script: 'Ma Sói, hãy mở mắt, nhận mặt nhau và lặng lẽ chọn nạn nhân đêm nay.',
+  },
+  seer: {
+    name: 'Tiên Tri',
+    teamLabel: 'Phe Dân Làng',
+    timing: 'Mỗi đêm',
+    cardLine: 'Mỗi đêm, soi lá bài thật của một người chơi.',
+    summary: 'Mỗi đêm, chọn một người chơi để soi và biết danh tính thật sự của họ.',
+    winCondition: 'Tiêu diệt toàn bộ Ma Sói.',
+    tip: 'Đừng vội lộ vai ngay Ngày 1—hãy thu thập thông tin 2 đêm trước khi dẫn dắt làng bỏ phiếu.',
+    script: 'Tiên Tri, hãy mở mắt và chỉ vào một người chơi mà bạn muốn soi danh tính thật.',
+  },
+  witch: {
+    name: 'Phù Thủy',
+    teamLabel: 'Phe Dân Làng',
+    timing: 'Mỗi đêm',
+    cardLine: 'Một bình cứu, một bình độc. Mỗi bình dùng một lần.',
+    summary:
+      'Bạn giữ hai bình thuốc chỉ dùng một lần: Bình Cứu để cứu nạn nhân của Ma Sói đêm nay (kể cả chính mình) và Bình Độc để loại bỏ bất kỳ ai. Có thể dùng cả hai trong cùng một đêm.',
+    winCondition: 'Tiêu diệt toàn bộ Ma Sói.',
+    tip: 'Cứu nạn nhân Đêm 1 thường rất lợi, còn giữ Bình Độc tới giữa ván giúp tránh giết nhầm dân làng.',
+    script: 'Phù Thủy, hãy mở mắt. Tôi sẽ chỉ nạn nhân đêm nay. Bạn có muốn dùng Bình Cứu hay Bình Độc không?',
+  },
+  hunter: {
+    name: 'Thợ Săn',
+    teamLabel: 'Phe Dân Làng',
+    timing: 'Khi chết',
+    cardLine: 'Khi bạn chết, kéo theo một người chơi khác.',
+    summary:
+      'Nếu bạn bị loại bất cứ lúc nào—bởi Ma Sói, Bình Độc của Phù Thủy hay bỏ phiếu—bạn lập tức nổ phát súng cuối để kéo theo một người chơi khác.',
+    winCondition: 'Tiêu diệt toàn bộ Ma Sói.',
+    tip: 'Luôn ghi nhớ danh sách nghi phạm khi thảo luận để không lãng phí phát súng trả đũa.',
+    script: 'Thợ Săn đã ngã xuống! Với hơi thở cuối cùng, bạn giương súng kéo theo một người chơi khác.',
+  },
+  cupid: {
+    name: 'Thần Tình Yêu',
+    teamLabel: 'Phe Dân Làng',
+    timing: 'Chỉ Đêm 1',
+    cardLine: 'Đêm đầu tiên, ghép hai người thành Cặp Đôi suốt ván.',
+    summary:
+      'Vào Đêm 1, chọn hai người chơi (có thể gồm chính bạn) để ghép thành Cặp Đôi. Nếu một người chết, người kia lập tức chết theo vì đau khổ. Cặp Đôi gồm Dân Làng và Ma Sói sẽ thành phe thứ ba bí mật.',
+    winCondition: 'Tiêu diệt toàn bộ Ma Sói (hoặc sống sót cùng Cặp Đôi khác phe nếu tự ghép mình).',
+    tip: 'Ghép hai người nói nhiều nhất bàn thường tạo ra những cú lật kèo khó quên giữa ván.',
+    script: 'Thần Tình Yêu, hãy mở mắt và chọn hai người để ghép thành Cặp Đôi.',
+  },
+  defender: {
+    name: 'Bảo Vệ',
+    teamLabel: 'Phe Dân Làng',
+    timing: 'Mỗi đêm',
+    cardLine: 'Mỗi đêm, bảo vệ một người khỏi bầy sói.',
+    summary:
+      'Mỗi đêm, chọn một người chơi để bảo vệ. Nếu Ma Sói tấn công người đó, không ai chết. Bạn có thể tự bảo vệ mình, nhưng không được bảo vệ cùng một người hai đêm liên tiếp. Bảo vệ không chặn được Bình Độc của Phù Thủy.',
+    winCondition: 'Tiêu diệt toàn bộ Ma Sói.',
+    tip: 'Bảo vệ người vừa phát biểu thuyết phục nhất thường giúp cứu Tiên Tri trước khi cả làng nhận ra.',
+    script: 'Bảo Vệ, hãy mở mắt và chỉ vào người bạn muốn bảo vệ đêm nay.',
+  },
+  little_girl: {
+    name: 'Cô Bé',
+    teamLabel: 'Phe Dân Làng',
+    timing: 'Lúc Ma Sói thức',
+    cardLine: 'Hé mắt nhìn khi sói săn mồi. Bị phát hiện là chết.',
+    summary:
+      'Khi Ma Sói thức dậy, bạn có thể lén hé mắt qua kẽ tay. Nếu bị Ma Sói bắt gặp đang nhìn trộm, bạn lập tức chết thay cho nạn nhân bầy sói đã chọn.',
+    winCondition: 'Tiêu diệt toàn bộ Ma Sói.',
+    tip: 'Chờ lúc yên ắng hãy hé mắt, và đừng vội nói toạc ra những gì thấy được khi chưa có vỏ bọc.',
+    script: 'Trong lượt Ma Sói, Cô Bé có thể liều mình nhìn trộm—nếu bị phát hiện, bạn sẽ trở thành nạn nhân.',
+  },
+  thief: {
+    name: 'Kẻ Trộm',
+    teamLabel: 'Trung lập / Dân Làng',
+    timing: 'Chỉ Đêm 1',
+    cardLine: 'Đêm đầu tiên, bạn có thể đổi lấy một lá bài dư.',
+    summary:
+      'Thêm 2 lá bài dư khi chia bài. Vào Đêm 1, xem cả hai lá bài dư và chọn có đổi vai sang một lá hay không. Nếu cả hai lá đều là Ma Sói, bạn bắt buộc phải chọn Ma Sói.',
+    winCondition: 'Theo điều kiện thắng của vai bạn chọn.',
+    tip: 'Dù giữ nguyên lá bài cũ, bạn vẫn biết chắc hai vai KHÔNG có trong ván chơi.',
+    script: 'Kẻ Trộm, hãy mở mắt và xem hai lá bài dư trên bàn. Hãy chọn xem bạn có muốn đổi số phận không.',
+  },
+  elder: {
+    name: 'Già Làng',
+    teamLabel: 'Phe Dân Làng',
+    timing: 'Bị động',
+    cardLine: 'Bầy sói phải cắn bạn hai lần mới giết được.',
+    summary:
+      'Bạn sống sót sau lần tấn công đầu tiên của Ma Sói; chỉ lần thứ hai mới giết được bạn. Nhưng nếu chính dân làng giết bạn bằng bỏ phiếu, phát súng của Thợ Săn hay Bình Độc của Phù Thủy, mọi dân làng mất hết năng lực đặc biệt tới hết ván.',
+    winCondition: 'Tiêu diệt toàn bộ Ma Sói.',
+    tip: 'Sống sót sau một đêm bị cắn là bằng chứng vô tội hiếm ai có được. Hãy tận dụng thật khéo.',
+    script: 'Già Làng ngủ yên suốt đêm.',
+  },
+  scapegoat: {
+    name: 'Vật Tế Thần',
+    teamLabel: 'Phe Dân Làng',
+    timing: 'Khi hòa phiếu',
+    cardLine: 'Khi bỏ phiếu hòa, bạn chịu tội thay.',
+    summary: 'Nếu cuộc bỏ phiếu của làng kết thúc với kết quả hòa, bạn bị treo cổ thay cho những người hòa phiếu.',
+    winCondition: 'Tiêu diệt toàn bộ Ma Sói.',
+    tip: 'Thúc đẩy làng bỏ phiếu rõ ràng theo số đông. Mỗi lần hòa phiếu đều là án tử dành cho bạn.',
+    script: 'Vật Tế Thần ngủ yên suốt đêm.',
+  },
+  village_idiot: {
+    name: 'Thằng Ngốc',
+    teamLabel: 'Phe Dân Làng',
+    timing: 'Khi bị treo cổ',
+    cardLine: 'Bị treo cổ? Bạn được tha nhưng mất quyền bỏ phiếu.',
+    summary:
+      'Lần đầu tiên bị dân làng bỏ phiếu treo cổ, lá bài của bạn được lật ngửa và bạn được tha chết. Bạn tiếp tục chơi và vẫn được phát biểu, nhưng không còn quyền bỏ phiếu. Ma Sói vẫn có thể giết bạn.',
+    winCondition: 'Tiêu diệt toàn bộ Ma Sói.',
+    tip: 'Tỏ ra hơi liều lĩnh để hút phiếu thay cho những vai quan trọng hơn.',
+    script: 'Thằng Ngốc ngủ yên suốt đêm.',
+  },
+  sister: {
+    name: 'Chị Em',
+    teamLabel: 'Phe Dân Làng',
+    timing: 'Đêm 1',
+    cardLine: 'Bạn và chị em của mình biết mặt nhau.',
+    summary:
+      'Hai Chị Em được chia cùng nhau. Đêm đầu tiên, cả hai mở mắt nhận mặt nhau: từ đó mỗi người biết chắc một dân làng có thể tin tưởng.',
+    winCondition: 'Tiêu diệt toàn bộ Ma Sói.',
+    tip: 'Bảo vệ nhau một cách kín đáo. Hai tiếng nói lúc nào cũng đồng lòng sẽ khiến bầy sói chú ý.',
+    script: 'Hai Chị Em, hãy mở mắt và nhận mặt nhau. Hai bạn có thể tin tưởng nhau.',
+  },
+  brother: {
+    name: 'Anh Em',
+    teamLabel: 'Phe Dân Làng',
+    timing: 'Đêm 1',
+    cardLine: 'Bạn và các anh em của mình biết mặt nhau.',
+    summary:
+      'Ba Anh Em được chia cùng nhau. Đêm đầu tiên, cả ba mở mắt nhận mặt nhau để mỗi người biết hai dân làng có thể tin tưởng.',
+    winCondition: 'Tiêu diệt toàn bộ Ma Sói.',
+    tip: 'Ba lá phiếu đồng lòng có thể xoay chuyển cục diện ban ngày. Hãy dùng trước khi bầy sói loại dần các bạn.',
+    script: 'Ba Anh Em, hãy mở mắt và nhận mặt nhau. Các bạn có thể tin tưởng nhau.',
+  },
+  wolf_hound: {
+    name: 'Chó Sói',
+    teamLabel: 'Dân Làng hoặc Bầy Sói',
+    timing: 'Đêm 1',
+    cardLine: 'Đêm đầu tiên, tự chọn phe cho mình.',
+    summary:
+      'Đêm đầu tiên, bạn bí mật chọn: ở lại làm dân làng trung thành, hoặc gia nhập bầy sói để đi săn cùng họ từ đêm sau. Không ai khác biết lựa chọn này.',
+    winCondition: 'Thắng cùng phe bạn đã chọn.',
+    tip: 'Dù chọn phe nào, hãy chơi Ngày 1 theo đúng cùng một cách.',
+    script: 'Chó Sói, hãy mở mắt. Giơ ngón cái lên để theo Ma Sói, hướng xuống để ở lại với dân làng.',
+  },
+  wild_child: {
+    name: 'Đứa Trẻ Hoang',
+    teamLabel: 'Dân Làng, có thể thành Sói',
+    timing: 'Đêm 1',
+    cardLine: 'Chọn một hình mẫu. Người đó chết, bạn hóa sói.',
+    summary:
+      'Đêm đầu tiên, bạn chọn một người chơi khác làm hình mẫu. Khi người đó còn sống, bạn là dân làng. Nếu họ chết, bạn trở thành Ma Sói và đi săn cùng bầy sói từ đó về sau.',
+    winCondition: 'Tiêu diệt toàn bộ Ma Sói, trừ khi bạn đã hóa sói.',
+    tip: 'Giữ cho hình mẫu sống sót, hoặc chọn người mà bạn sẵn lòng thấy họ ngã xuống.',
+    script: 'Đứa Trẻ Hoang, hãy mở mắt và chỉ vào người sẽ là hình mẫu của bạn.',
+  },
+  accursed_wolf_father: {
+    name: 'Sói Cha Bị Nguyền',
+    teamLabel: 'Phe Ma Sói',
+    timing: 'Cùng Ma Sói',
+    cardLine: 'Một lần mỗi ván, biến nạn nhân thành sói.',
+    summary:
+      'Bạn thức dậy và đi săn cùng bầy sói. Một lần mỗi ván, thay vì giết nạn nhân của bầy sói, bạn có thể nguyền họ: họ sống sót nhưng bí mật gia nhập bầy sói và vẫn giữ nguyên năng lực vốn có.',
+    winCondition: 'Tiêu diệt toàn bộ dân làng.',
+    tip: 'Hãy nguyền một người đã được dân làng tin tưởng. Một con sói không ai ngờ tới đáng giá bằng hai.',
+    script: 'Sói Cha Bị Nguyền, hãy giơ tay nếu bạn muốn nguyền nạn nhân thay vì giết.',
+  },
+  big_bad_wolf: {
+    name: 'Sói Trùm',
+    teamLabel: 'Phe Ma Sói',
+    timing: 'Mỗi đêm',
+    cardLine: 'Săn cùng bầy sói, rồi thức một mình giết thêm nạn nhân thứ hai.',
+    summary:
+      'Bạn đi săn cùng bầy sói. Sau đó, chừng nào chưa có thành viên nào của bầy sói chết, bạn thức dậy một mình và ăn thịt thêm một dân làng thứ hai.',
+    winCondition: 'Tiêu diệt toàn bộ dân làng.',
+    tip: 'Mạng thứ hai là lợi thế lớn nhất của bầy sói. Giữ đồng bọn sống để duy trì sức mạnh này.',
+    script: 'Sói Trùm, hãy mở mắt và chọn nạn nhân thứ hai.',
+  },
+  white_werewolf: {
+    name: 'Sói Trắng',
+    teamLabel: 'Độc lập',
+    timing: 'Mỗi đêm, thức riêng cách đêm',
+    cardLine: 'Săn cùng bầy sói. Cách một đêm, phản bội bầy sói.',
+    summary:
+      'Bầy sói tưởng bạn là đồng bọn và bạn đi săn cùng họ. Nhưng cách một đêm, bạn thức dậy một mình và có thể giết một Ma Sói khác. Bạn chỉ thắng khi là người sống sót cuối cùng.',
+    winCondition: 'Trở thành người sống sót duy nhất.',
+    tip: 'Để dân làng loại bớt bầy sói ban ngày, rồi tự tay kết liễu số còn lại vào ban đêm.',
+    script: 'Sói Trắng, hãy mở mắt. Bạn có thể giết một Ma Sói khác, hoặc tha cho họ đêm nay.',
+  },
+  raven: {
+    name: 'Con Quạ',
+    teamLabel: 'Phe Dân Làng',
+    timing: 'Mỗi đêm',
+    cardLine: 'Đánh dấu một nghi phạm: họ mở màn ngày mới với hai phiếu.',
+    summary:
+      'Mỗi đêm, bạn có thể đánh dấu một người chơi. Đến bình minh cả làng sẽ biết ai bị đánh dấu: người đó bắt đầu lượt bỏ phiếu ban ngày với hai phiếu chống sẵn.',
+    winCondition: 'Tiêu diệt toàn bộ Ma Sói.',
+    tip: 'Đánh dấu người bạn nghi nhưng chưa đủ bằng chứng. Hai phiếu khởi đầu đủ tạo hiệu ứng dây chuyền.',
+    script: 'Con Quạ, hãy mở mắt và chỉ vào người sẽ mang sẵn hai phiếu chống vào ngày mai.',
+  },
+  stuttering_judge: {
+    name: 'Thẩm Phán Nói Lắp',
+    teamLabel: 'Phe Dân Làng',
+    timing: 'Đêm 1, rồi một lần ban ngày',
+    cardLine: 'Một lần mỗi ván, triệu tập lượt bỏ phiếu thứ hai.',
+    summary:
+      'Đêm đầu tiên, bạn thống nhất một ám hiệu bí mật với Quản Trò. Một lần mỗi ván, hãy ra ám hiệu đó trong lúc bỏ phiếu: ngay khi kết thúc, dân làng sẽ bỏ phiếu thêm một lần nữa trong cùng ngày.',
+    winCondition: 'Tiêu diệt toàn bộ Ma Sói.',
+    tip: 'Hãy để dành lượt bỏ phiếu thứ hai cho ngày mà lượt đầu vừa làm lộ đồng bọn của sói.',
+    script: 'Thẩm Phán Nói Lắp, hãy mở mắt và chỉ cho tôi ám hiệu bạn sẽ dùng để gọi lượt bỏ phiếu thứ hai.',
+  },
+  angel: {
+    name: 'Thiên Thần',
+    teamLabel: 'Độc lập, rồi Dân Làng',
+    timing: 'Vòng đầu',
+    cardLine: 'Chết ngay vòng đầu là bạn thắng một mình.',
+    summary:
+      'Nếu bạn bị loại trong vòng đầu tiên—Đêm 1 hoặc lượt bỏ phiếu Ngày 1—bạn lập tức thắng một mình. Nếu sống sót qua vòng đầu, bạn trở thành Dân Làng bình thường.',
+    winCondition: 'Bị loại ở vòng đầu; nếu không, thắng cùng dân làng.',
+    tip: 'Hãy tỏ ra đáng nghi ngay từ câu đầu tiên, nhưng đừng quá lộ khiến bầy sói nhìn thấu cái bẫy.',
+    script: 'Thiên Thần ngủ yên suốt đêm.',
+  },
+  piper: {
+    name: 'Người Thổi Sáo',
+    teamLabel: 'Độc lập',
+    timing: 'Mỗi đêm',
+    cardLine: 'Mỗi đêm mê hoặc hai người. Mê hoặc tất cả để thắng.',
+    summary:
+      'Mỗi đêm, bạn mê hoặc hai người chơi. Những người bị mê hoặc sẽ biết mặt nhau, nhưng không biết bạn là ai. Bạn thắng một mình ngay khi mọi người chơi còn sống khác đều bị mê hoặc.',
+    winCondition: 'Mê hoặc toàn bộ người chơi còn sống khác.',
+    tip: 'Những người bị mê hoặc thường tin nhau. Hãy để họ vô tình bảo vệ bạn.',
+    script: 'Người Thổi Sáo, hãy mở mắt và chỉ vào hai người bạn muốn mê hoặc.',
+  },
+  villager: {
+    name: 'Dân Làng',
+    teamLabel: 'Phe Dân Làng',
+    timing: 'Chỉ ban ngày',
+    cardLine: 'Không năng lực. Thắng bằng suy luận và lá phiếu của bạn.',
+    summary:
+      'Không có năng lực ban đêm—vũ khí của bạn là khả năng quan sát sắc bén, theo dõi cách bỏ phiếu và tranh luận thuyết phục vào ban ngày.',
+    winCondition: 'Tiêu diệt toàn bộ Ma Sói.',
+    tip: 'Để ý xem ai hay đánh lạc hướng nghi ngờ hoặc hùa theo bỏ phiếu vào phút chót.',
+    script: 'Dân Làng ngủ yên suốt đêm và dùng trí tuệ của mình khi bình minh lên.',
+  },
+};

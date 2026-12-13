@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { buildQrMatrix } from '../lib/qr';
+import { useT } from '../lib/i18n';
 import { useDialog } from '../hooks/useDialog';
 
 interface ShareModalProps {
@@ -10,6 +11,7 @@ interface ShareModalProps {
 }
 
 export function ShareModal({ open, roomCode, onCopy, onClose }: ShareModalProps) {
+  const { t } = useT();
   const panelRef = useDialog<HTMLDivElement>(open, onClose);
   if (!open) return null;
   const inviteUrl = `${window.location.origin}/room/${roomCode}`;
@@ -31,13 +33,15 @@ export function ShareModal({ open, roomCode, onCopy, onClose }: ShareModalProps)
       >
         <div className="flex items-start justify-between">
           <div>
-            <h2 id="share-title" className="font-serif text-lg font-semibold text-parchment">Invite Friends</h2>
-            <p className="text-xs text-ash mt-0.5">Scan with a phone camera, or share the code.</p>
+            <h2 id="share-title" className="font-serif text-lg font-semibold text-parchment">
+              {t('Invite Friends')}
+            </h2>
+            <p className="text-xs text-ash mt-0.5">{t('Scan with a phone camera, or share the code.')}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close invite"
+            aria-label={t('Close invite')}
             className="w-10 h-10 rounded-lg bg-obsidian border border-hairline flex items-center justify-center text-ash hover:text-parchment"
           >
             <X className="w-4 h-4" />
@@ -50,7 +54,7 @@ export function ShareModal({ open, roomCode, onCopy, onClose }: ShareModalProps)
             className="w-48 h-48"
             shapeRendering="crispEdges"
             role="img"
-            aria-label={`QR code linking to ${inviteUrl}`}
+            aria-label={t('QR code linking to {url}', { url: inviteUrl })}
           >
             {grid.map((row, r) =>
               row.map((filled, c) =>
@@ -62,17 +66,15 @@ export function ShareModal({ open, roomCode, onCopy, onClose }: ShareModalProps)
 
         <div className="pt-4 border-t border-hairline flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <div className="text-xs uppercase tracking-wider text-ash">Room Code</div>
-            <div className="font-mono text-lg font-semibold text-amberlamp tracking-widest">
-              {roomCode}
-            </div>
+            <div className="text-xs uppercase tracking-wider text-ash">{t('Room Code')}</div>
+            <div className="font-mono text-lg font-semibold text-amberlamp tracking-widest">{roomCode}</div>
           </div>
           <button
             type="button"
             onClick={onCopy}
             className="h-11 px-4 rounded-lg bg-amberlamp text-obsidian font-semibold text-xs hover:brightness-110 transition"
           >
-            Copy Link
+            {t('Copy Link')}
           </button>
         </div>
       </div>

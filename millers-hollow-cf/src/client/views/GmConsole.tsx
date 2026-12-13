@@ -21,10 +21,12 @@ import {
   X,
 } from 'lucide-react';
 import { wolvesHaveParity } from '../../shared/engine';
+import type { MsgParam, RoleTextField } from '../../shared/i18n';
 import { isWolf, ROLES } from '../../shared/roles';
 import type { GmAction, NightStep, Player, ProjectedRoomState, RoleId } from '../../shared/types';
 import { GmRecoveryCode } from '../components/GmRecoveryCode';
 import { VoteCounter } from '../components/VoteCounter';
+import { useT } from '../lib/i18n';
 import { canNarrate, narrate, NARRATE_KEY, stopNarration } from '../lib/narrator';
 
 interface GmConsoleProps {
@@ -59,69 +61,86 @@ interface ShownCard {
   cards: Array<{ role: RoleId; caption: string }>;
 }
 
+type TFn = (s: string, p?: Record<string, MsgParam>) => string;
+type RoleFn = (id: RoleId, field?: RoleTextField) => string;
+
 /** Roles that wake as a group are called by the plural. */
-const GROUP_NAME: Partial<Record<RoleId, string>> = { werewolf: 'Werewolves', sister: 'Sisters', brother: 'Brothers' };
+function groupName(id: RoleId, t: TFn): string | null {
+  if (id === 'werewolf') return t('Werewolves');
+  if (id === 'sister') return t('Sisters');
+  if (id === 'brother') return t('Brothers');
+  return null;
+}
 
 /** What the GM sees and reads for a night step. The Lovers' step borrows Cupid's card. */
-function stepInfo(step: NightStep, witchPotions: { healUsed: boolean; poisonUsed: boolean }) {
+function stepInfo(step: NightStep, witchPotions: { healUsed: boolean; poisonUsed: boolean }, t: TFn, role: RoleFn) {
   if (step === 'lovers') {
     return {
-      name: 'The Lovers',
+      name: t('The Lovers'),
       img: ROLES.cupid.img,
-      script:
-        'I will touch the two Lovers on the shoulder. Lovers, open your eyes and look at each other. If one of you dies, the other dies of grief.',
-      closer: 'Lovers, close your eyes.',
+      script: t(
+        'I will touch the two Lovers on the shoulder. Lovers, open your eyes and look at each other. If one of you dies, the other dies of grief.'
+      ),
+      closer: t('Lovers, close your eyes.'),
       note: null as string | null,
     };
   }
   if (step === 'charmed') {
     return {
-      name: 'The Charmed',
+      name: t('The Charmed'),
       img: ROLES.piper.img,
-      script:
-        'I will touch the players the Piper charmed tonight. Everyone who is charmed, open your eyes and recognise one another.',
-      closer: 'Charmed ones, close your eyes.',
+      script: t(
+        'I will touch the players the Piper charmed tonight. Everyone who is charmed, open your eyes and recognise one another.'
+      ),
+      closer: t('Charmed ones, close your eyes.'),
       note: null as string | null,
     };
   }
-  const role = ROLES[step];
+  const roleDef = ROLES[step];
   // The call itself never changes, so the table can't count the Witch's potions by ear; the note is for the GM only.
   let note: string | null = null;
   if (step === 'witch') {
     const { healUsed, poisonUsed } = witchPotions;
-    if (healUsed && poisonUsed) note = 'Both potions are used: pause as if she were choosing.';
-    else if (healUsed) note = 'Only the poison is left.';
-    else if (poisonUsed) note = 'Only the heal is left.';
+    if (healUsed && poisonUsed) note = t('Both potions are used: pause as if she were choosing.');
+    else if (healUsed) note = t('Only the poison is left.');
+    else if (poisonUsed) note = t('Only the heal is left.');
   }
-  const group = GROUP_NAME[step];
-  const closer = group
-    ? `${group}, close your eyes.`
-    : step === 'cupid'
-      ? 'Cupid, close your eyes.'
-      : `${role.name}, close your eyes.`;
-  return { name: group ? `The ${group}` : role.name, img: role.img, script: role.script, closer, note };
+  const group = groupName(step, t);
+  const name =
+    step === 'werewolf'
+      ? t('The Werewolves')
+      : step === 'sister'
+        ? t('The Sisters')
+        : step === 'brother'
+          ? t('The Brothers')
+          : role(step);
+  const closer = t('{name}, close your eyes.', { name: group ?? role(step) });
+  return { name, img: roleDef.img, script: role(step, 'script'), closer, note };
 }
 
 const PACING_KEY = 'mh_pacing';
 const PACE_MS = 8000;
 
-const NIGHT_OPENER = "Night falls on Miller's Hollow. Everyone, close your eyes.";
-const DAWN_OPENER = "The sun rises over Miller's Hollow. Everyone, open your eyes.";
-
 const chip = 'h-10 px-3 rounded-lg text-sm font-medium border transition flex items-center gap-1.5';
 
 /** "Dev is the Seer" / "Ben and Cleo are the Werewolves", so the GM knows whose eyes open. */
-function wakeLine(holders: Player[], roleId: RoleId) {
+function wakeLine(holders: Player[], roleId: RoleId, t: TFn, role: RoleFn) {
   const names = holders.filter((p) => p.alive).map((p) => p.name);
   if (names.length === 0) return null;
-  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-  const role =
-    names.length > 1 && GROUP_NAME[roleId]
-      ? `the ${GROUP_NAME[roleId]}`
-      : roleId === 'cupid'
-        ? 'Cupid'
-        : `the ${ROLES[roleId].name}`;
-  return `${list} ${names.length > 1 ? 'are' : 'is'} ${role}.`;
+  const list =
+    names.length === 1
+      ? names[0]
+      : t('{head} and {last}', { head: names.slice(0, -1).join(', '), last: names[names.length - 1] });
+  const group = groupName(roleId, t);
+  if (names.length > 1 && group) {
+    return t('{names} are the {role}.', { names: list, role: group });
+  }
+  if (roleId === 'cupid') {
+    return t('{name} is {role}.', { name: list, role: role('cupid') });
+  }
+  return names.length > 1
+    ? t('{names} are the {role}.', { names: list, role: role(roleId) })
+    : t('{name} is the {role}.', { name: list, role: role(roleId) });
 }
 
 /** What dawn will announce if the GM confirms now, computed from the night's choices. */
@@ -129,7 +148,9 @@ function previewDawn(
   players: Player[],
   gm: NonNullable<ProjectedRoomState['gmState']>,
   round: number,
-  powersLost: boolean
+  powersLost: boolean,
+  t: TFn,
+  role: RoleFn
 ) {
   const pn = gm.pendingNight;
   const byId = new Map(players.map((p) => [p.id, p]));
@@ -139,52 +160,65 @@ function previewDawn(
     const p = id ? byId.get(id) : undefined;
     if (!p || !p.alive || dead.has(p.id)) return;
     dead.add(p.id);
-    lines.push(`${p.name} (${ROLES[p.role].name}) dies: ${cause}.`);
-    if (p.loverId) kill(p.loverId, `heartbreak over ${p.name}`);
-    if (p.role === 'hunter' && !powersLost) lines.push(`${p.name} then takes a final shot.`);
-    if (p.isCaptain) lines.push(`${p.name} names a new Captain.`);
+    lines.push(t('{name} ({role}) dies: {cause}.', { name: p.name, role: role(p.role), cause }));
+    if (p.loverId) kill(p.loverId, t('heartbreak over {name}', { name: p.name }));
+    if (p.role === 'hunter' && !powersLost) lines.push(t('{name} then takes a final shot.', { name: p.name }));
+    if (p.isCaptain) lines.push(t('{name} names a new Captain.', { name: p.name }));
   };
   const shielded = Boolean(pn.wolfTargetId) && pn.defenderProtectedId === pn.wolfTargetId && !pn.littleGirlCaught;
   if (shielded) {
-    lines.push(`${byId.get(pn.wolfTargetId!)?.name ?? 'The victim'} is protected by the Defender.`);
+    lines.push(
+      t('{name} is protected by the Defender.', { name: byId.get(pn.wolfTargetId!)?.name ?? t('The victim') })
+    );
   } else if (pn.wolfTargetId && pn.infect && !pn.littleGirlCaught) {
-    lines.push(`${byId.get(pn.wolfTargetId)?.name ?? 'The victim'} is infected and secretly joins the pack.`);
+    lines.push(
+      t('{name} is infected and secretly joins the pack.', { name: byId.get(pn.wolfTargetId)?.name ?? t('The victim') })
+    );
   } else if (pn.wolfTargetId && pn.witchHealed) {
-    lines.push(`${byId.get(pn.wolfTargetId)?.name ?? 'The victim'} is saved by the Witch.`);
+    lines.push(t('{name} is saved by the Witch.', { name: byId.get(pn.wolfTargetId)?.name ?? t('The victim') }));
   } else if (
     pn.wolfTargetId &&
     byId.get(pn.wolfTargetId)?.role === 'elder' &&
     !gm.elderWounded &&
     !pn.littleGirlCaught
   ) {
-    lines.push(`${byId.get(pn.wolfTargetId)?.name} (Elder) survives the attack: the first wound is not fatal.`);
+    lines.push(
+      t('{name} ({role}) survives the attack: the first wound is not fatal.', {
+        name: byId.get(pn.wolfTargetId)?.name ?? '',
+        role: role('elder'),
+      })
+    );
   } else if (pn.wolfTargetId) {
-    kill(pn.wolfTargetId, pn.littleGirlCaught ? 'caught peeking at the Werewolves' : 'devoured by the Werewolves');
+    kill(
+      pn.wolfTargetId,
+      pn.littleGirlCaught ? t('caught peeking at the Werewolves') : t('devoured by the Werewolves')
+    );
   }
   for (const [id, cause] of [
-    [pn.bigBadTargetId, 'devoured by the Big Bad Wolf'],
-    [pn.whiteTargetId, 'torn apart by the White Werewolf'],
+    [pn.bigBadTargetId, t('devoured by the Big Bad Wolf')],
+    [pn.whiteTargetId, t('torn apart by the White Werewolf')],
   ] as const) {
     if (!id) continue;
-    if (pn.defenderProtectedId === id) lines.push(`${byId.get(id)?.name ?? 'A victim'} is protected by the Defender.`);
-    else kill(id, cause);
+    if (pn.defenderProtectedId === id) {
+      lines.push(t('{name} is protected by the Defender.', { name: byId.get(id)?.name ?? t('A victim') }));
+    } else kill(id, cause);
   }
-  kill(pn.witchPoisonId, 'poisoned by the Witch');
-  if (lines.length === 0) lines.push('Nobody dies tonight.');
+  kill(pn.witchPoisonId, t('poisoned by the Witch'));
+  if (lines.length === 0) lines.push(t('Nobody dies tonight.'));
 
-  const alive = (role: RoleId) => players.some((p) => p.role === role && p.alive);
+  const alive = (roleId: RoleId) => players.some((p) => p.role === roleId && p.alive);
   const warnings: string[] = [];
   if (round === 1 && gm.nightQueue.includes('cupid') && alive('cupid') && pn.cupidPicked.length < 2) {
-    warnings.push('Cupid has not linked two Lovers.');
+    warnings.push(t('Cupid has not linked two Lovers.'));
   }
   if (gm.nightQueue.includes('seer') && alive('seer') && !pn.seerCheckedId) {
-    warnings.push('The Seer has not inspected anyone.');
+    warnings.push(t('The Seer has not inspected anyone.'));
   }
   if (gm.nightQueue.includes('defender') && alive('defender') && !pn.defenderProtectedId) {
-    warnings.push('The Defender has not protected anyone.');
+    warnings.push(t('The Defender has not protected anyone.'));
   }
   if (players.some((p) => p.alive && isWolf(p)) && !pn.wolfTargetId)
-    warnings.push('The Werewolves have not chosen a victim.');
+    warnings.push(t('The Werewolves have not chosen a victim.'));
   return { lines, warnings };
 }
 
@@ -196,6 +230,9 @@ export function GmConsole({
   onTimerControl,
   seatRequestCount,
 }: GmConsoleProps) {
+  const { t, tm, role, lang } = useT();
+  const nightOpener = t("Night falls on Miller's Hollow. Everyone, close your eyes.");
+  const dawnOpener = t("The sun rises over Miller's Hollow. Everyone, open your eyes.");
   const [pending, setPending] = useState<PendingConfirm | null>(null);
   const [showRecovery, setShowRecovery] = useState(false);
   const [shown, setShown] = useState<ShownCard | null>(null);
@@ -236,18 +273,18 @@ export function GmConsole({
     const q = gm.nightQueue;
     if (key.startsWith('day-')) {
       const last = q[q.length - 1];
-      return [...(withCloser && last ? [stepInfo(last, gm.witchPotions).closer] : []), DAWN_OPENER];
+      return [...(withCloser && last ? [stepInfo(last, gm.witchPotions, t, role).closer] : []), dawnOpener];
     }
     const i = gm.nightStepIndex;
     const step = q[i];
     if (!step) return [];
-    const before = i === 0 ? [NIGHT_OPENER] : withCloser ? [stepInfo(q[i - 1], gm.witchPotions).closer] : [];
-    return [...before, stepInfo(step, gm.witchPotions).script];
+    const before = i === 0 ? [nightOpener] : withCloser ? [stepInfo(q[i - 1], gm.witchPotions, t, role).closer] : [];
+    return [...before, stepInfo(step, gm.witchPotions, t, role).script];
   };
   useEffect(() => {
     if (spokenKey.current === speakKey) return;
     spokenKey.current = speakKey;
-    if (narrating && speakKey) narrate(linesFor(speakKey, true));
+    if (narrating && speakKey) narrate(linesFor(speakKey, true), lang);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [speakKey, narrating]);
   useEffect(() => () => stopNarration(), []);
@@ -276,7 +313,7 @@ export function GmConsole({
     const next = !narrating;
     setNarrating(next);
     localStorage.setItem(NARRATE_KEY, next ? '1' : '0');
-    if (next) narrate(speakKey ? linesFor(speakKey, false) : ['Narration is on.']);
+    if (next) narrate(speakKey ? linesFor(speakKey, false) : [t('Narration is on.')], lang);
     else stopNarration();
   };
 
@@ -299,22 +336,30 @@ export function GmConsole({
 
   const askLynch = (p: Player) =>
     setPending({
-      title: `Lynch ${p.name}?`,
+      title: t('Lynch {name}?', { name: p.name }),
       detail:
         p.role === 'village_idiot' && !p.revealed && !state.powersLost
-          ? `${p.name} is the Village Idiot: the card is revealed, but ${p.name} is spared and loses their vote. Night falls.`
+          ? t(
+              '{name} is the Village Idiot: the card is revealed, but {name} is spared and loses their vote. Night falls.',
+              { name: p.name }
+            )
           : p.role === 'elder' && !state.powersLost
-            ? `${p.name} is the Elder: killing them strips every villager of their powers. The card is revealed to everyone.`
-            : `${p.name}'s card is revealed to everyone. Undo rewinds the game, not what people saw.`,
-      confirmLabel: `Lynch ${p.name}`,
+            ? t(
+                '{name} is the Elder: killing them strips every villager of their powers. The card is revealed to everyone.',
+                { name: p.name }
+              )
+            : t("{name}'s card is revealed to everyone. Undo rewinds the game, not what people saw.", {
+                name: p.name,
+              }),
+      confirmLabel: t('Lynch {name}', { name: p.name }),
       tone: 'crimson',
       action: { type: 'LYNCH_PLAYER', playerId: p.id },
     });
   const askNobodyOut = () =>
     setPending({
-      title: 'End the day with nobody out?',
-      detail: `The vote is a tie. Night ${state.round + 1} begins.`,
-      confirmLabel: `Go to Night ${state.round + 1}`,
+      title: t('End the day with nobody out?'),
+      detail: t('The vote is a tie. Night {round} begins.', { round: state.round + 1 }),
+      confirmLabel: t('Go to Night {round}', { round: state.round + 1 }),
       tone: 'amber',
       action: { type: 'SKIP_VOTE_TO_NIGHT' },
     });
@@ -324,12 +369,12 @@ export function GmConsole({
       onGmAction({ type: 'NEXT_NIGHT_STEP' });
       return;
     }
-    const { lines, warnings } = previewDawn(players, gm, state.round, state.powersLost);
+    const { lines, warnings } = previewDawn(players, gm, state.round, state.powersLost, t, role);
     setPending({
-      title: 'Reveal dawn to everyone?',
+      title: t('Reveal dawn to everyone?'),
       lines,
       warnings,
-      confirmLabel: 'Reveal dawn',
+      confirmLabel: t('Reveal dawn'),
       tone: 'amber',
       action: { type: 'NEXT_NIGHT_STEP' },
     });
@@ -344,9 +389,12 @@ export function GmConsole({
     }
     const waiting = players.filter((p) => !state.peekedIds.includes(p.id)).map((p) => p.name);
     setPending({
-      title: 'Start the night without everyone?',
-      detail: `${waiting.join(', ')} ${waiting.length === 1 ? 'has' : 'have'} not looked at their card yet.`,
-      confirmLabel: 'Start Night 1',
+      title: t('Start the night without everyone?'),
+      detail:
+        waiting.length === 1
+          ? t('{names} has not looked at their card yet.', { names: waiting.join(', ') })
+          : t('{names} have not looked at their card yet.', { names: waiting.join(', ') }),
+      confirmLabel: t('Start Night 1'),
       tone: 'amber',
       action: { type: 'BEGIN_NIGHT' },
     });
@@ -355,29 +403,30 @@ export function GmConsole({
   const phaseBadge =
     state.phase === 'DEAL'
       ? {
-          text: 'Deal',
+          text: t('Deal'),
           cls: 'bg-amberlamp/20 text-amberlamp border-amberlamp/40',
         }
       : state.phase === 'NIGHT'
         ? {
-            text: `Night ${state.round}`,
+            text: t('Night {round}', { round: state.round }),
             cls: 'bg-plum/20 text-plum-ink border-plum/40',
           }
         : state.phase === 'DAWN_RESOLVE'
           ? {
-              text: `${fromVote ? 'Day' : 'Dawn'} ${state.round}`,
+              text: fromVote ? t('Day {round}', { round: state.round }) : t('Dawn {round}', { round: state.round }),
               cls: 'bg-crimson/20 text-crimson-ink border-crimson/40',
             }
           : {
-              text: `Day ${state.round}`,
+              text: t('Day {round}', { round: state.round }),
               cls: 'bg-amberlamp/20 text-amberlamp border-amberlamp/40',
             };
 
   const bottomBarVisible = Boolean(pending) || state.phase === 'NIGHT';
+  const dawnLines = state.dawnMsgs?.length ? state.dawnMsgs.map((m) => tm(m)) : state.dawnSummary;
 
   const deathList = (
     <ul className="space-y-1">
-      {state.dawnSummary.map((line, i) => (
+      {dawnLines.map((line, i) => (
         <li key={i} className="text-sm text-crimson-ink font-medium flex items-center gap-2">
           <Skull aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
           {line}
@@ -399,12 +448,12 @@ export function GmConsole({
               {phaseBadge.text}
             </span>
             <p className="text-sm text-ash tabular-nums">
-              <strong className="text-parchment">{aliveCount}</strong> alive ·{' '}
-              <strong className="text-crimson-ink">{wolvesAlive}</strong> {wolvesAlive === 1 ? 'wolf' : 'wolves'}
+              <strong className="text-parchment">{aliveCount}</strong> {t('alive')} ·{' '}
+              <strong className="text-crimson-ink">{wolvesAlive}</strong> {wolvesAlive === 1 ? t('wolf') : t('wolves')}
               {offlineCount > 0 && (
                 <>
                   {' · '}
-                  <strong className="text-parchment">{offlineCount}</strong> offline
+                  <strong className="text-parchment">{offlineCount}</strong> {t('offline')}
                 </>
               )}
             </p>
@@ -416,7 +465,7 @@ export function GmConsole({
                 <Timer aria-hidden="true" className="w-3.5 h-3.5 text-amberlamp" />
                 <span
                   role="timer"
-                  aria-label="Debate timer"
+                  aria-label={t('Debate timer')}
                   className="font-mono text-sm font-semibold text-parchment tabular-nums ml-1 mr-1"
                 >
                   {formatClock(displaySeconds)}
@@ -426,12 +475,12 @@ export function GmConsole({
                   onClick={() => onTimerControl(state.timer.running ? 'PAUSE' : 'START')}
                   className="h-8 px-2.5 rounded-md hover:bg-slatehover text-sm font-medium text-amberlamp"
                 >
-                  {state.timer.running ? 'Pause' : 'Start'}
+                  {state.timer.running ? t('Pause') : t('Start')}
                 </button>
                 <button
                   type="button"
                   onClick={() => onTimerControl('START', 60)}
-                  aria-label="Restart the timer at one minute"
+                  aria-label={t('Restart the timer at one minute')}
                   className="h-8 px-2 rounded-md hover:bg-slatehover text-sm text-ash hover:text-parchment font-mono"
                 >
                   1:00
@@ -442,7 +491,7 @@ export function GmConsole({
               type="button"
               aria-pressed={pacing}
               onClick={togglePacing}
-              title="Hold every night step for at least 8 seconds"
+              title={t('Hold every night step for at least 8 seconds')}
               className={`h-10 px-3 rounded-lg border text-sm flex items-center gap-1.5 transition ${
                 pacing
                   ? 'bg-amberlamp/15 border-amberlamp/60 text-amberlamp'
@@ -450,7 +499,7 @@ export function GmConsole({
               }`}
             >
               <Timer aria-hidden="true" className="w-3.5 h-3.5" />
-              Even pacing
+              {t('Even pacing')}
             </button>
             {canNarrate() && (
               <button
@@ -468,28 +517,33 @@ export function GmConsole({
                 ) : (
                   <VolumeX aria-hidden="true" className="w-3.5 h-3.5" />
                 )}
-                Narrate
+                {t('Narrate')}
               </button>
             )}
             <button
               type="button"
               disabled={gm.undoDepth === 0}
               onClick={onUndo}
-              aria-label={gm.undoDepth > 0 ? `Undo last action (${gm.undoDepth} available)` : 'Nothing to undo'}
+              aria-label={
+                gm.undoDepth > 0
+                  ? t('Undo last action ({count} available)', { count: gm.undoDepth })
+                  : t('Nothing to undo')
+              }
               className="h-10 px-3 rounded-lg bg-obsidian border border-hairline hover:border-amberlamp/50 disabled:text-ash disabled:hover:border-hairline disabled:cursor-not-allowed text-sm text-parchment flex items-center gap-1.5 transition"
             >
               <Undo2 className="w-3.5 h-3.5" />
-              Undo
+              {t('Undo')}
               {gm.undoDepth > 0 && <span className="font-mono text-ash tabular-nums">{gm.undoDepth}</span>}
             </button>
             <button
               type="button"
               onClick={() =>
                 setPending({
-                  title: 'Restart with new roles?',
-                  detail:
-                    'Everyone gets a new card from the same deck and the game starts again from the deal. This game is lost, and every player sees the reset.',
-                  confirmLabel: 'Deal new cards',
+                  title: t('Restart with new roles?'),
+                  detail: t(
+                    'Everyone gets a new card from the same deck and the game starts again from the deal. This game is lost, and every player sees the reset.'
+                  ),
+                  confirmLabel: t('Deal new cards'),
                   tone: 'crimson',
                   action: { type: 'START_GAME' },
                 })
@@ -497,7 +551,7 @@ export function GmConsole({
               className="h-10 px-3 rounded-lg bg-obsidian border border-hairline hover:border-crimson/60 text-sm text-parchment flex items-center gap-1.5 transition"
             >
               <RotateCcw aria-hidden="true" className="w-3.5 h-3.5" />
-              Restart
+              {t('Restart')}
             </button>
             {gm.recoveryCode && (
               <button
@@ -506,7 +560,7 @@ export function GmConsole({
                 onClick={() => setShowRecovery((v) => !v)}
                 className="h-10 px-3 rounded-lg bg-obsidian border border-hairline hover:border-amberlamp/50 text-sm text-ash hover:text-parchment transition"
               >
-                Recovery
+                {t('Recovery')}
               </button>
             )}
           </div>
@@ -516,8 +570,10 @@ export function GmConsole({
 
       {state.powersLost && state.phase !== 'DEAL' && (
         <p className="bg-slateink border border-hairline rounded-2xl px-4 py-3 text-sm text-ash">
-          <strong className="text-parchment">The village killed its Elder.</strong> Every villager has lost their
-          powers: their roles are no longer called at night and the Hunter no longer shoots.
+          <strong className="text-parchment">{t('The village killed its Elder.')}</strong>{' '}
+          {t(
+            'Every villager has lost their powers: their roles are no longer called at night and the Hunter no longer shoots.'
+          )}
         </p>
       )}
 
@@ -530,19 +586,28 @@ export function GmConsole({
           <div className="min-w-0 space-y-1">
             <h2 id="parity-heading" className="text-sm font-semibold text-parchment flex items-center gap-2">
               <AlertTriangle aria-hidden="true" className="w-4 h-4 text-crimson-ink shrink-0" />
-              {wolvesAlive} {wolvesAlive === 1 ? 'Werewolf' : 'Werewolves'} against {aliveCount - wolvesAlive}{' '}
-              {aliveCount - wolvesAlive === 1 ? 'villager' : 'villagers'}
+              {t('{wolves} against {villagers}', {
+                wolves:
+                  wolvesAlive === 1
+                    ? t('{count} Werewolf', { count: wolvesAlive })
+                    : t('{count} Werewolves', { count: wolvesAlive }),
+                villagers:
+                  aliveCount - wolvesAlive === 1
+                    ? t('{count} villager', { count: aliveCount - wolvesAlive })
+                    : t('{count} villagers', { count: aliveCount - wolvesAlive }),
+              })}
             </h2>
             <p className="text-sm text-ash">
-              House rule: the village can no longer outvote the pack, so many tables end here. The official rules play
-              on until the last villager falls. End now unless a potion, a Hunter's shot or a Captain's double vote can
-              still turn it.
+              {t(
+                "House rule: the village can no longer outvote the pack, so many tables end here. The official rules play on until the last villager falls. End now unless a potion, a Hunter's shot or a Captain's double vote can still turn it."
+              )}
             </p>
             {players.some((p) => p.alive && p.loverId && isWolf(p)) &&
               players.some((p) => p.alive && p.loverId && !isWolf(p)) && (
                 <p className="text-sm text-plum-ink">
-                  A Werewolf and a villager are Lovers and both alive: they win together if they are the last two.
-                  Ending now takes that from them.
+                  {t(
+                    'A Werewolf and a villager are Lovers and both alive: they win together if they are the last two. Ending now takes that from them.'
+                  )}
                 </p>
               )}
           </div>
@@ -550,16 +615,16 @@ export function GmConsole({
             type="button"
             onClick={() =>
               setPending({
-                title: 'End the game: Werewolves win?',
-                detail: 'Every card is revealed and the final story is shown to everyone.',
-                confirmLabel: 'Werewolves win',
+                title: t('End the game: Werewolves win?'),
+                detail: t('Every card is revealed and the final story is shown to everyone.'),
+                confirmLabel: t('Werewolves win'),
                 tone: 'crimson',
                 action: { type: 'DECLARE_WOLF_WIN' },
               })
             }
             className="h-11 px-4 rounded-lg bg-crimson-deep text-parchment text-sm font-semibold hover:brightness-110 transition shrink-0"
           >
-            End game: Werewolves win
+            {t('End game: Werewolves win')}
           </button>
         </section>
       )}
@@ -571,14 +636,15 @@ export function GmConsole({
           className="bg-slateink border border-amberlamp/40 rounded-2xl p-4 sm:p-5 space-y-3"
         >
           <h2 id="deal-heading" className="font-serif text-xl font-semibold text-parchment">
-            Everyone looks at their card
+            {t('Everyone looks at their card')}
           </h2>
           <p className="text-base text-parchment/90 italic leading-relaxed">
-            “Look at your card in secret. Then put your phone face down and close your eyes.”
+            {t('“Look at your card in secret. Then put your phone face down and close your eyes.”')}
           </p>
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <p className="text-sm text-ash tabular-nums" aria-live="polite">
-              <strong className="text-parchment">{peekedCount}</strong> of {players.length} have looked
+              <strong className="text-parchment">{peekedCount}</strong>{' '}
+              {t('of {total} have looked', { total: players.length })}
             </p>
             <button
               type="button"
@@ -590,7 +656,7 @@ export function GmConsole({
               }`}
             >
               <Moon className="w-4 h-4" />
-              {allPeeked ? 'Start Night 1' : 'Start without waiting'}
+              {allPeeked ? t('Start Night 1') : t('Start without waiting')}
             </button>
           </div>
         </section>
@@ -600,7 +666,7 @@ export function GmConsole({
       {state.phase === 'NIGHT' &&
         currentNightRole &&
         (() => {
-          const role = stepInfo(currentNightRole, gm.witchPotions);
+          const info = stepInfo(currentNightRole, gm.witchPotions, t, role);
           const allDead = stepDead;
           const lovers = players.filter((p) => p.loverId !== null);
           const noWolfDealt = !players.some((p) => isWolf(p)) && gm.spareCards.includes('werewolf');
@@ -618,15 +684,17 @@ export function GmConsole({
           const who =
             currentNightRole === 'lovers'
               ? lovers.length === 2
-                ? `${lovers[0].name} and ${lovers[1].name} are the Lovers.`
+                ? t('{a} and {b} are the Lovers.', { a: lovers[0].name, b: lovers[1].name })
                 : null
               : currentNightRole === 'charmed'
                 ? charmedNow.length > 0
-                  ? `Charmed: ${charmedNow.map((p) => p.name).join(', ')}.`
+                  ? t('Charmed: {names}.', { names: charmedNow.map((p) => p.name).join(', ') })
                   : null
                 : wakeLine(
                     players.filter((p) => (currentNightRole === 'werewolf' ? isWolf(p) : p.role === currentNightRole)),
-                    currentNightRole
+                    currentNightRole,
+                    t,
+                    role
                   );
 
           return (
@@ -636,7 +704,7 @@ export function GmConsole({
             >
               <div className="flex items-start gap-4">
                 <img
-                  src={role.img}
+                  src={info.img}
                   alt=""
                   className="w-16 h-21 rounded-lg object-cover border border-hairline shrink-0 hidden sm:block"
                 />
@@ -644,18 +712,21 @@ export function GmConsole({
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-xs font-mono text-amberlamp tabular-nums">
-                        Step {gm.nightStepIndex + 1}/{gm.nightQueue.length}
+                        {t('Step {current}/{total}', {
+                          current: gm.nightStepIndex + 1,
+                          total: gm.nightQueue.length,
+                        })}
                       </span>
                       <h2
                         id="night-step-heading"
                         aria-live="polite"
                         className="font-serif text-lg sm:text-xl font-semibold text-parchment"
                       >
-                        {role.name}
+                        {info.name}
                       </h2>
                       {allDead && (
                         <span className="px-2 py-0.5 rounded bg-crimson/20 border border-crimson/40 text-xs font-mono text-crimson-ink uppercase">
-                          Dead · Bluff call
+                          {t('Dead · Bluff call')}
                         </span>
                       )}
                     </div>
@@ -665,39 +736,41 @@ export function GmConsole({
                       disabled={waitLeft > 0}
                       className="hidden sm:flex h-10 px-4 rounded-lg bg-amberlamp text-obsidian font-semibold text-sm hover:brightness-110 transition items-center gap-1.5 disabled:bg-slatehover disabled:text-ash disabled:hover:brightness-100 tabular-nums"
                     >
-                      {waitLeft > 0 ? `Hold ${waitLeft}s` : isLastStep ? 'Reveal Dawn' : 'Next Role'}
+                      {waitLeft > 0
+                        ? t('Hold {seconds}s', { seconds: waitLeft })
+                        : isLastStep
+                          ? t('Reveal Dawn')
+                          : t('Next Role')}
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
                   {who && <p className="text-sm text-amberlamp mt-1">{who}</p>}
                   {gm.nightStepIndex === 0 && (
-                    <p className="text-base text-parchment/90 italic mt-2 leading-relaxed">
-                      “Night falls on Miller's Hollow. Everyone, close your eyes.”
-                    </p>
+                    <p className="text-base text-parchment/90 italic mt-2 leading-relaxed">“{nightOpener}”</p>
                   )}
-                  <p className="text-base text-parchment/90 italic mt-2 leading-relaxed">“{role.script}”</p>
-                  {role.note && <p className="text-sm text-amberlamp mt-1.5">{role.note}</p>}
+                  <p className="text-base text-parchment/90 italic mt-2 leading-relaxed">“{info.script}”</p>
+                  {info.note && <p className="text-sm text-amberlamp mt-1.5">{info.note}</p>}
                   <div className="flex items-center justify-between gap-2 mt-1.5">
-                    <p className="text-sm text-ash italic">Then: “{role.closer}”</p>
+                    <p className="text-sm text-ash italic">{t('Then: “{closer}”', { closer: info.closer })}</p>
                     {narrating && speakKey && (
                       <button
                         type="button"
-                        onClick={() => narrate(linesFor(speakKey, false))}
+                        onClick={() => narrate(linesFor(speakKey, false), lang)}
                         className="h-9 px-2.5 rounded-lg text-sm text-amberlamp hover:bg-amberlamp/10 flex items-center gap-1.5 shrink-0"
                       >
                         <Volume2 aria-hidden="true" className="w-3.5 h-3.5" />
-                        Read again
+                        {t('Read again')}
                       </button>
                     )}
                   </div>
                   {currentNightRole === 'lovers' && lovers.length < 2 && (
                     <p className="text-sm text-amberlamp mt-1.5">
-                      Cupid did not link two Lovers. Go back with Undo, or read the call and move on.
+                      {t('Cupid did not link two Lovers. Go back with Undo, or read the call and move on.')}
                     </p>
                   )}
                   {allDead && (
                     <p className="text-sm text-ash mt-1.5">
-                      Read the call aloud anyway and pause, so nobody learns this role is gone.
+                      {t('Read the call aloud anyway and pause, so nobody learns this role is gone.')}
                     </p>
                   )}
 
@@ -707,17 +780,17 @@ export function GmConsole({
                         type="button"
                         onClick={() =>
                           setShown({
-                            heading: 'The spare cards',
+                            heading: t('The spare cards'),
                             cards: gm.spareCards.map((c) => ({
                               role: c,
-                              caption: ROLES[c].name,
+                              caption: role(c),
                             })),
                           })
                         }
                         className="h-11 px-3 rounded-lg bg-amberlamp text-obsidian text-sm font-semibold flex items-center gap-1.5"
                       >
                         <Smartphone aria-hidden="true" className="w-4 h-4" />
-                        Show the Thief
+                        {t('Show the Thief')}
                       </button>
                       {gm.spareCards.map((c, idx) => (
                         <button
@@ -727,7 +800,7 @@ export function GmConsole({
                           className="h-11 pl-1.5 pr-3 rounded-lg bg-obsidian border border-amberlamp/40 hover:bg-amberlamp/15 text-sm font-medium text-parchment flex items-center gap-2"
                         >
                           <img src={ROLES[c].img} alt="" className="w-6 h-8 rounded object-cover" />
-                          Take {ROLES[c].name}
+                          {t('Take {role}', { role: role(c) })}
                         </button>
                       ))}
                       {!gm.spareCards.every((c) => c === 'werewolf') && !noWolfDealt && (
@@ -736,12 +809,12 @@ export function GmConsole({
                           onClick={() => onGmAction({ type: 'NEXT_NIGHT_STEP' })}
                           className="h-11 px-3 rounded-lg bg-obsidian border border-hairline hover:border-amberlamp/50 text-sm font-medium text-parchment"
                         >
-                          Keep the Thief card
+                          {t('Keep the Thief card')}
                         </button>
                       )}
                       {noWolfDealt && (
                         <p className="w-full text-sm text-amberlamp">
-                          No Werewolf was dealt, so the Thief must take the Werewolf card.
+                          {t('No Werewolf was dealt, so the Thief must take the Werewolf card.')}
                         </p>
                       )}
                     </div>
@@ -754,19 +827,19 @@ export function GmConsole({
                     >
                       <img src={ROLES[seerTarget.role].img} alt="" className="w-7 h-9 rounded object-cover" />
                       <span>
-                        Show the Seer: <strong className="text-parchment">{seerTarget.name}</strong> is{' '}
+                        {t('Show the Seer:')} <strong className="text-parchment">{seerTarget.name}</strong> {t('is')}{' '}
                         <strong
                           className={`font-serif text-base ${
                             seerTarget.role === 'werewolf' ? 'text-crimson-ink' : 'text-sage-ink'
                           }`}
                         >
                           {seerTarget.role === 'werewolf'
-                            ? 'a Werewolf'
-                            : `the ${ROLES[seerTarget.role].name} (Village)`}
+                            ? t('a Werewolf')
+                            : t('the {role} (Village)', { role: role(seerTarget.role) })}
                         </strong>
                         {seerTarget.wolfSide && (
                           <span className="block text-amberlamp">
-                            Now hunts with the pack. The Seer only sees the card.
+                            {t('Now hunts with the pack. The Seer only sees the card.')}
                           </span>
                         )}
                       </span>
@@ -778,7 +851,7 @@ export function GmConsole({
                             cards: [
                               {
                                 role: seerTarget.role,
-                                caption: ROLES[seerTarget.role].name,
+                                caption: role(seerTarget.role),
                               },
                             ],
                           })
@@ -786,7 +859,7 @@ export function GmConsole({
                         className="ml-auto h-10 px-3 rounded-lg bg-amberlamp text-obsidian text-sm font-semibold flex items-center gap-1.5 shrink-0"
                       >
                         <Smartphone aria-hidden="true" className="w-4 h-4" />
-                        Show the Seer
+                        {t('Show the Seer')}
                       </button>
                     </p>
                   )}
@@ -794,8 +867,8 @@ export function GmConsole({
                   {currentNightRole === 'wolf_hound' && !allDead && hound && (
                     <div className="mt-3 pt-3 border-t border-hairline flex flex-wrap gap-2">
                       {[
-                        { wolf: false, label: 'Stays with the village' },
-                        { wolf: true, label: 'Joins the Werewolves' },
+                        { wolf: false, label: t('Stays with the village') },
+                        { wolf: true, label: t('Joins the Werewolves') },
                       ].map((o) => (
                         <button
                           key={String(o.wolf)}
@@ -820,14 +893,14 @@ export function GmConsole({
                   {(currentNightRole === 'big_bad_wolf' || currentNightRole === 'white_werewolf') && !allDead && (
                     <div className="mt-3 pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-2 text-sm text-ash">
                       <p>
-                        {currentNightRole === 'big_bad_wolf' ? 'Second victim: ' : 'Turns on: '}
+                        {currentNightRole === 'big_bad_wolf' ? t('Second victim:') : t('Turns on:')}{' '}
                         <strong className="text-crimson-ink">
                           {getPlayer(
                             currentNightRole === 'big_bad_wolf'
                               ? (pn.bigBadTargetId ?? null)
                               : (pn.whiteTargetId ?? null)
                           )?.name ??
-                            (currentNightRole === 'big_bad_wolf' ? 'tap Devour on a player below' : 'nobody yet')}
+                            (currentNightRole === 'big_bad_wolf' ? t('tap Devour on a player below') : t('nobody yet'))}
                         </strong>
                       </p>
                       {(currentNightRole === 'big_bad_wolf' ? pn.bigBadTargetId : pn.whiteTargetId) && (
@@ -842,7 +915,7 @@ export function GmConsole({
                           }
                           className="h-10 px-3 rounded-lg text-sm font-medium text-ash hover:text-parchment"
                         >
-                          Nobody tonight
+                          {t('Nobody tonight')}
                         </button>
                       )}
                     </div>
@@ -851,12 +924,12 @@ export function GmConsole({
                   {(currentNightRole === 'raven' || currentNightRole === 'piper') && !allDead && (
                     <div className="mt-3 pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-2 text-sm text-ash">
                       <p>
-                        {currentNightRole === 'raven' ? 'Marked: ' : 'Charmed tonight: '}
+                        {currentNightRole === 'raven' ? t('Marked:') : t('Charmed tonight:')}{' '}
                         <strong className="text-parchment">
                           {currentNightRole === 'raven'
-                            ? (getPlayer(pn.ravenTargetId ?? null)?.name ?? 'tap Mark on a player below, or nobody')
-                            : (pn.piperPicks ?? []).map((id) => getPlayer(id)?.name).join(' and ') ||
-                              'tap Charm on two players below'}
+                            ? (getPlayer(pn.ravenTargetId ?? null)?.name ?? t('tap Mark on a player below, or nobody'))
+                            : (pn.piperPicks ?? []).map((id) => getPlayer(id)?.name).join(` ${t('and')} `) ||
+                              t('tap Charm on two players below')}
                         </strong>
                       </p>
                       {currentNightRole === 'raven' && pn.ravenTargetId && (
@@ -865,7 +938,7 @@ export function GmConsole({
                           onClick={() => onGmAction({ type: 'RAVEN_MARK', playerId: null })}
                           className="h-10 px-3 rounded-lg text-sm font-medium text-ash hover:text-parchment"
                         >
-                          Nobody tonight
+                          {t('Nobody tonight')}
                         </button>
                       )}
                     </div>
@@ -873,22 +946,22 @@ export function GmConsole({
 
                   {currentNightRole === 'wild_child' && !allDead && (
                     <p className="mt-3 pt-3 border-t border-hairline text-sm text-ash">
-                      Role model:{' '}
+                      {t('Role model:')}{' '}
                       <strong className="text-parchment">
-                        {model ? model.name : 'tap Role model on a player below'}
+                        {model ? model.name : t('tap Role model on a player below')}
                       </strong>
                     </p>
                   )}
 
                   {currentNightRole === 'defender' && !allDead && (
                     <p className="mt-3 pt-3 border-t border-hairline text-sm text-ash">
-                      Protected:{' '}
+                      {t('Protected:')}{' '}
                       <strong className={ward ? 'text-sage-ink' : 'text-parchment'}>
-                        {ward ? ward.name : 'tap Protect on a player below'}
+                        {ward ? ward.name : t('tap Protect on a player below')}
                       </strong>
                       {lastWard && lastWard.alive && (
                         <span className="block mt-1">
-                          {lastWard.name} was protected last night and can't be chosen again.
+                          {t("{name} was protected last night and can't be chosen again.", { name: lastWard.name })}
                         </span>
                       )}
                     </p>
@@ -897,9 +970,9 @@ export function GmConsole({
                   {currentNightRole === 'werewolf' && (
                     <div className="mt-3 pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-2 text-sm text-ash">
                       <p>
-                        Victim:{' '}
+                        {t('Victim:')}{' '}
                         <strong className={wolfVictim ? 'text-crimson-ink' : 'text-parchment'}>
-                          {wolfVictim ? wolfVictim.name : 'tap Target on a player below'}
+                          {wolfVictim ? wolfVictim.name : t('tap Target on a player below')}
                         </strong>
                       </p>
                       {lg && (
@@ -914,7 +987,9 @@ export function GmConsole({
                           }`}
                         >
                           {pn.littleGirlCaught && <Check className="w-3.5 h-3.5" />}
-                          {pn.littleGirlCaught ? `Little Girl (${lg.name}) caught` : `Catch Little Girl (${lg.name})`}
+                          {pn.littleGirlCaught
+                            ? t('Little Girl ({name}) caught', { name: lg.name })
+                            : t('Catch Little Girl ({name})', { name: lg.name })}
                         </button>
                       )}
                       {father && !gm.infectUsed && (
@@ -931,8 +1006,11 @@ export function GmConsole({
                         >
                           {pn.infect && <Check className="w-3.5 h-3.5" />}
                           {pn.infect
-                            ? `${father.name} infects ${wolfVictim?.name ?? 'the victim'}`
-                            : `Infect instead (${father.name}, once)`}
+                            ? t('{father} infects {victim}', {
+                                father: father.name,
+                                victim: wolfVictim?.name ?? t('the victim'),
+                              })
+                            : t('Infect instead ({name}, once)', { name: father.name })}
                         </button>
                       )}
                     </div>
@@ -942,14 +1020,14 @@ export function GmConsole({
                     <div className="mt-3 pt-3 border-t border-hairline space-y-2 text-sm text-ash">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p>
-                          Werewolf victim:{' '}
+                          {t('Werewolf victim:')}{' '}
                           <strong className={wolfVictim && !shieldedVictim ? 'text-crimson-ink' : 'text-parchment'}>
                             {!wolfVictim
-                              ? 'none'
+                              ? t('none')
                               : shieldedVictim
-                                ? `none (the Defender saved ${wolfVictim.name})`
+                                ? t('none (the Defender saved {name})', { name: wolfVictim.name })
                                 : pn.infect && !pn.littleGirlCaught
-                                  ? `none (${wolfVictim.name} is infected, not killed)`
+                                  ? t('none ({name} is infected, not killed)', { name: wolfVictim.name })
                                   : wolfVictim.name}
                           </strong>
                         </p>
@@ -966,21 +1044,21 @@ export function GmConsole({
                         >
                           {pn.witchHealed && <Check className="w-3.5 h-3.5" />}
                           {gm.witchPotions.healUsed
-                            ? 'Heal potion used'
+                            ? t('Heal potion used')
                             : pn.witchHealed
-                              ? 'Healing'
-                              : 'Use heal potion'}
+                              ? t('Healing')
+                              : t('Use heal potion')}
                         </button>
                       </div>
                       <div className="flex items-center justify-between gap-2 min-h-10">
                         <p>
-                          Poison:{' '}
+                          {t('Poison:')}{' '}
                           <span className="text-parchment">
                             {gm.witchPotions.poisonUsed
-                              ? 'already used'
+                              ? t('already used')
                               : poisonVictim
-                                ? `on ${poisonVictim.name}`
-                                : 'tap Poison on a player below'}
+                                ? t('on {name}', { name: poisonVictim.name })
+                                : t('tap Poison on a player below')}
                           </span>
                         </p>
                         {pn.witchPoisonId && (
@@ -994,7 +1072,7 @@ export function GmConsole({
                             }
                             className="h-10 px-3 rounded-lg text-sm font-medium text-plum-ink hover:bg-plum/15"
                           >
-                            Clear poison
+                            {t('Clear poison')}
                           </button>
                         )}
                       </div>
@@ -1021,20 +1099,23 @@ export function GmConsole({
                   <Crown aria-hidden="true" className="w-5 h-5 text-amberlamp shrink-0" />
                 )}
                 {isHunter
-                  ? `${actor?.name ?? 'The Hunter'} takes a final shot`
-                  : `${actor?.name ?? 'The Captain'} names a successor`}
+                  ? t('{name} takes a final shot', { name: actor?.name ?? t('The Hunter') })
+                  : t('{name} names a successor', { name: actor?.name ?? t('The Captain') })}
               </h2>
               <p className="text-sm text-ash">
                 {isHunter
-                  ? 'Ask the Hunter who they shoot, then tap Shoot on that player. This must happen before play continues.'
-                  : 'Ask the dying Captain who inherits the badge, then tap Make Captain on that player.'}
-                {fromVote && ' Unless that ends the game, night falls right after.'}
+                  ? t(
+                      'Ask the Hunter who they shoot, then tap Shoot on that player. This must happen before play continues.'
+                    )
+                  : t('Ask the dying Captain who inherits the badge, then tap Make Captain on that player.')}
+                {fromVote && ` ${t('Unless that ends the game, night falls right after.')}`}
               </p>
-              {!fromVote && state.dawnSummary.length > 0 && (
+              {!fromVote && dawnLines.length > 0 && (
                 <div className="pt-2 space-y-1">
                   <h3 className="text-sm font-semibold text-ash">
-                    “The sun rises. Everyone, open your eyes.” Name the dead and turn their cards over. Keep how they
-                    died to yourself.
+                    {t(
+                      '“The sun rises. Everyone, open your eyes.” Name the dead and turn their cards over. Keep how they died to yourself.'
+                    )}
                   </h3>
                   {deathList}
                 </div>
@@ -1051,42 +1132,44 @@ export function GmConsole({
             ) : (
               <Sun aria-hidden="true" className="w-5 h-5 text-amberlamp shrink-0" />
             )}
-            {electing ? `Day ${state.round}: elect a Captain` : `Day ${state.round}: debate and vote`}
+            {electing
+              ? t('Day {round}: elect a Captain', { round: state.round })
+              : t('Day {round}: debate and vote', { round: state.round })}
           </h2>
           <div className="space-y-1.5">
-            <h3 className="text-sm font-semibold text-ash">Last night</h3>
-            {state.dawnSummary.length > 0 && (
+            <h3 className="text-sm font-semibold text-ash">{t('Last night')}</h3>
+            {dawnLines.length > 0 && (
               <p className="text-sm text-ash">
-                Read only the names and their cards. The causes are for you: players see just who died.
+                {t('Read only the names and their cards. The causes are for you: players see just who died.')}
               </p>
             )}
-            {state.dawnSummary.length > 0 ? (
+            {dawnLines.length > 0 ? (
               deathList
             ) : (
-              <p className="text-sm text-sage-ink font-medium">A peaceful night. Nobody died.</p>
+              <p className="text-sm text-sage-ink font-medium">{t('A peaceful night. Nobody died.')}</p>
             )}
           </div>
           {electing ? (
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               <p className="text-sm text-ash">
-                The village elects a Captain, whose vote counts double. Tap Make Captain on the winner.
+                {t('The village elects a Captain, whose vote counts double. Tap Make Captain on the winner.')}
               </p>
               <button
                 type="button"
                 onClick={() => onGmAction({ type: 'SKIP_CAPTAIN' })}
                 className="h-10 px-3 rounded-lg bg-obsidian border border-hairline hover:border-amberlamp/50 text-sm text-parchment"
               >
-                Play without a Captain
+                {t('Play without a Captain')}
               </button>
             </div>
           ) : (
             <div className="space-y-2">
               <p className="text-sm text-ash">
-                Let the village debate, then count the vote below or tap Lynch on the player voted out.
+                {t('Let the village debate, then count the vote below or tap Lynch on the player voted out.')}
               </p>
               {state.ravenMark && (
                 <p className="text-sm text-amberlamp">
-                  “The Raven has marked {state.ravenMark}: two votes against them today.”
+                  {t('“The Raven has marked {name}: two votes against them today.”', { name: state.ravenMark })}
                 </p>
               )}
               {players.some((p) => p.alive && p.role === 'stuttering_judge') && !gm.judgeUsed && !state.powersLost && (
@@ -1101,7 +1184,7 @@ export function GmConsole({
                   }`}
                 >
                   {gm.judgeArmed && <Check className="w-3.5 h-3.5" />}
-                  {gm.judgeArmed ? 'Judge signalled: a second vote follows' : 'The Judge gave their sign'}
+                  {gm.judgeArmed ? t('Judge signalled: a second vote follows') : t('The Judge gave their sign')}
                 </button>
               )}
             </div>
@@ -1117,9 +1200,9 @@ export function GmConsole({
           scapegoat={state.powersLost ? null : (players.find((p) => p.alive && p.role === 'scapegoat') ?? null)}
           onScapegoat={() =>
             setPending({
-              title: 'The Scapegoat takes the blame?',
-              detail: 'The vote is tied, so the Scapegoat is eliminated instead. The card is revealed to everyone.',
-              confirmLabel: 'Eliminate the Scapegoat',
+              title: t('The Scapegoat takes the blame?'),
+              detail: t('The vote is tied, so the Scapegoat is eliminated instead. The card is revealed to everyone.'),
+              confirmLabel: t('Eliminate the Scapegoat'),
               tone: 'crimson',
               action: { type: 'SCAPEGOAT_TIE' },
             })
@@ -1130,9 +1213,9 @@ export function GmConsole({
       )}
 
       {/* Player grid */}
-      <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5" aria-label="Players">
+      <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5" aria-label={t('Players')}>
         {players.map((p) => {
-          const role = ROLES[p.role];
+          const roleDef = ROLES[p.role];
           const isWolfTarget = state.phase === 'NIGHT' && pn.wolfTargetId === p.id;
           const isPoisonTarget = state.phase === 'NIGHT' && pn.witchPoisonId === p.id;
           const isCupidPick = state.phase === 'NIGHT' && pn.cupidPicked.includes(p.id);
@@ -1158,7 +1241,7 @@ export function GmConsole({
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <img
-                  src={role.img}
+                  src={roleDef.img}
                   alt=""
                   className={`w-10 h-13 rounded-md object-cover border border-hairline shrink-0 ${
                     !p.alive ? 'grayscale brightness-50' : ''
@@ -1171,36 +1254,36 @@ export function GmConsole({
                     >
                       {p.name}
                     </span>
-                    {p.isCaptain && <Crown aria-label="Captain" className="w-3.5 h-3.5 text-amberlamp shrink-0" />}
-                    {p.loverId && <Heart aria-label="Lover" className="w-3.5 h-3.5 text-plum-ink shrink-0" />}
+                    {p.isCaptain && <Crown aria-label={t('Captain')} className="w-3.5 h-3.5 text-amberlamp shrink-0" />}
+                    {p.loverId && <Heart aria-label={t('Lover')} className="w-3.5 h-3.5 text-plum-ink shrink-0" />}
                     {p.charmed && p.alive && (
-                      <span className="px-1.5 py-0.5 rounded bg-plum/15 text-plum-ink text-xs">Charmed</span>
+                      <span className="px-1.5 py-0.5 rounded bg-plum/15 text-plum-ink text-xs">{t('Charmed')}</span>
                     )}
                     {p.revealed && p.alive && (
                       <span className="px-1.5 py-0.5 rounded bg-obsidian border border-hairline text-ash text-xs">
-                        Spared · no vote
+                        {t('Spared · no vote')}
                       </span>
                     )}
                     {isWard && currentNightRole !== 'defender' && (
-                      <Shield aria-label="Protected tonight" className="w-3.5 h-3.5 text-sage-ink shrink-0" />
+                      <Shield aria-label={t('Protected tonight')} className="w-3.5 h-3.5 text-sage-ink shrink-0" />
                     )}
                     {wakesNow && (
                       <span className="px-1.5 py-0.5 rounded bg-amberlamp/15 text-amberlamp text-xs font-medium">
-                        Wakes now
+                        {t('Wakes now')}
                       </span>
                     )}
                     {!p.connected && (
                       <span className="flex items-center gap-1 text-xs text-ash shrink-0">
                         <WifiOff aria-hidden="true" className="w-3 h-3" />
-                        offline
+                        {t('offline')}
                       </span>
                     )}
                   </div>
                   <div className={`text-[13px] truncate ${isWolf(p) && p.alive ? 'text-crimson-ink' : 'text-ash'}`}>
-                    {role.name}
-                    {p.wolfSide ? ' · with the pack' : ''}
-                    {gm.wildChildModelId === p.id ? ' · role model' : ''}
-                    {!p.alive ? ' · dead' : ''}
+                    {role(p.role)}
+                    {p.wolfSide ? ` · ${t('with the pack')}` : ''}
+                    {gm.wildChildModelId === p.id ? ` · ${t('role model')}` : ''}
+                    {!p.alive ? ` · ${t('dead')}` : ''}
                   </div>
                 </div>
               </div>
@@ -1210,7 +1293,7 @@ export function GmConsole({
                   {state.phase === 'DEAL' && (
                     <span className={`text-sm flex items-center gap-1 ${looked ? 'text-sage-ink' : 'text-ash'}`}>
                       {looked && <Check aria-hidden="true" className="w-3.5 h-3.5" />}
-                      {looked ? 'Looked' : 'Not yet'}
+                      {looked ? t('Looked') : t('Not yet')}
                     </span>
                   )}
                   {canAct && currentNightRole === 'cupid' && (
@@ -1225,7 +1308,7 @@ export function GmConsole({
                       }`}
                     >
                       <Heart className="w-3.5 h-3.5" />
-                      {isCupidPick ? 'Linked' : 'Link'}
+                      {isCupidPick ? t('Linked') : t('Link')}
                     </button>
                   )}
                   {canAct && currentNightRole === 'seer' && p.role !== 'seer' && (
@@ -1240,7 +1323,7 @@ export function GmConsole({
                       }`}
                     >
                       {isInspected && <Check className="w-3.5 h-3.5" />}
-                      {isInspected ? 'Inspected' : 'Inspect'}
+                      {isInspected ? t('Inspected') : t('Inspect')}
                     </button>
                   )}
                   {canAct && currentNightRole === 'defender' && (
@@ -1256,7 +1339,7 @@ export function GmConsole({
                       }`}
                     >
                       {isWard ? <Check className="w-3.5 h-3.5" /> : <Shield className="w-3.5 h-3.5" />}
-                      {p.id === gm.lastProtectedId ? 'Last night' : isWard ? 'Protected' : 'Protect'}
+                      {p.id === gm.lastProtectedId ? t('Last night') : isWard ? t('Protected') : t('Protect')}
                     </button>
                   )}
                   {canAct && currentNightRole === 'wild_child' && p.role !== 'wild_child' && (
@@ -1271,7 +1354,7 @@ export function GmConsole({
                       }`}
                     >
                       {gm.wildChildModelId === p.id && <Check className="w-3.5 h-3.5" />}
-                      Role model
+                      {t('Role model')}
                     </button>
                   )}
                   {canAct && currentNightRole === 'big_bad_wolf' && !isWolf(p) && p.id !== pn.wolfTargetId && (
@@ -1286,7 +1369,7 @@ export function GmConsole({
                       }`}
                     >
                       {pn.bigBadTargetId === p.id && <Check className="w-3.5 h-3.5" />}
-                      Devour
+                      {t('Devour')}
                     </button>
                   )}
                   {canAct && currentNightRole === 'white_werewolf' && isWolf(p) && p.role !== 'white_werewolf' && (
@@ -1301,7 +1384,7 @@ export function GmConsole({
                       }`}
                     >
                       {pn.whiteTargetId === p.id && <Check className="w-3.5 h-3.5" />}
-                      Kill
+                      {t('Kill')}
                     </button>
                   )}
                   {canAct && currentNightRole === 'raven' && (
@@ -1316,7 +1399,7 @@ export function GmConsole({
                       }`}
                     >
                       {pn.ravenTargetId === p.id && <Check className="w-3.5 h-3.5" />}
-                      Mark
+                      {t('Mark')}
                     </button>
                   )}
                   {canAct && currentNightRole === 'piper' && p.role !== 'piper' && !p.charmed && (
@@ -1331,7 +1414,7 @@ export function GmConsole({
                       }`}
                     >
                       {(pn.piperPicks ?? []).includes(p.id) && <Check className="w-3.5 h-3.5" />}
-                      Charm
+                      {t('Charm')}
                     </button>
                   )}
                   {canAct && currentNightRole === 'werewolf' && !isWolf(p) && (
@@ -1346,7 +1429,7 @@ export function GmConsole({
                       }`}
                     >
                       {isWolfTarget && <Check className="w-3.5 h-3.5" />}
-                      Target
+                      {t('Target')}
                     </button>
                   )}
                   {canAct && currentNightRole === 'witch' && !gm.witchPotions.poisonUsed && (
@@ -1366,7 +1449,7 @@ export function GmConsole({
                       }`}
                     >
                       {isPoisonTarget && <Check className="w-3.5 h-3.5" />}
-                      Poison
+                      {t('Poison')}
                     </button>
                   )}
                   {state.phase === 'DAWN_RESOLVE' && gm.pendingResolutions[0] && (
@@ -1376,9 +1459,9 @@ export function GmConsole({
                         setPending(
                           gm.pendingResolutions[0].type === 'HUNTER_SHOT'
                             ? {
-                                title: `Shoot ${p.name}?`,
-                                detail: `${p.name}'s card is revealed to everyone.`,
-                                confirmLabel: `Shoot ${p.name}`,
+                                title: t('Shoot {name}?', { name: p.name }),
+                                detail: t("{name}'s card is revealed to everyone.", { name: p.name }),
+                                confirmLabel: t('Shoot {name}', { name: p.name }),
                                 tone: 'crimson',
                                 action: {
                                   type: 'RESOLVE_CHAIN',
@@ -1386,8 +1469,8 @@ export function GmConsole({
                                 },
                               }
                             : {
-                                title: `Make ${p.name} Captain?`,
-                                confirmLabel: `Make ${p.name} Captain`,
+                                title: t('Make {name} Captain?', { name: p.name }),
+                                confirmLabel: t('Make {name} Captain', { name: p.name }),
                                 tone: 'amber',
                                 action: {
                                   type: 'RESOLVE_CHAIN',
@@ -1398,7 +1481,7 @@ export function GmConsole({
                       }
                       className={`${chip} bg-obsidian border-crimson/50 text-crimson-ink hover:bg-crimson/10`}
                     >
-                      {gm.pendingResolutions[0].type === 'HUNTER_SHOT' ? 'Shoot' : 'Make Captain'}
+                      {gm.pendingResolutions[0].type === 'HUNTER_SHOT' ? t('Shoot') : t('Make Captain')}
                     </button>
                   )}
                   {state.phase === 'DAY_DEBATE' && electing && (
@@ -1408,7 +1491,7 @@ export function GmConsole({
                       className={`${chip} bg-obsidian border-amberlamp/40 hover:bg-amberlamp/15 text-amberlamp`}
                     >
                       <Crown className="w-3.5 h-3.5" />
-                      Make Captain
+                      {t('Make Captain')}
                     </button>
                   )}
                   {state.phase === 'DAY_DEBATE' && !electing && (
@@ -1417,7 +1500,7 @@ export function GmConsole({
                       onClick={() => askLynch(p)}
                       className={`${chip} bg-obsidian border-crimson/40 hover:bg-crimson/10 text-crimson-ink`}
                     >
-                      Lynch
+                      {t('Lynch')}
                     </button>
                   )}
                 </div>
@@ -1435,7 +1518,7 @@ export function GmConsole({
             className="h-11 px-4 rounded-lg text-sm font-medium text-ash hover:text-parchment flex items-center gap-1.5"
           >
             <Moon className="w-4 h-4 text-amberlamp" />
-            Tie vote: nobody is out
+            {t('Tie vote: nobody is out')}
           </button>
         </div>
       )}
@@ -1446,7 +1529,7 @@ export function GmConsole({
           <div
             role="dialog"
             aria-modal="true"
-            aria-label={`Showing ${shown.heading}`}
+            aria-label={t('Showing {heading}', { heading: shown.heading })}
             className="fixed inset-0 z-50 bg-black flex flex-col items-center justify-center gap-6 p-6"
             onClick={() => setShown(null)}
           >
@@ -1474,7 +1557,7 @@ export function GmConsole({
               className="h-12 px-6 rounded-xl bg-slateink border border-hairline text-sm font-medium text-parchment flex items-center gap-2"
             >
               <X aria-hidden="true" className="w-4 h-4" />
-              Done
+              {t('Done')}
             </button>
           </div>,
           document.body
@@ -1519,7 +1602,7 @@ export function GmConsole({
                     onClick={() => setPending(null)}
                     className="h-12 px-5 rounded-xl bg-slateink border border-hairline text-sm font-medium text-parchment"
                   >
-                    Cancel
+                    {t('Cancel')}
                   </button>
                   <button
                     type="button"
@@ -1542,7 +1625,7 @@ export function GmConsole({
                         {gm.nightStepIndex + 1}/{gm.nightQueue.length}
                       </span>{' '}
                       <span className="text-parchment font-medium">
-                        {stepInfo(currentNightRole, gm.witchPotions).name}
+                        {stepInfo(currentNightRole, gm.witchPotions, t, role).name}
                       </span>
                     </p>
                     {seatRequestCount > 0 && (
@@ -1552,7 +1635,7 @@ export function GmConsole({
                         className="h-9 px-2.5 rounded-lg bg-amberlamp/15 border border-amberlamp/50 text-amberlamp text-sm font-medium flex items-center gap-1.5 shrink-0"
                       >
                         <Smartphone aria-hidden="true" className="w-3.5 h-3.5" />
-                        {seatRequestCount} waiting
+                        {t('{count} waiting', { count: seatRequestCount })}
                       </button>
                     )}
                   </div>
@@ -1562,7 +1645,11 @@ export function GmConsole({
                     disabled={waitLeft > 0}
                     className="h-12 px-5 rounded-xl bg-amberlamp text-obsidian font-semibold text-sm flex items-center gap-1.5 shrink-0 disabled:bg-slatehover disabled:text-ash tabular-nums"
                   >
-                    {waitLeft > 0 ? `Hold ${waitLeft}s` : isLastStep ? 'Reveal Dawn' : 'Next Role'}
+                    {waitLeft > 0
+                      ? t('Hold {seconds}s', { seconds: waitLeft })
+                      : isLastStep
+                        ? t('Reveal Dawn')
+                        : t('Next Role')}
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>

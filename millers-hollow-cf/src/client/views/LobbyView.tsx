@@ -1,14 +1,8 @@
 import { useState } from 'react';
 import { Check, Info, Minus, Plus, QrCode, Shuffle, X } from 'lucide-react';
-import {
-  computeDeckAndBalance,
-  DECK_TOGGLE_LABEL,
-  DECK_TOGGLE_ROLE,
-  recommendedWolves,
-  ROLES,
-  type DeckToggle,
-} from '../../shared/roles';
+import { computeDeckAndBalance, DECK_TOGGLE_ROLE, recommendedWolves, ROLES, type DeckToggle } from '../../shared/roles';
 import type { DeckConfig, GmAction, ProjectedRoomState, RoleId } from '../../shared/types';
+import { useT } from '../lib/i18n';
 import { deckForPreset, matchingPreset, PRESETS } from '../lib/presets';
 
 interface LobbyViewProps {
@@ -50,7 +44,43 @@ const MIN_WOLVES = 1;
 const MAX_WOLVES = 6;
 
 export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: LobbyViewProps) {
+  const { t, role } = useT();
   const isHost = state.isHostView;
+
+  const toggleLabel = (id: DeckToggle): string => {
+    if (id === 'two_sisters') return t('Two Sisters');
+    if (id === 'three_brothers') return t('Three Brothers');
+    return role(DECK_TOGGLE_ROLE[id]);
+  };
+
+  const presetText = (id: string): { label: string; description: string } => {
+    switch (id) {
+      case 'first':
+        return {
+          label: t('First game'),
+          description: t('Seer and Witch only. The easiest table to run and to learn.'),
+        };
+      case 'classic':
+        return {
+          label: t('Classic'),
+          description: t('The base box: Seer, Witch, Hunter, Cupid and the Little Girl.'),
+        };
+      case 'allies':
+        return {
+          label: t('Village allies'),
+          description: t('A stronger village: Defender, Elder, the Sisters and the Scapegoat join the classics.'),
+        };
+      case 'wild':
+        return {
+          label: t('Wild night'),
+          description: t('Loyalties shift: Wild Child, Wolf-Hound, Raven, Big Bad Wolf and the Piper.'),
+        };
+      default: {
+        const p = PRESETS.find((x) => x.id === id);
+        return { label: p?.label ?? id, description: p?.description ?? '' };
+      }
+    }
+  };
   const players = isHost ? (state.gmState?.players ?? []).filter((p) => !p.isHost) : (state.playerView?.roster ?? []);
   const removed = !isHost && state.playerView && !state.playerView.me;
   const myId = state.playerView?.me?.id ?? null;
@@ -66,15 +96,28 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
   // Why the deal is blocked, in the GM's terms, so a disabled button never stands unexplained.
   const blocker =
     players.length < MIN_PLAYERS
-      ? `Need at least ${MIN_PLAYERS} players to deal (${players.length} joined).`
+      ? t('Need at least {min} players to deal ({count} joined).', { min: MIN_PLAYERS, count: players.length })
       : deck.overCapacity
-        ? `${specialCount} role cards for ${deck.targetTotal} seats. Remove ${excess} role${
-            excess === 1 ? '' : 's'
-          } or wait for more players.`
+        ? excess === 1
+          ? t('{cards} role cards for {seats} seats. Remove 1 role or wait for more players.', {
+              cards: specialCount,
+              seats: deck.targetTotal,
+            })
+          : t('{cards} role cards for {seats} seats. Remove {excess} roles or wait for more players.', {
+              cards: specialCount,
+              seats: deck.targetTotal,
+              excess,
+            })
         : null;
 
   // Before the table fills, the deck isn't wrong yet; it is waiting for players.
-  const meterLabel = tooFew ? 'Waiting for players' : deck.overCapacity ? 'Too many roles' : deck.label;
+  const balanceLabel =
+    deck.label === 'Wolf-Favored'
+      ? t('Wolf-Favored')
+      : deck.label === 'Village-Favored'
+        ? t('Village-Favored')
+        : t('Balanced');
+  const meterLabel = tooFew ? t('Waiting for players') : deck.overCapacity ? t('Too many roles') : balanceLabel;
   const meterTone = tooFew
     ? 'text-ash'
     : deck.overCapacity || deck.tone === 'crimson'
@@ -94,11 +137,16 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
   const activePreset = matchingPreset(state.deckConfig, players.length);
   const presetNote = (() => {
     const preset = PRESETS.find((p) => p.id === activePreset);
-    if (!preset) return 'Pick a starting deck sized to your table, then adjust it below.';
+    if (!preset) return t('Pick a starting deck sized to your table, then adjust it below.');
+    const { description } = presetText(preset.id);
     const left = preset.roles.filter((r) => !state.deckConfig[r]);
-    if (left.length === 0) return preset.description;
-    const names = left.map((r) => DECK_TOGGLE_LABEL[r] ?? ROLES[DECK_TOGGLE_ROLE[r]].name).join(', ');
-    return `${preset.description} Left out at ${players.length} players: ${names}.`;
+    if (left.length === 0) return description;
+    const names = left.map((r) => toggleLabel(r)).join(', ');
+    return t('{description} Left out at {count} players: {names}.', {
+      description,
+      count: players.length,
+      names,
+    });
   })();
 
   const updateDeck = (patch: Partial<DeckConfig>) => {
@@ -109,7 +157,7 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
     <div className="space-y-5">
       {removed && (
         <div role="alert" className="bg-slateink border border-crimson/50 rounded-2xl p-4 text-sm text-parchment">
-          The Game Master removed you from this room. Ask them for a fresh invite to rejoin.
+          {t('The Game Master removed you from this room. Ask them for a fresh invite to rejoin.')}
         </div>
       )}
 
@@ -121,7 +169,9 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
         >
           <div className="flex items-center justify-between gap-2">
             <h2 id="roster-heading" className="font-serif text-xl font-semibold text-parchment">
-              {players.length} {players.length === 1 ? 'Player' : 'Players'} Joined
+              {players.length === 1
+                ? t('{count} Player Joined', { count: players.length })
+                : t('{count} Players Joined', { count: players.length })}
             </h2>
             <button
               type="button"
@@ -129,13 +179,14 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
               className="h-10 px-3 rounded-lg bg-obsidian border border-amberlamp/40 hover:bg-amberlamp/10 text-amberlamp text-xs font-medium flex items-center gap-1.5 transition shrink-0"
             >
               <QrCode className="w-4 h-4" />
-              Invite
+              {t('Invite')}
             </button>
           </div>
 
           {players.length === 0 ? (
             <p className="py-6 text-center text-sm text-ash">
-              Waiting for friends to join room <strong className="font-mono text-amberlamp">{state.roomCode}</strong>…
+              {t('Waiting for friends to join room')}{' '}
+              <strong className="font-mono text-amberlamp">{state.roomCode}</strong>…
             </p>
           ) : (
             <ul className="grid grid-cols-2 gap-1.5 max-h-80 overflow-y-auto">
@@ -152,10 +203,10 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
                     <span className={`text-sm truncate ${p.connected ? 'text-parchment' : 'text-ash'}`}>{p.name}</span>
                     {p.id === myId && (
                       <span className="px-1.5 py-0.5 rounded bg-amberlamp/15 text-amberlamp text-xs font-medium shrink-0">
-                        You
+                        {t('You')}
                       </span>
                     )}
-                    {!p.connected && <span className="text-xs text-ash shrink-0">offline</span>}
+                    {!p.connected && <span className="text-xs text-ash shrink-0">{t('offline')}</span>}
                   </div>
                   {isHost &&
                     (confirmKick === p.id ? (
@@ -169,13 +220,13 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
                         autoFocus
                         className="h-10 px-2.5 rounded-md bg-crimson-deep text-parchment text-sm font-medium shrink-0"
                       >
-                        Remove
+                        {t('Remove')}
                       </button>
                     ) : (
                       <button
                         type="button"
                         onClick={() => setConfirmKick(p.id)}
-                        aria-label={`Remove ${p.name}`}
+                        aria-label={t('Remove {name}', { name: p.name })}
                         className="w-10 h-10 rounded-md flex items-center justify-center text-ash hover:text-crimson-ink hover:bg-slateink transition shrink-0"
                       >
                         <X className="w-4 h-4" />
@@ -194,7 +245,7 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
         >
           <div className="flex items-start justify-between gap-3">
             <h2 id="deck-heading" className="font-serif text-xl font-semibold text-parchment">
-              {isHost ? 'Choose the Roles' : 'Roles in This Game'}
+              {isHost ? t('Choose the Roles') : t('Roles in This Game')}
             </h2>
             <div className={`text-sm font-semibold shrink-0 ${meterTone}`}>{meterLabel}</div>
           </div>
@@ -202,12 +253,12 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
           {/* Balance Gauge */}
           <div className="space-y-1.5">
             <div className="flex justify-between text-xs font-medium">
-              <span className="text-crimson-ink">Favors Werewolves</span>
-              <span className="text-sage-ink">Favors Village</span>
+              <span className="text-crimson-ink">{t('Favors Werewolves')}</span>
+              <span className="text-sage-ink">{t('Favors Village')}</span>
             </div>
             <div
               role="meter"
-              aria-label="Deck balance"
+              aria-label={t('Deck balance')}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={pct}
@@ -224,24 +275,29 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
 
           {isHost && (
             <div className="space-y-2">
-              <h3 className="text-sm font-semibold text-ash">Quick start</h3>
+              <h3 className="text-sm font-semibold text-ash">{t('Quick start')}</h3>
               <div className="flex flex-wrap gap-2">
-                {PRESETS.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    aria-pressed={activePreset === p.id}
-                    title={p.description}
-                    onClick={() => onGmAction({ type: 'CONFIGURE_DECK', deckConfig: deckForPreset(p, players.length) })}
-                    className={`h-10 px-3 rounded-lg border text-sm font-medium transition ${
-                      activePreset === p.id
-                        ? 'bg-amberlamp text-obsidian border-amberlamp'
-                        : 'bg-obsidian border-hairline text-parchment hover:border-amberlamp/50'
-                    }`}
-                  >
-                    {p.label}
-                  </button>
-                ))}
+                {PRESETS.map((p) => {
+                  const pt = presetText(p.id);
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      aria-pressed={activePreset === p.id}
+                      title={pt.description}
+                      onClick={() =>
+                        onGmAction({ type: 'CONFIGURE_DECK', deckConfig: deckForPreset(p, players.length) })
+                      }
+                      className={`h-10 px-3 rounded-lg border text-sm font-medium transition ${
+                        activePreset === p.id
+                          ? 'bg-amberlamp text-obsidian border-amberlamp'
+                          : 'bg-obsidian border-hairline text-parchment hover:border-amberlamp/50'
+                      }`}
+                    >
+                      {pt.label}
+                    </button>
+                  );
+                })}
               </div>
               <p className="text-sm text-ash">{presetNote}</p>
             </div>
@@ -257,17 +313,17 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
               />
               <div className="min-w-0">
                 <div className="flex items-center gap-1">
-                  <span className="font-serif font-semibold text-parchment">Werewolves</span>
+                  <span className="font-serif font-semibold text-parchment">{t('Werewolves')}</span>
                   <button
                     type="button"
                     onClick={() => onInspectRole('werewolf')}
                     className="w-9 h-9 rounded-md flex items-center justify-center text-ash hover:text-amberlamp hover:bg-slateink"
-                    aria-label="Explain Werewolf"
+                    aria-label={t('Explain {role}', { role: role('werewolf') })}
                   >
                     <Info className="w-4 h-4" />
                   </button>
                 </div>
-                <p className="text-xs text-ash">Hunt together each night</p>
+                <p className="text-xs text-ash">{t('Hunt together each night')}</p>
               </div>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
@@ -276,7 +332,7 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
                   type="button"
                   disabled={state.deckConfig.werewolf <= MIN_WOLVES}
                   onClick={() => updateDeck({ werewolf: Math.max(MIN_WOLVES, state.deckConfig.werewolf - 1) })}
-                  aria-label="One fewer Werewolf"
+                  aria-label={t('One fewer Werewolf')}
                   className="w-10 h-10 rounded-lg bg-slateink border border-hairline hover:border-crimson text-parchment flex items-center justify-center disabled:text-ash disabled:hover:border-hairline disabled:cursor-not-allowed"
                 >
                   <Minus className="w-4 h-4" />
@@ -290,7 +346,7 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
                   type="button"
                   disabled={state.deckConfig.werewolf >= MAX_WOLVES}
                   onClick={() => updateDeck({ werewolf: Math.min(MAX_WOLVES, state.deckConfig.werewolf + 1) })}
-                  aria-label="One more Werewolf"
+                  aria-label={t('One more Werewolf')}
                   className="w-10 h-10 rounded-lg bg-slateink border border-hairline hover:border-crimson text-parchment flex items-center justify-center disabled:text-ash disabled:hover:border-hairline disabled:cursor-not-allowed"
                 >
                   <Plus className="w-4 h-4" />
@@ -302,11 +358,20 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
           {!tooFew && (wolves !== suggestedWolves || startsLevel) && (
             <div className="-mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
               <p className={startsLevel ? 'text-crimson-ink' : 'text-ash'}>
-                {startsLevel
-                  ? `${wolves} Werewolves against ${players.length - wolves} villagers: the pack starts level with the village. `
-                  : ''}
-                Suggested for {players.length} players: {suggestedWolves}{' '}
-                {suggestedWolves === 1 ? 'Werewolf' : 'Werewolves'}.
+                {startsLevel && (
+                  <>
+                    {t('{wolves} Werewolves against {villagers} villagers: the pack starts level with the village.', {
+                      wolves,
+                      villagers: players.length - wolves,
+                    })}{' '}
+                  </>
+                )}
+                {suggestedWolves === 1
+                  ? t('Suggested for {count} players: 1 Werewolf.', { count: players.length })
+                  : t('Suggested for {count} players: {wolves} Werewolves.', {
+                      count: players.length,
+                      wolves: suggestedWolves,
+                    })}
               </p>
               {isHost && wolves !== suggestedWolves && (
                 <button
@@ -314,7 +379,7 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
                   onClick={() => updateDeck({ werewolf: suggestedWolves })}
                   className="h-10 px-3 rounded-lg bg-obsidian border border-hairline hover:border-amberlamp/50 text-sm text-parchment shrink-0"
                 >
-                  Use {suggestedWolves}
+                  {t('Use {count}', { count: suggestedWolves })}
                 </button>
               )}
             </div>
@@ -324,7 +389,8 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
           <ul className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-4 divide-y divide-hairline sm:divide-y-0">
             {(showMore ? SPECIAL_ROLES : SPECIAL_ROLES.slice(0, BASE_ROLES)).map((roleId) => {
               const r = ROLES[DECK_TOGGLE_ROLE[roleId]];
-              const label = DECK_TOGGLE_LABEL[roleId] ?? r.name;
+              const label = toggleLabel(roleId);
+              const timing = role(r.id, 'timing');
               const active = Boolean(state.deckConfig[roleId]);
               return (
                 <li key={roleId} className="flex items-center gap-1 py-1.5">
@@ -332,7 +398,7 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
                     type="button"
                     disabled={!isHost}
                     aria-pressed={active}
-                    aria-label={`${label}, ${r.timing}`}
+                    aria-label={`${label}, ${timing}`}
                     onClick={() => updateDeck({ [roleId]: !active })}
                     className="flex items-center gap-2.5 text-left flex-1 min-w-0 p-1 rounded-lg disabled:cursor-default enabled:hover:bg-obsidian transition"
                   >
@@ -347,7 +413,7 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
                       <span className={`block text-sm font-medium truncate ${active ? 'text-parchment' : 'text-ash'}`}>
                         {label}
                       </span>
-                      <span className="block text-xs text-ash truncate">{r.timing}</span>
+                      <span className="block text-xs text-ash truncate">{timing}</span>
                     </span>
                     {isHost ? (
                       <span
@@ -360,14 +426,14 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
                       </span>
                     ) : (
                       <span className={`text-xs shrink-0 ${active ? 'text-amberlamp' : 'text-ash'}`}>
-                        {active ? 'In play' : 'Off'}
+                        {active ? t('In play') : t('Off')}
                       </span>
                     )}
                   </button>
                   <button
                     type="button"
                     onClick={() => onInspectRole(r.id)}
-                    aria-label={`Explain ${label}`}
+                    aria-label={t('Explain {role}', { role: label })}
                     className="w-10 h-10 rounded-lg hover:bg-slateink flex items-center justify-center text-ash hover:text-amberlamp shrink-0"
                   >
                     <Info className="w-4 h-4" />
@@ -383,19 +449,26 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
             className="w-full h-11 rounded-lg border border-hairline text-sm text-parchment hover:border-amberlamp/50"
           >
             {showMore
-              ? 'Show fewer roles'
-              : `More roles (${expansion.length})${expansionInPlay > 0 ? ` · ${expansionInPlay} in play` : ''}`}
+              ? t('Show fewer roles')
+              : expansionInPlay > 0
+                ? t('More roles ({count}) · {inPlay} in play', { count: expansion.length, inPlay: expansionInPlay })
+                : t('More roles ({count})', { count: expansion.length })}
           </button>
 
           {/* Footer */}
           <div className="pt-4 border-t border-hairline flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="text-xs text-ash space-y-1">
               <p>
-                Plus{' '}
+                {t('Plus')}{' '}
                 <strong className="text-parchment">
-                  {deck.villagersNeeded} Simple {deck.villagersNeeded === 1 ? 'Villager' : 'Villagers'}
+                  {deck.villagersNeeded === 1
+                    ? t('{count} Simple Villager', { count: deck.villagersNeeded })
+                    : t('{count} Simple Villagers', { count: deck.villagersNeeded })}
                 </strong>
-                {state.deckConfig.thief && <span className="text-amberlamp"> and 2 spare cards for the Thief</span>}.
+                {state.deckConfig.thief && (
+                  <span className="text-amberlamp"> {t('and 2 spare cards for the Thief')}</span>
+                )}
+                .
               </p>
               {isHost && blocker && (
                 <p id="deal-blocker" className="text-crimson-ink font-medium">
@@ -412,10 +485,10 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole }: Lob
                 className="h-12 px-5 rounded-xl bg-amberlamp text-obsidian font-semibold text-sm hover:brightness-110 disabled:bg-slatehover disabled:text-ash disabled:cursor-not-allowed disabled:hover:brightness-100 transition flex items-center justify-center gap-2 shrink-0"
               >
                 <Shuffle className="w-4 h-4" />
-                Deal the cards
+                {t('Deal the cards')}
               </button>
             ) : (
-              <p className="text-xs text-amberlamp font-medium">Waiting for the Game Master to deal roles…</p>
+              <p className="text-xs text-amberlamp font-medium">{t('Waiting for the Game Master to deal roles…')}</p>
             )}
           </div>
         </section>

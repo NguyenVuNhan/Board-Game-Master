@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
 import { fmt, msg, roleRef, translate } from '../i18n';
 import { VI } from '../i18n/vi';
@@ -15,11 +16,11 @@ const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1
 /** Every English phrase passed straight to t(), tm-less msg() or log(): the strings a Vietnamese reader would see. */
 function literalKeys(): Map<string, string> {
   const keys = new Map<string, string>();
-  const re = /\b(?:t|msg)\(\s*(['"`])((?:\.|(?!\1).)*)\1/g;
+  const re = /\b(?:t|msg)\(\s*(['"`])((?:\\.|(?!\1).)*)\1/g;
   for (const [file, src] of Object.entries(SOURCES)) {
     for (const m of src.matchAll(re)) {
       if (m[1] === '`' && m[2].includes('${')) continue;
-      keys.set(m[2].replace(/\'/g, "'").replace(/\\"/g, '"'), file);
+      keys.set(m[2].replace(/\\(.)/g, '$1'), file);
     }
   }
   return keys;
