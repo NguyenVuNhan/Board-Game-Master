@@ -30,7 +30,12 @@ export async function newPhone(
   });
   await context.addInitScript(
     ({ share, lang }) => {
-      if (lang) localStorage.setItem('mh_lang', lang);
+      // about:blank has no storage; only the app's own pages take the language.
+      try {
+        if (lang) localStorage.setItem('mh_lang', lang);
+      } catch {
+        // Not an app page.
+      }
       if (share === 'reject') {
         navigator.share = () => Promise.reject(new DOMException('no share target', 'NotAllowedError'));
       } else if (share === 'none') {
@@ -194,12 +199,21 @@ export async function finishNight(gm: Page) {
 
 /** A player's card in the GM console grid. */
 export const gmCard = (gm: Page, name: string): Locator =>
-  gm.getByRole('list', { name: 'Players' }).getByRole('listitem').filter({ hasText: new RegExp(`^\\s*${name}\\b`) });
+  gm
+    .getByRole('list', { name: 'Players' })
+    .getByRole('listitem')
+    .filter({ has: gm.getByText(name, { exact: true }) });
+
+/** Status badges that can sit between a player's name and their role on a GM card. */
+const CARD_BADGES = new Set(['Wakes now', 'Charmed', 'Spared · no vote', 'offline']);
 
 /** The role shown under a player's name in the GM grid ("Seer", "Werewolf"). */
 export async function roleOf(gm: Page, name: string): Promise<string> {
-  const text = await gmCard(gm, name).innerText();
-  return text.split('\n').map((s) => s.trim()).filter(Boolean)[1] ?? '';
+  const lines = (await gmCard(gm, name).innerText())
+    .split('\n')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return lines.slice(1).find((l) => !CARD_BADGES.has(l)) ?? '';
 }
 
 /** Names of the players whose GM card shows the given role. */

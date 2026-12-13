@@ -485,7 +485,7 @@ export function GmConsole({
               <button
                 type="button"
                 aria-expanded={moreOpen}
-                aria-haspopup="true"
+                aria-haspopup="menu"
                 aria-label={t('More')}
                 onClick={() => setMoreOpen((v) => !v)}
                 className={`h-10 w-10 rounded-full flex items-center justify-center transition ${
@@ -495,11 +495,12 @@ export function GmConsole({
                 <MoreHorizontal aria-hidden="true" className="w-4 h-4" />
               </button>
               {moreOpen && (
-                <div className="absolute right-0 top-full mt-2 z-40 w-56 p-1.5 rounded-2xl bg-raised shadow-lift space-y-0.5">
+                <div role="menu" className="absolute right-0 top-full mt-2 z-40 w-56 p-1.5 rounded-2xl bg-raised shadow-lift space-y-0.5">
                   {state.phase === 'DAY_DEBATE' && (
                     <button
                       type="button"
-                      aria-pressed={pacing}
+                      role="menuitemcheckbox"
+                      aria-checked={pacing}
                       onClick={() => {
                         togglePacing();
                         setMoreOpen(false);
@@ -514,7 +515,7 @@ export function GmConsole({
                   {gm.recoveryCode && (
                     <button
                       type="button"
-                      aria-expanded={showRecovery}
+                      role="menuitem"
                       onClick={() => {
                         setShowRecovery((v) => !v);
                         setMoreOpen(false);
@@ -527,6 +528,7 @@ export function GmConsole({
                   )}
                   <button
                     type="button"
+                    role="menuitem"
                     onClick={() => {
                       setMoreOpen(false);
                       setPending({
