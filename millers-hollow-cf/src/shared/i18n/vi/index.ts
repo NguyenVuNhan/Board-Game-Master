@@ -1,3 +1,4 @@
+import { VI_CARDS } from './cards';
 import { VI_ENGINE } from './engine';
 import { VI_GM } from './gm';
 import { VI_HOME } from './home';
@@ -8,4 +9,4 @@ import { VI_PLAYER } from './player';
  * Vietnamese phrases, keyed by the exact English text they replace.
  * Each area keeps its own file so translators never edit the same file at once.
  */
-export const VI: Record<string, string> = { ...VI_ENGINE, ...VI_HOME, ...VI_LOBBY, ...VI_GM, ...VI_PLAYER };
+export const VI: Record<string, string> = { ...VI_ENGINE, ...VI_HOME, ...VI_LOBBY, ...VI_GM, ...VI_PLAYER, ...VI_CARDS };
