@@ -298,4 +298,18 @@ export const VI_GM: Record<string, string> = {
     'Chỉ vào {name} cho Phù Thủy thấy (cô ấy vẫn còn Bình Cứu).',
   'Point to {name} to show the Witch.': 'Chỉ vào {name} cho Phù Thủy thấy.',
   '{name} (shielded by Defender — healing kills them)': '{name} (được Bảo Vệ che chở — cứu thêm sẽ chết)',
+
+  // Table rules: Werewolves, Thief
+  'Werewolves, open your eyes and recognise one another. Nobody dies tonight.':
+    'Ma Sói, hãy mở mắt và nhận mặt nhau. Đêm nay không ai chết.',
+  'First night: the pack only opens its eyes to recognise one another. No victim tonight.':
+    'Đêm đầu tiên: bầy sói chỉ mở mắt nhận mặt nhau. Đêm nay không có nạn nhân.',
+  'A spare card is a Werewolf, so the Thief must take a Werewolf card.':
+    'Có lá bài dư là Ma Sói, nên Kẻ Trộm bắt buộc phải lấy lá Ma Sói.',
+  'Self-destruct': 'Tự nổ',
+  'Self-destruct {name}?': '{name} tự nổ?',
+  '{name} reveals as a Werewolf, dies, and night falls with no vote.':
+    '{name} lộ thân phận Ma Sói, chết ngay và đêm xuống mà không bỏ phiếu.',
+  'Self-destruct {name}': '{name} tự nổ',
+  'pack (no power)': 'bầy sói (mất năng lực)',
 };

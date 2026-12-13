@@ -141,4 +141,16 @@ export const VI_ENGINE: Record<string, string> = {
   'The Witch can only heal herself on Night 1.': 'Phù Thủy chỉ có thể tự cứu mình vào Đêm 1.',
   'The Witch can only use one potion per night.': 'Phù Thủy chỉ được dùng một bình mỗi đêm.',
   'The Witch cannot save a Little Girl caught peeking.': 'Phù Thủy không thể cứu Cô Bé bị bắt gặp nhìn trộm.',
+
+  // Table rules: Werewolves, Thief
+  'self-destructed by day': 'tự nổ ban ngày',
+  'The Accursed Wolf-Father infected {name}, who lost their power and joined the pack.':
+    'Sói Cha Bị Nguyền đã lây nhiễm {name}, khiến người này mất năng lực và gia nhập bầy sói.',
+  'No wolf kill on Night 1: the pack only meets tonight.': 'Đêm 1 Ma Sói không cắn: đêm nay bầy sói chỉ nhận mặt nhau.',
+  'That player is already in the pack.': 'Người chơi này đã ở trong bầy sói rồi.',
+  'Wolves cannot self-destruct under these table rules.': 'Theo luật bàn hiện tại, Ma Sói không thể tự nổ.',
+  'Pick a living Werewolf.': 'Hãy chọn một Ma Sói còn sống.',
+  'Only a Werewolf can self-destruct.': 'Chỉ Ma Sói mới có thể tự nổ.',
+  'A spare card is a Werewolf — the Thief must take a Werewolf.':
+    'Có lá bài dư là Ma Sói — Kẻ Trộm bắt buộc phải lấy lá Ma Sói.',
 };

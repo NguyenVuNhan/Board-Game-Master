@@ -97,4 +97,7 @@ export const VI_PLAYER: Record<string, string> = {
   'Back to start': 'Về trang đầu',
   'Connection lost. Reconnecting…': 'Mất kết nối. Đang kết nối lại…',
   Dismiss: 'Đóng',
+
+  // Table rules: Werewolves, Thief
+  'You now hunt with the Werewolves (your old power is gone)': 'Bạn giờ đi săn cùng bầy Ma Sói (năng lực cũ đã mất)',
 };

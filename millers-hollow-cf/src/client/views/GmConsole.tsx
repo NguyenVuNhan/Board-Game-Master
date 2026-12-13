@@ -20,11 +20,11 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import { wolvesHaveParity } from '../../shared/engine';
+import { hasOwnPower, wolvesHaveParity } from '../../shared/engine';
 import type { MsgParam, RoleTextField } from '../../shared/i18n';
-import { isWolf, ROLES } from '../../shared/roles';
+import { isWolf, ROLES, WOLF_ROLES } from '../../shared/roles';
 import { tableRule } from '../../shared/tableRules';
-import type { GmAction, NightStep, Player, ProjectedRoomState, RoleId } from '../../shared/types';
+import type { GmAction, NightStep, Player, ProjectedRoomState, RoleId, TableRules } from '../../shared/types';
 import { GmRecoveryCode } from '../components/GmRecoveryCode';
 import { VoteCounter } from '../components/VoteCounter';
 import { useT } from '../lib/i18n';
@@ -75,7 +75,13 @@ function groupName(id: RoleId, t: TFn): string | null {
 }
 
 /** What the GM sees and reads for a night step. The Lovers' step borrows Cupid's card. */
-function stepInfo(step: NightStep, witchPotions: { healUsed: boolean; poisonUsed: boolean }, t: TFn, role: RoleFn) {
+function stepInfo(
+  step: NightStep,
+  witchPotions: { healUsed: boolean; poisonUsed: boolean },
+  t: TFn,
+  role: RoleFn,
+  noWolfKillTonight = false
+) {
   if (step === 'lovers') {
     return {
       name: t('The Lovers'),
@@ -117,7 +123,11 @@ function stepInfo(step: NightStep, witchPotions: { healUsed: boolean; poisonUsed
           ? t('The Brothers')
           : role(step);
   const closer = t('{name}, close your eyes.', { name: group ?? role(step) });
-  return { name, img: roleDef.img, script: role(step, 'script'), closer, note };
+  const script =
+    step === 'werewolf' && noWolfKillTonight
+      ? t('Werewolves, open your eyes and recognise one another. Nobody dies tonight.')
+      : role(step, 'script');
+  return { name, img: roleDef.img, script, closer, note };
 }
 
 const PACING_KEY = 'mh_pacing';
@@ -151,7 +161,7 @@ function previewDawn(
   gm: NonNullable<ProjectedRoomState['gmState']>,
   round: number,
   powersLost: boolean,
-  doubleSaveKills: boolean,
+  tableRules: TableRules,
   t: TFn,
   role: RoleFn
 ) {
@@ -165,11 +175,12 @@ function previewDawn(
     dead.add(p.id);
     lines.push(t('{name} ({role}) dies: {cause}.', { name: p.name, role: role(p.role), cause }));
     if (p.loverId) kill(p.loverId, t('heartbreak over {name}', { name: p.name }));
-    if (p.role === 'hunter' && !powersLost) lines.push(t('{name} then takes a final shot.', { name: p.name }));
+    if (p.role === 'hunter' && !powersLost && hasOwnPower({ tableRules }, p))
+      lines.push(t('{name} then takes a final shot.', { name: p.name }));
     if (p.isCaptain) lines.push(t('{name} names a new Captain.', { name: p.name }));
   };
   const shielded = Boolean(pn.wolfTargetId) && pn.defenderProtectedId === pn.wolfTargetId && !pn.littleGirlCaught;
-  if (shielded && pn.witchHealed && doubleSaveKills) {
+  if (shielded && pn.witchHealed && tableRule({ tableRules }, 'doubleSaveKills')) {
     kill(pn.wolfTargetId, t('saved twice and could not survive it'));
   } else if (shielded) {
     lines.push(
@@ -185,7 +196,8 @@ function previewDawn(
     pn.wolfTargetId &&
     byId.get(pn.wolfTargetId)?.role === 'elder' &&
     !gm.elderWounded &&
-    !pn.littleGirlCaught
+    !pn.littleGirlCaught &&
+    hasOwnPower({ tableRules }, byId.get(pn.wolfTargetId)!)
   ) {
     lines.push(
       t('{name} ({role}) survives the attack: the first wound is not fatal.', {
@@ -211,7 +223,7 @@ function previewDawn(
   kill(pn.witchPoisonId, t('poisoned by the Witch'));
   if (lines.length === 0) lines.push(t('Nobody dies tonight.'));
 
-  const alive = (roleId: RoleId) => players.some((p) => p.role === roleId && p.alive);
+  const alive = (roleId: RoleId) => players.some((p) => p.role === roleId && p.alive && hasOwnPower({ tableRules }, p));
   const warnings: string[] = [];
   if (round === 1 && gm.nightQueue.includes('cupid') && alive('cupid') && pn.cupidPicked.length < 2) {
     warnings.push(t('Cupid has not linked two Lovers.'));
@@ -222,7 +234,11 @@ function previewDawn(
   if (gm.nightQueue.includes('defender') && alive('defender') && !pn.defenderProtectedId) {
     warnings.push(t('The Defender has not protected anyone.'));
   }
-  if (players.some((p) => p.alive && isWolf(p)) && !pn.wolfTargetId)
+  if (
+    !(round === 1 && tableRule({ tableRules }, 'noWolfKillNight1')) &&
+    players.some((p) => p.alive && isWolf(p)) &&
+    !pn.wolfTargetId
+  )
     warnings.push(t('The Werewolves have not chosen a victim.'));
   return { lines, warnings };
 }
@@ -245,6 +261,7 @@ export function GmConsole({
   const gm = state.gmState!;
   const currentNightRole: NightStep | null =
     state.phase === 'NIGHT' ? (gm.nightQueue[gm.nightStepIndex] ?? null) : null;
+  const noWolfKillTonight = state.round === 1 && tableRule(state, 'noWolfKillNight1');
   /** Whose eyes open on this step. */
   const wakes = (p: Player) =>
     p.alive &&
@@ -255,7 +272,7 @@ export function GmConsole({
         ? Boolean(p.charmed)
         : currentNightRole === 'werewolf'
           ? isWolf(p)
-          : p.role === currentNightRole);
+          : p.role === currentNightRole && hasOwnPower(state, p));
   // Living players first; during a night step, the players who wake now lead the list.
   const players = gm.players
     .filter((p) => !p.isHost)
@@ -290,8 +307,9 @@ export function GmConsole({
     const i = gm.nightStepIndex;
     const step = q[i];
     if (!step) return [];
-    const before = i === 0 ? [nightOpener] : withCloser ? [stepInfo(q[i - 1], gm.witchPotions, t, role).closer] : [];
-    return [...before, stepInfo(step, gm.witchPotions, t, role).script];
+    const before =
+      i === 0 ? [nightOpener] : withCloser ? [stepInfo(q[i - 1], gm.witchPotions, t, role, noWolfKillTonight).closer] : [];
+    return [...before, stepInfo(step, gm.witchPotions, t, role, noWolfKillTonight).script];
   };
   useEffect(() => {
     if (spokenKey.current === speakKey) return;
@@ -335,7 +353,11 @@ export function GmConsole({
     currentNightRole !== null &&
     currentNightRole !== 'lovers' &&
     currentNightRole !== 'charmed' &&
-    !players.some((p) => p.alive && (currentNightRole === 'werewolf' ? isWolf(p) : p.role === currentNightRole));
+    !players.some(
+      (p) =>
+        p.alive &&
+        (currentNightRole === 'werewolf' ? isWolf(p) : p.role === currentNightRole && hasOwnPower(state, p))
+    );
   const electing =
     state.phase === 'DAY_DEBATE' && !state.captainSettled && !players.some((p) => p.alive && p.isCaptain);
 
@@ -350,12 +372,12 @@ export function GmConsole({
     setPending({
       title: t('Lynch {name}?', { name: p.name }),
       detail:
-        p.role === 'village_idiot' && !p.revealed && !state.powersLost
+        p.role === 'village_idiot' && !p.revealed && !state.powersLost && hasOwnPower(state, p)
           ? t(
               '{name} is the Village Idiot: the card is revealed, but {name} is spared and loses their vote. Night falls.',
               { name: p.name }
             )
-          : p.role === 'elder' && !state.powersLost
+          : p.role === 'elder' && !state.powersLost && hasOwnPower(state, p)
             ? t(
                 '{name} is the Elder: killing them strips every villager of their powers. The card is revealed to everyone.',
                 { name: p.name }
@@ -366,6 +388,14 @@ export function GmConsole({
       confirmLabel: t('Lynch {name}', { name: p.name }),
       tone: 'crimson',
       action: { type: 'LYNCH_PLAYER', playerId: p.id },
+    });
+  const askSelfDestruct = (p: Player) =>
+    setPending({
+      title: t('Self-destruct {name}?', { name: p.name }),
+      detail: t('{name} reveals as a Werewolf, dies, and night falls with no vote.', { name: p.name }),
+      confirmLabel: t('Self-destruct {name}', { name: p.name }),
+      tone: 'crimson',
+      action: { type: 'WOLF_SELF_DESTRUCT', playerId: p.id },
     });
   const askNobodyOut = () =>
     setPending({
@@ -381,7 +411,7 @@ export function GmConsole({
       onGmAction({ type: 'NEXT_NIGHT_STEP' });
       return;
     }
-    const { lines, warnings } = previewDawn(players, gm, state.round, state.powersLost, doubleSaveKills, t, role);
+    const { lines, warnings } = previewDawn(players, gm, state.round, state.powersLost, state.tableRules, t, role);
     setPending({
       title: t('Reveal dawn to everyone?'),
       lines,
@@ -590,7 +620,7 @@ export function GmConsole({
       )}
 
       {/* Parity: the pack can no longer be outvoted, so the GM may end the game now */}
-      {state.phase !== 'DEAL' && wolvesHaveParity({ players }) && (
+      {state.phase !== 'DEAL' && !tableRule(state, 'wolvesAutoWinAtParity') && wolvesHaveParity({ players }) && (
         <section
           aria-labelledby="parity-heading"
           className="bg-crimson/10 border border-crimson/50 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3"
@@ -678,14 +708,16 @@ export function GmConsole({
       {state.phase === 'NIGHT' &&
         currentNightRole &&
         (() => {
-          const info = stepInfo(currentNightRole, gm.witchPotions, t, role);
+          const info = stepInfo(currentNightRole, gm.witchPotions, t, role, noWolfKillTonight);
           const allDead = stepDead;
           const lovers = players.filter((p) => p.loverId !== null);
           const noWolfDealt = !players.some((p) => isWolf(p)) && gm.spareCards.includes('werewolf');
+          const thiefMustTakeWolf =
+            tableRule(state, 'thiefMustTakeAnyWolf') && gm.spareCards.some((c) => WOLF_ROLES.includes(c));
           const father = players.find((p) => p.alive && p.role === 'accursed_wolf_father');
           const hound = players.find((p) => p.role === 'wolf_hound');
           const model = getPlayer(gm.wildChildModelId);
-          const lg = players.find((p) => p.role === 'little_girl' && p.alive);
+          const lg = players.find((p) => p.role === 'little_girl' && p.alive && hasOwnPower(state, p));
           const seerTarget = getPlayer(pn.seerCheckedId);
           const wolfVictim = getPlayer(pn.wolfTargetId);
           const poisonVictim = getPlayer(pn.witchPoisonId);
@@ -703,7 +735,11 @@ export function GmConsole({
                   ? t('Charmed: {names}.', { names: charmedNow.map((p) => p.name).join(', ') })
                   : null
                 : wakeLine(
-                    players.filter((p) => (currentNightRole === 'werewolf' ? isWolf(p) : p.role === currentNightRole)),
+                    players.filter((p) =>
+                      currentNightRole === 'werewolf'
+                        ? isWolf(p)
+                        : p.role === currentNightRole && hasOwnPower(state, p)
+                    ),
                     currentNightRole,
                     t,
                     role
@@ -808,14 +844,15 @@ export function GmConsole({
                         <button
                           key={`${c}-${idx}`}
                           type="button"
+                          disabled={thiefMustTakeWolf && !WOLF_ROLES.includes(c)}
                           onClick={() => onGmAction({ type: 'THIEF_SWAP', spareIndex: idx })}
-                          className="h-11 pl-1.5 pr-3 rounded-lg bg-obsidian border border-amberlamp/40 hover:bg-amberlamp/15 text-sm font-medium text-parchment flex items-center gap-2"
+                          className="h-11 pl-1.5 pr-3 rounded-lg bg-obsidian border border-amberlamp/40 hover:bg-amberlamp/15 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-medium text-parchment flex items-center gap-2"
                         >
                           <img src={ROLES[c].img} alt="" className="w-6 h-8 rounded object-cover" />
                           {t('Take {role}', { role: role(c) })}
                         </button>
                       ))}
-                      {!gm.spareCards.every((c) => c === 'werewolf') && !noWolfDealt && (
+                      {!gm.spareCards.every((c) => c === 'werewolf') && !noWolfDealt && !thiefMustTakeWolf && (
                         <button
                           type="button"
                           onClick={() => onGmAction({ type: 'NEXT_NIGHT_STEP' })}
@@ -827,6 +864,11 @@ export function GmConsole({
                       {noWolfDealt && (
                         <p className="w-full text-sm text-amberlamp">
                           {t('No Werewolf was dealt, so the Thief must take the Werewolf card.')}
+                        </p>
+                      )}
+                      {thiefMustTakeWolf && !noWolfDealt && (
+                        <p className="w-full text-sm text-amberlamp">
+                          {t('A spare card is a Werewolf, so the Thief must take a Werewolf card.')}
                         </p>
                       )}
                     </div>
@@ -1004,54 +1046,68 @@ export function GmConsole({
                     </p>
                   )}
 
-                  {currentNightRole === 'werewolf' && (
-                    <div className="mt-3 pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-2 text-sm text-ash">
-                      <p>
-                        {t('Victim:')}{' '}
-                        <strong className={wolfVictim ? 'text-crimson-ink' : 'text-parchment'}>
-                          {wolfVictim ? wolfVictim.name : t('tap Target on a player below')}
-                        </strong>
+                  {currentNightRole === 'werewolf' &&
+                    (noWolfKillTonight ? (
+                      <p className="mt-3 pt-3 border-t border-hairline text-sm text-amberlamp">
+                        {t('First night: the pack only opens its eyes to recognise one another. No victim tonight.')}
                       </p>
-                      {lg && (
-                        <button
-                          type="button"
-                          aria-pressed={pn.littleGirlCaught}
-                          onClick={() => onGmAction({ type: 'TOGGLE_LITTLE_GIRL_CAUGHT' })}
-                          className={`${chip} ${
-                            pn.littleGirlCaught
-                              ? 'bg-crimson-deep text-parchment border-crimson-deep'
-                              : 'bg-obsidian border-crimson/40 text-crimson-ink hover:bg-crimson/10'
-                          }`}
-                        >
-                          {pn.littleGirlCaught && <Check className="w-3.5 h-3.5" />}
-                          {pn.littleGirlCaught
-                            ? t('Little Girl ({name}) caught', { name: lg.name })
-                            : t('Catch Little Girl ({name})', { name: lg.name })}
-                        </button>
-                      )}
-                      {father && !gm.infectUsed && (
-                        <button
-                          type="button"
-                          aria-pressed={Boolean(pn.infect)}
-                          disabled={!wolfVictim || pn.littleGirlCaught}
-                          onClick={() => onGmAction({ type: 'FATHER_TOGGLE_INFECT' })}
-                          className={`${chip} ${
-                            pn.infect
-                              ? 'bg-crimson-deep text-parchment border-crimson-deep'
-                              : 'bg-obsidian border-crimson/40 text-crimson-ink hover:bg-crimson/10 disabled:border-hairline disabled:text-ash disabled:cursor-not-allowed'
-                          }`}
-                        >
-                          {pn.infect && <Check className="w-3.5 h-3.5" />}
-                          {pn.infect
-                            ? t('{father} infects {victim}', {
-                                father: father.name,
-                                victim: wolfVictim?.name ?? t('the victim'),
-                              })
-                            : t('Infect instead ({name}, once)', { name: father.name })}
-                        </button>
-                      )}
-                    </div>
-                  )}
+                    ) : (
+                      <div className="mt-3 pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-2 text-sm text-ash">
+                        <p>
+                          {t('Victim:')}{' '}
+                          <strong className={wolfVictim ? 'text-crimson-ink' : 'text-parchment'}>
+                            {wolfVictim ? wolfVictim.name : t('tap Target on a player below')}
+                          </strong>
+                        </p>
+                        {pn.wolfTargetId && (
+                          <button
+                            type="button"
+                            onClick={() => onGmAction({ type: 'WOLF_TARGET', playerId: null })}
+                            className="h-10 px-3 rounded-lg text-sm font-medium text-ash hover:text-parchment"
+                          >
+                            {t('Nobody tonight')}
+                          </button>
+                        )}
+                        {lg && (
+                          <button
+                            type="button"
+                            aria-pressed={pn.littleGirlCaught}
+                            onClick={() => onGmAction({ type: 'TOGGLE_LITTLE_GIRL_CAUGHT' })}
+                            className={`${chip} ${
+                              pn.littleGirlCaught
+                                ? 'bg-crimson-deep text-parchment border-crimson-deep'
+                                : 'bg-obsidian border-crimson/40 text-crimson-ink hover:bg-crimson/10'
+                            }`}
+                          >
+                            {pn.littleGirlCaught && <Check className="w-3.5 h-3.5" />}
+                            {pn.littleGirlCaught
+                              ? t('Little Girl ({name}) caught', { name: lg.name })
+                              : t('Catch Little Girl ({name})', { name: lg.name })}
+                          </button>
+                        )}
+                        {father && !gm.infectUsed && (
+                          <button
+                            type="button"
+                            aria-pressed={Boolean(pn.infect)}
+                            disabled={!wolfVictim || pn.littleGirlCaught || isWolf(wolfVictim)}
+                            onClick={() => onGmAction({ type: 'FATHER_TOGGLE_INFECT' })}
+                            className={`${chip} ${
+                              pn.infect
+                                ? 'bg-crimson-deep text-parchment border-crimson-deep'
+                                : 'bg-obsidian border-crimson/40 text-crimson-ink hover:bg-crimson/10 disabled:border-hairline disabled:text-ash disabled:cursor-not-allowed'
+                            }`}
+                          >
+                            {pn.infect && <Check className="w-3.5 h-3.5" />}
+                            {pn.infect
+                              ? t('{father} infects {victim}', {
+                                  father: father.name,
+                                  victim: wolfVictim?.name ?? t('the victim'),
+                                })
+                              : t('Infect instead ({name}, once)', { name: father.name })}
+                          </button>
+                        )}
+                      </div>
+                    ))}
 
                   {currentNightRole === 'witch' &&
                     !allDead &&
@@ -1300,7 +1356,9 @@ export function GmConsole({
                   {t('“The Raven has marked {name}: two votes against them today.”', { name: state.ravenMark })}
                 </p>
               )}
-              {players.some((p) => p.alive && p.role === 'stuttering_judge') && !gm.judgeUsed && !state.powersLost && (
+              {players.some((p) => p.alive && p.role === 'stuttering_judge' && hasOwnPower(state, p)) &&
+                !gm.judgeUsed &&
+                !state.powersLost && (
                 <button
                   type="button"
                   aria-pressed={gm.judgeArmed}
@@ -1325,7 +1383,11 @@ export function GmConsole({
           key={`${state.round}-${gm.judgeUsed}`}
           players={players.filter((p) => p.alive)}
           ravenMarkId={players.find((p) => p.name === state.ravenMark)?.id ?? null}
-          scapegoat={state.powersLost ? null : (players.find((p) => p.alive && p.role === 'scapegoat') ?? null)}
+          scapegoat={
+            state.powersLost
+              ? null
+              : (players.find((p) => p.alive && p.role === 'scapegoat' && hasOwnPower(state, p)) ?? null)
+          }
           onScapegoat={() =>
             setPending({
               title: t('The Scapegoat takes the blame?'),
@@ -1409,7 +1471,7 @@ export function GmConsole({
                   </div>
                   <div className={`text-[13px] truncate ${isWolf(p) && p.alive ? 'text-crimson-ink' : 'text-ash'}`}>
                     {role(p.role)}
-                    {p.wolfSide ? ` · ${t('with the pack')}` : ''}
+                    {p.wolfSide ? ` · ${hasOwnPower(state, p) ? t('with the pack') : t('pack (no power)')}` : ''}
                     {gm.wildChildModelId === p.id ? ` · ${t('role model')}` : ''}
                     {!p.alive ? ` · ${t('dead')}` : ''}
                   </div>
@@ -1417,7 +1479,7 @@ export function GmConsole({
               </div>
 
               {p.alive && (
-                <div className="shrink-0">
+                <div className="shrink-0 flex items-center gap-1.5 flex-wrap justify-end">
                   {state.phase === 'DEAL' && (
                     <span className={`text-sm flex items-center gap-1 ${looked ? 'text-sage-ink' : 'text-ash'}`}>
                       {looked && <Check aria-hidden="true" className="w-3.5 h-3.5" />}
@@ -1545,7 +1607,10 @@ export function GmConsole({
                       {t('Charm')}
                     </button>
                   )}
-                  {canAct && currentNightRole === 'werewolf' && !isWolf(p) && (
+                  {canAct &&
+                    currentNightRole === 'werewolf' &&
+                    !noWolfKillTonight &&
+                    (!isWolf(p) || tableRule(state, 'wolvesMayBitePackmate')) && (
                     <button
                       type="button"
                       aria-pressed={isWolfTarget}
@@ -1591,7 +1656,7 @@ export function GmConsole({
                             ? {
                                 title: t('Shoot {name}?', { name: p.name }),
                                 detail:
-                                  p.role === 'elder' && !state.powersLost
+                                  p.role === 'elder' && !state.powersLost && hasOwnPower(state, p)
                                     ? t(
                                         '{name} is the Elder: killing them strips every villager of their powers. Their card stays face down until the game ends.',
                                         { name: p.name }
@@ -1620,6 +1685,15 @@ export function GmConsole({
                       className={`${chip} bg-obsidian border-crimson/50 text-crimson-ink hover:bg-crimson/10`}
                     >
                       {gm.pendingResolutions[0].type === 'HUNTER_SHOT' ? t('Shoot') : t('Make Captain')}
+                    </button>
+                  )}
+                  {state.phase === 'DAY_DEBATE' && tableRule(state, 'wolfSelfDestruct') && isWolf(p) && (
+                    <button
+                      type="button"
+                      onClick={() => askSelfDestruct(p)}
+                      className={`${chip} bg-obsidian border-crimson/40 hover:bg-crimson/10 text-crimson-ink`}
+                    >
+                      {t('Self-destruct')}
                     </button>
                   )}
                   {state.phase === 'DAY_DEBATE' && electing && (
