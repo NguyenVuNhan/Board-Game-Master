@@ -1,4 +1,5 @@
 import { isWolf, ROLES } from './roles';
+import { msg } from './i18n';
 import type { ProjectedRoomState, RoomState, SeatRequest } from './types';
 
 /**
@@ -36,6 +37,7 @@ export function projectStateFor(
       ravenMark,
       deckConfig: state.deckConfig,
       dawnSummary: state.dawnSummary,
+      dawnMsgs: state.dawnMsgs ?? [],
       winner: state.winner,
       timer: state.timer,
       gmState: {
@@ -103,6 +105,7 @@ export function projectStateFor(
     ravenMark,
     deckConfig: state.deckConfig,
     dawnSummary: publicDawn,
+    dawnMsgs: (state.dawnMsgs ?? []).map((m) => msg('{name} ({role})', { name: m.p?.name ?? '', role: m.p?.role ?? '' })),
     winner: state.winner,
     timer: state.timer,
     playerView: {

@@ -1,3 +1,4 @@
+import type { Msg } from './i18n';
 export type RoleId =
   | 'werewolf'
   | 'seer'
@@ -105,13 +106,17 @@ export interface PendingResolution {
 export interface ChronicleEntry {
   round: number;
   phase: string;
+  /** English, kept for tests and old saves. Clients render `msg` when present. */
   text: string;
+  msg?: Msg;
 }
 
 export interface WinnerInfo {
   team: Team;
   title: string;
   reason: string;
+  titleMsg?: Msg;
+  reasonMsg?: Msg;
 }
 
 export interface TimerState {
@@ -162,6 +167,8 @@ export interface RoomState {
   angelWon?: boolean;
   /** GM wording, with causes. Players only learn who died and their card (see dawnDeadIds). */
   dawnSummary: string[];
+  /** Same lines as dawnSummary, as Msgs with params { name, role, cause }. Absent in older saves. */
+  dawnMsgs?: Msg[];
   /** Who died since nightfall, in order. Absent in older saves. */
   dawnDeadIds?: string[];
   winner: WinnerInfo | null;
@@ -207,6 +214,8 @@ export interface ProjectedRoomState {
   ravenMark: string | null;
   deckConfig: DeckConfig;
   dawnSummary: string[];
+  /** dawnSummary as Msgs: the GM's carry the cause, the players' only name and card. */
+  dawnMsgs: Msg[];
   winner: WinnerInfo | null;
   timer: TimerState;
   /** Present only for GM view (full authoritative data) */

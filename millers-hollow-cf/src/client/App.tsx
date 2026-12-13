@@ -3,6 +3,7 @@ import { Copy, Info, Moon, Volume2, VolumeX, WifiOff, X } from 'lucide-react';
 import type { RoleId } from '../shared/types';
 import { pendingKey, useRoom, type JoinOptions } from './hooks/useRoom';
 import { useWakeLock } from './hooks/useWakeLock';
+import { useT } from './lib/i18n';
 import { playDawnChime, startNightAmbience, stopNightAmbience } from './lib/ambience';
 import { RoleInfoDrawer } from './components/RoleInfoDrawer';
 import { ShareModal } from './components/ShareModal';
@@ -37,6 +38,7 @@ function savedNameFor(roomCode: string): string | null {
 }
 
 export default function App() {
+  const { lang, setLang } = useT();
   const [roomCode, setRoomCode] = useState<string | null>(() => {
     const code = parseRoomFromPath();
     return savedNameFor(code) ? code : null;
@@ -197,6 +199,15 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setLang(lang === 'en' ? 'vi' : 'en')}
+              aria-label={lang === 'en' ? 'Chuyển sang tiếng Việt' : 'Switch to English'}
+              title={lang === 'en' ? 'Tiếng Việt' : 'English'}
+              className="h-10 min-w-10 px-2.5 rounded-lg bg-slateink border border-hairline text-ash hover:text-parchment flex items-center justify-center text-xs font-semibold transition"
+            >
+              {lang === 'en' ? 'VI' : 'EN'}
+            </button>
             <button
               type="button"
               onClick={toggleAmbience}

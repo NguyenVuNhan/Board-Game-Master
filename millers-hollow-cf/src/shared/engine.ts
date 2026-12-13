@@ -1,3 +1,4 @@
+import { fmt, msg, roleRef, type Msg } from './i18n';
 import {
   computeDeckAndBalance,
   DEFAULT_DECK_CONFIG,
@@ -173,6 +174,11 @@ function getPlayer(state: RoomState, id: string): Player | undefined {
 }
 
 /** byVillage: the vote, the Hunter's shot or the Witch's poison. Killing the Elder that way costs the village its powers. */
+/** Writes a chronicle line: English text for tests and old clients, the Msg for each reader's language. */
+function log(state: RoomState, phase: string, m: Msg) {
+  state.chronicle.push({ round: state.round, phase, text: fmt(m, 'en'), msg: m });
+}
+
 type Victim = { id: string; cause: string; byVillage?: boolean };
 
 function eliminatePlayers(state: RoomState, initialVictims: Victim[]): Array<{ player: Player; cause: string }> {
