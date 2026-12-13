@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Crosshair, Crown, Heart, Moon, PawPrint, Skull, Timer, Users } from 'lucide-react';
+import { hasOwnPower } from '../../shared/engine';
 import { WOLF_ROLES } from '../../shared/roles';
 import type { ProjectedRoomState, RoleId } from '../../shared/types';
 import { HoldRevealCard } from '../components/HoldRevealCard';
@@ -58,7 +59,9 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked }: P
         {me.wolfSide && (
           <p className="flex items-center justify-center gap-1.5 text-crimson-ink font-semibold">
             <PawPrint aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
-            {t('You now hunt with the Werewolves')}
+            {hasOwnPower(state, me)
+              ? t('You now hunt with the Werewolves')
+              : t('You now hunt with the Werewolves (your old power is gone)')}
           </p>
         )}
         {pv.roleModel && !me.wolfSide && (

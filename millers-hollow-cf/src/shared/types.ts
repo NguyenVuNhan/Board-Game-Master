@@ -349,7 +349,7 @@ export type GmAction =
   | { type: 'THIEF_SWAP'; spareIndex: number }
   | { type: 'CUPID_TOGGLE'; playerId: string }
   | { type: 'SEER_INSPECT'; playerId: string }
-  | { type: 'WOLF_TARGET'; playerId: string }
+  | { type: 'WOLF_TARGET'; playerId: string | null }
   | { type: 'TOGGLE_LITTLE_GIRL_CAUGHT' }
   | { type: 'WITCH_TOGGLE_HEAL' }
   | { type: 'WITCH_SET_POISON'; playerId: string | null }
@@ -372,7 +372,9 @@ export type GmAction =
   /** The vote tied and the Scapegoat takes the blame. */
   | { type: 'SCAPEGOAT_TIE' }
   /** Wolves now equal or outnumber everyone else: the GM may call the game for the pack. */
-  | { type: 'DECLARE_WOLF_WIN' };
+  | { type: 'DECLARE_WOLF_WIN' }
+  /** A living Werewolf reveals and dies by day, cutting off the vote so night falls at once. */
+  | { type: 'WOLF_SELF_DESTRUCT'; playerId: string };
 
 export type ClientMsg =
   /** intent: 'create' hosts a fresh room, 'join' refuses to invent one from a mistyped code. */
