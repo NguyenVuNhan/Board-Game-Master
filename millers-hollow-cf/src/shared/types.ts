@@ -482,6 +482,8 @@ export type ClientMsg =
   /** A seated player looked at their card during DEAL. */
   | { type: 'PEEKED' }
   | { type: 'GM_ACTION'; action: GmAction }
+  | { type: 'PLAYER_ACTION'; action: PlayerAction }
+  | { type: 'HOST_TABLE'; action: HostTableAction }
   | { type: 'TIMER_CONTROL'; op: 'START' | 'PAUSE' | 'RESET'; seconds?: number }
   | { type: 'UNDO' }
   /** GM only: hand an offline player's seat to a waiting device, or turn the request down. */

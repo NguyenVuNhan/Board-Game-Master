@@ -172,15 +172,13 @@ export function useRoom(roomCode: string | null, playerName: string | null, opti
 
   const sendGmAction = useCallback((action: GmAction) => send({ type: 'GM_ACTION', action }), [send]);
 
-  // ClientMsg gains PLAYER_ACTION / HOST_TABLE in the server task.
   const sendPlayerAction = useCallback(
-    (action: PlayerAction) => send({ type: 'PLAYER_ACTION', action } as unknown as ClientMsg),
+    (action: PlayerAction) => send({ type: 'PLAYER_ACTION', action }),
     [send]
   );
 
-  // ClientMsg gains PLAYER_ACTION / HOST_TABLE in the server task.
   const sendHostTable = useCallback(
-    (action: HostTableAction) => send({ type: 'HOST_TABLE', action } as unknown as ClientMsg),
+    (action: HostTableAction) => send({ type: 'HOST_TABLE', action }),
     [send]
   );
 
