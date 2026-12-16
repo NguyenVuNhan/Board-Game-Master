@@ -8,6 +8,7 @@ import {
   STEP_ACTIONS,
   thiefMustSwap,
 } from './night';
+import { applyPackPick } from './pack';
 import { AUTO_TIMINGS, randomIn } from './timing';
 
 export { AUTO_TIMINGS, randomIn } from './timing';
@@ -24,7 +25,7 @@ export function applyPlayerAction(
     return { nextState: state, error: 'Not in No Game Master mode.' };
   }
 
-  if (action.type !== 'NIGHT_DONE' && action.type !== 'NIGHT_ACT') {
+  if (action.type !== 'NIGHT_DONE' && action.type !== 'NIGHT_ACT' && action.type !== 'PACK_PICK') {
     return { nextState: state, error: 'Not supported yet.' };
   }
 
@@ -58,6 +59,16 @@ export function applyPlayerAction(
       auto.wakeAt = now + randomIn(AUTO_TIMINGS.lockGraceMs, rng);
     }
     return { nextState: next };
+  }
+
+  if (action.type === 'PACK_PICK') {
+    return applyPackPick(
+      state,
+      playerId,
+      { targetId: action.targetId, caught: action.caught, infect: action.infect },
+      now,
+      rng
+    );
   }
 
   // action.type === 'NIGHT_ACT'
