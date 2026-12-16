@@ -109,4 +109,29 @@ describe('joining and the deal over the wire', () => {
     const s = await gm.next('STATE', (m) => m.state.phase === 'LOBBY' && m.state.gmState!.players.length === 6);
     expect(s.state.gmState!.seatRequests).toHaveLength(0);
   });
+
+  it('seats waiting devices when the GM deals again without going back to the lobby', async () => {
+    const gm = await join('NEXT2', 'Gina');
+    for (const n of ['Ana', 'Ben', 'Cleo', 'Dev']) await join('NEXT2', n);
+    gm.send({ type: 'GM_ACTION', action: { type: 'CONFIGURE_DECK', deckConfig: { werewolf: 1, seer: true, witch: false, hunter: false, cupid: false, little_girl: false, thief: false } } });
+    gm.send({ type: 'GM_ACTION', action: { type: 'START_GAME' } });
+    await gm.next('STATE', (m) => m.state.phase === 'DEAL');
+    const late = await connect('NEXT2');
+    late.send({ type: 'JOIN', name: 'Eli', intent: 'join' });
+    expect((await late.next('ERROR')).code).toBe('SEAT_REQUESTED');
+    await gm.next('STATE', (m) => m.state.gmState!.seatRequests.length === 1);
+
+    // "Play again, same group" and the mid-game restart both deal straight away.
+    gm.send({ type: 'GM_ACTION', action: { type: 'START_GAME' } });
+    const session = await late.next('SESSION');
+    expect(session.isHost).toBe(false);
+    const view = await late.next('STATE');
+    expect(view.state.playerView?.me?.name).toBe('Eli');
+    const s = await gm.next('STATE', (m) => m.state.phase === 'DEAL' && m.state.gmState!.players.length === 6);
+    expect(s.state.gmState!.seatRequests).toHaveLength(0);
+
+    // Undoing the new deal keeps Eli seated: their token must not be orphaned.
+    gm.send({ type: 'UNDO' });
+    await gm.next('STATE', (m) => m.state.gmState!.players.length === 6);
+  });
 });

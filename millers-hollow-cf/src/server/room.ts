@@ -333,6 +333,8 @@ export class WerewolfRoom extends Server<Env> {
     }
 
     if (msg.type === 'GM_ACTION') {
+      // Seat them before the undo snapshot: undoing the deal must not orphan their new tokens.
+      if (msg.action.type === 'START_GAME' && this.state.phase !== 'LOBBY') this.admitWaitingDevices();
       const prevSnapshot = structuredClone(this.state);
       const { nextState, error } = applyGmAction(this.state, msg.action);
       if (error) {
@@ -428,6 +430,13 @@ export class WerewolfRoom extends Server<Env> {
       return;
     }
 
+    this.addPlayer(sender, cleanName);
+    this.saveMeta();
+    this.broadcastProjected();
+  }
+
+  /** Gives a socket a brand-new seat and tells it its token. Callers save and broadcast. */
+  private addPlayer(sender: Connection, cleanName: string) {
     const playerId = crypto.randomUUID();
     const token = crypto.randomUUID();
     const isHost = this.state.hostId === null;
@@ -449,9 +458,22 @@ export class WerewolfRoom extends Server<Env> {
     this.tokens.set(token, playerId);
 
     sender.serializeAttachment({ playerId } satisfies ConnAttachment);
-    this.saveMeta();
     this.send(sender, { type: 'SESSION', playerId, reconnectToken: token, isHost });
-    this.broadcastProjected();
+  }
+
+  /**
+   * "Play again, same group" and the mid-game restart deal without passing through the lobby,
+   * so devices that waited for a seat join the table here, in time to get a card.
+   */
+  private admitWaitingDevices() {
+    let admitted = false;
+    for (const conn of this.getConnections()) {
+      const req = this.attachmentOf(conn)?.seatRequest;
+      if (!req || this.state.players.length >= 19) continue;
+      this.addPlayer(conn, req.name);
+      admitted = true;
+    }
+    if (admitted) this.saveMeta();
   }
 
   /** Two "Alex"es at one table are unreadable on the GM's screen: the second becomes "Alex 2". */
