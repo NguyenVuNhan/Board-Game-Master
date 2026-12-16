@@ -3,8 +3,9 @@ import { Crosshair, Crown, Heart, Moon, PawPrint, Skull, Timer, Users } from 'lu
 import { hasOwnPower } from '../../shared/engine';
 import { WOLF_ROLES } from '../../shared/roles';
 import { tableRule } from '../../shared/tableRules';
-import type { ProjectedRoomState, RoleId } from '../../shared/types';
+import type { PlayerAction, ProjectedRoomState, RoleId } from '../../shared/types';
 import { HoldRevealCard } from '../components/HoldRevealCard';
+import { NightTurn } from '../components/NightTurn';
 import { useT } from '../lib/i18n';
 
 interface PlayerViewProps {
@@ -14,6 +15,7 @@ interface PlayerViewProps {
   onPeeked: () => void;
   /** A player with no seat in this game leaves for the home page. */
   onLeave: () => void;
+  onPlayerAction?: (a: PlayerAction) => void;
 }
 
 function formatClock(totalSec: number) {
@@ -22,7 +24,14 @@ function formatClock(totalSec: number) {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked, onLeave }: PlayerViewProps) {
+export function PlayerView({
+  state,
+  displaySeconds,
+  onExplainRole,
+  onPeeked,
+  onLeave,
+  onPlayerAction,
+}: PlayerViewProps) {
   const { t, tm, role } = useT();
   const [cardAtNight, setCardAtNight] = useState(false);
   const pv = state.playerView!;
@@ -139,6 +148,20 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked, onL
 
   // Night: the phone goes dark so a lit screen never gives anyone away. The card stays one tap away.
   if (state.phase === 'NIGHT') {
+    if (
+      state.mode === 'NO_GM' &&
+      (pv.myTurn?.kind === 'sleep' || pv.myTurn?.kind === 'act') &&
+      onPlayerAction
+    ) {
+      return (
+        <NightTurn
+          turn={pv.myTurn}
+          round={state.round}
+          tableRules={state.tableRules}
+          onAction={onPlayerAction}
+        />
+      );
+    }
     return (
       <div className="fixed inset-0 z-40 bg-black flex flex-col items-center justify-center px-6 text-center overflow-y-auto">
         {pv.myLastWords && (

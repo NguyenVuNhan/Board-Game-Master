@@ -71,6 +71,7 @@ export default function App() {
     sendSeatDeny,
     recoverHost,
     sendPeeked,
+    sendPlayerAction,
   } = useRoom(roomCode, playerName, joinOptions);
 
   // The GM's phone runs the whole game: don't let it lock mid-night while they read a script.
@@ -314,6 +315,7 @@ export default function App() {
                 onExplainRole={(id) => openRoleInfo(id, true)}
                 onPeeked={sendPeeked}
                 onLeave={forgetSeatAndLeave}
+                onPlayerAction={sendPlayerAction}
               />
             )}
             {/* Shown where the GM sets up; in play it lives behind a key button in the console. */}
