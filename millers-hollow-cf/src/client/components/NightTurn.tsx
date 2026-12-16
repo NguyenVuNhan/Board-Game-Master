@@ -373,17 +373,6 @@ export function NightTurn({ turn, round, tableRules, onAction }: NightTurnProps)
     const pack = v.pack;
     return (
       <div className="space-y-3.5">
-        <div className="grid grid-cols-2 gap-2.5">
-          {v.targets.map((target) =>
-            renderTargetButton(
-              target,
-              v.choice === target.id,
-              () => sendPackPick(target.id, wolfCaught, wolfInfect),
-              'danger'
-            )
-          )}
-        </div>
-
         {pack?.canCatch && (
           <button
             type="button"
@@ -427,6 +416,18 @@ export function NightTurn({ turn, round, tableRules, onAction }: NightTurnProps)
             {wolfInfect && <Check aria-hidden="true" className="w-4 h-4 shrink-0" />}
           </button>
         )}
+
+        {/* Switches sit above the victims: a lone wolf's tap on a victim settles the pack at once. */}
+        <div className="grid grid-cols-2 gap-2.5">
+          {v.targets.map((target) =>
+            renderTargetButton(
+              target,
+              v.choice === target.id,
+              () => sendPackPick(target.id, wolfCaught, wolfInfect),
+              'danger'
+            )
+          )}
+        </div>
 
         {pack && pack.picks.length > 0 && (
           <ul className="space-y-1 text-xs text-muted bg-raised/70 rounded-2xl px-3.5 py-2.5">
