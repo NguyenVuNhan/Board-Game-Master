@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import PartySocket from 'partysocket';
-import type { ClientMsg, GmAction, ProjectedRoomState, ServerMsg } from '../../shared/types';
+import type { ClientMsg, GameMode, GmAction, HostTableAction, PlayerAction, ProjectedRoomState, ServerMsg } from '../../shared/types';
 
 interface StoredSession {
   playerId: string;
@@ -27,6 +27,8 @@ export interface JoinRefusalInfo {
 export interface JoinOptions {
   /** 'create' only when this device just pressed Host; everything else joins an existing room. */
   intent: 'create' | 'join';
+  /** Set when creating a room: classic GM console or autopilot NO_GM. */
+  mode?: GameMode;
   /** Set when the GM reclaims their seat from the home screen. */
   recoveryCode?: string;
 }
@@ -72,13 +74,15 @@ export function useRoom(roomCode: string | null, playerName: string | null, opti
     socket.addEventListener('open', () => {
       setStatus('connected');
       const saved = readSaved();
-      const { intent, recoveryCode } = optionsRef.current;
+      const { intent, recoveryCode, mode } = optionsRef.current;
       // A saved seat always wins; a recovery code is only spent when there is nothing to resume.
       const joinMsg: ClientMsg = saved
         ? { type: 'JOIN', name: playerName, reconnectToken: saved.reconnectToken, intent: 'join' }
         : recoveryCode
           ? { type: 'JOIN', name: playerName, recoveryCode }
-          : { type: 'JOIN', name: playerName, intent };
+          : intent === 'create'
+            ? { type: 'JOIN', name: playerName, intent, mode }
+            : { type: 'JOIN', name: playerName, intent };
       socket.send(JSON.stringify(joinMsg));
     });
 
@@ -168,6 +172,18 @@ export function useRoom(roomCode: string | null, playerName: string | null, opti
 
   const sendGmAction = useCallback((action: GmAction) => send({ type: 'GM_ACTION', action }), [send]);
 
+  // ClientMsg gains PLAYER_ACTION / HOST_TABLE in the server task.
+  const sendPlayerAction = useCallback(
+    (action: PlayerAction) => send({ type: 'PLAYER_ACTION', action } as unknown as ClientMsg),
+    [send]
+  );
+
+  // ClientMsg gains PLAYER_ACTION / HOST_TABLE in the server task.
+  const sendHostTable = useCallback(
+    (action: HostTableAction) => send({ type: 'HOST_TABLE', action } as unknown as ClientMsg),
+    [send]
+  );
+
   const sendUndo = useCallback(() => send({ type: 'UNDO' }), [send]);
 
   /** Claim the GM seat from this device with the recovery code saved from the old one. */
@@ -196,6 +212,8 @@ export function useRoom(roomCode: string | null, playerName: string | null, opti
     joinError,
     clearError: () => setErrorMsg(null),
     sendGmAction,
+    sendPlayerAction,
+    sendHostTable,
     sendUndo,
     sendTimerControl,
     sendSeatAssign,

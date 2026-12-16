@@ -303,6 +303,39 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole, onLea
             <div className={`text-sm font-semibold shrink-0 ${meterTone}`}>{meterLabel}</div>
           </div>
 
+          {isHost ? (
+            <div
+              role="radiogroup"
+              aria-label={t('Game mode')}
+              className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-ground border border-line"
+            >
+              <button
+                type="button"
+                role="radio"
+                aria-checked={state.mode !== 'NO_GM'}
+                onClick={() => onGmAction({ type: 'SET_MODE', mode: 'GM' })}
+                className={`min-h-11 px-3 rounded-xl text-xs sm:text-sm font-semibold transition ${
+                  state.mode !== 'NO_GM' ? 'bg-accent text-white' : 'text-muted hover:text-ink'
+                }`}
+              >
+                {t('With a Game Master')}
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={state.mode === 'NO_GM'}
+                onClick={() => onGmAction({ type: 'SET_MODE', mode: 'NO_GM' })}
+                className={`min-h-11 px-3 rounded-xl text-xs sm:text-sm font-semibold transition ${
+                  state.mode === 'NO_GM' ? 'bg-accent text-white' : 'text-muted hover:text-ink'
+                }`}
+              >
+                {t('Everyone plays')}
+              </button>
+            </div>
+          ) : state.mode === 'NO_GM' ? (
+            <p className="text-xs font-medium text-accent-ink">{t('Everyone plays: no Game Master this game.')}</p>
+          ) : null}
+
           {/* Balance Gauge */}
           <div className="space-y-1.5">
             <div className="flex justify-between text-xs font-medium">
@@ -697,7 +730,11 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole, onLea
                 {t('Deal the cards')}
               </button>
             ) : (
-              <p className="text-xs text-accent-ink font-medium">{t('Waiting for the Game Master to deal roles…')}</p>
+              <p className="text-xs text-accent-ink font-medium">
+                {state.mode === 'NO_GM'
+                  ? t('Waiting for the host to deal roles…')
+                  : t('Waiting for the Game Master to deal roles…')}
+              </p>
             )}
           </div>
         </section>

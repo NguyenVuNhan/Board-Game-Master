@@ -48,10 +48,17 @@ export async function newPhone(
 }
 
 /** The GM opens the home page and hosts a new room. */
-export async function hostGame(browser: Browser, gmName = 'Nhan', opts: { share?: ShareMode } = {}) {
+export async function hostGame(
+  browser: Browser,
+  gmName = 'Nhan',
+  opts: { share?: ShareMode; mode?: 'GM' | 'NO_GM' } = {}
+) {
   const { page } = await newPhone(browser, { touch: true, share: opts.share });
   await page.goto('/');
   await page.locator('#display-name').fill(gmName);
+  if (opts.mode === 'NO_GM') {
+    await page.getByRole('radio', { name: 'Everyone plays' }).tap();
+  }
   await page.getByRole('button', { name: 'Host a new game' }).tap();
   await page.waitForURL(/\/room\//);
   const code = page.url().split('/room/')[1];
