@@ -196,63 +196,6 @@ export function PlayerView({
           {cardAtNight ? (
             <div className="space-y-3">
               {card()}
-
-      {showDayExtras && onPlayerAction && (
-        <div className="space-y-2.5">
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setJudgePressed(true);
-                onPlayerAction({ type: 'JUDGE_SIGNAL' });
-              }}
-              className="h-10 px-3.5 rounded-xl bg-surface hover:bg-raised text-xs font-medium text-muted hover:text-ink transition"
-            >
-              {t('Call a second vote')}
-            </button>
-            {allowSelfDestruct && (
-              <button
-                type="button"
-                onClick={() => setConfirmSelfDestruct(true)}
-                className="h-10 px-3.5 rounded-xl bg-surface hover:bg-raised text-xs font-medium text-muted hover:text-ink transition"
-              >
-                {t('Reveal and die')}
-              </button>
-            )}
-          </div>
-
-          {judgePressed && pv.judgeArmed !== undefined && (
-            <p role="status" className="text-xs text-muted text-center">
-              {pv.judgeArmed ? t('Second vote called') : t('Second vote cancelled')}
-            </p>
-          )}
-
-          {confirmSelfDestruct && (
-            <div role="alertdialog" aria-label={t('Reveal and die')} className="bg-surface rounded-2xl p-3.5 text-center space-y-2.5">
-              <p className="text-sm text-ink">{t('Reveal your card and die now?')}</p>
-              <div className="flex items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setConfirmSelfDestruct(false);
-                    onPlayerAction({ type: 'SELF_DESTRUCT' });
-                  }}
-                  className="h-10 px-4 rounded-xl bg-danger-deep hover:bg-danger text-white text-xs font-semibold transition"
-                >
-                  {t('Yes, reveal')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmSelfDestruct(false)}
-                  className="h-10 px-4 rounded-xl bg-raised hover:bg-line text-ink text-xs font-medium transition"
-                >
-                  {t('Cancel')}
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
               <button
                 type="button"
                 onClick={() => setCardAtNight(false)}
@@ -318,15 +261,7 @@ export function PlayerView({
               {t('Your last words')}
             </span>
           )}
-          {showBallot && pv.myTurn?.kind === 'ballot' && onPlayerAction && (
-        <DayBallot turn={pv.myTurn} onAction={onPlayerAction} />
-      )}
-
-      {showResolve && pv.myTurn?.kind === 'resolve' && onPlayerAction && (
-        <ChainPicker turn={pv.myTurn} tableRules={state.tableRules} onAction={onPlayerAction} />
-      )}
-
-      {myFinalShot && !showResolve && (
+          {myFinalShot && (
             <span className="px-2 py-0.5 rounded bg-accent/20 text-accent-ink text-xs font-medium">
               {t('Your final shot')}
             </span>
