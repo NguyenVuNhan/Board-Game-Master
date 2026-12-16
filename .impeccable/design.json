@@ -1,0 +1,513 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-13T08:22:25+00:00",
+  "title": "Design System: Miller's Hollow",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Night Ground",
+        "tonalRamp": [
+          "oklch(15% 0.006 285)",
+          "oklch(25% 0.007 285)",
+          "oklch(35% 0.009 285)",
+          "oklch(45% 0.01 285)",
+          "oklch(58% 0.012 285)",
+          "oklch(70% 0.01 285)",
+          "oklch(82% 0.008 285)",
+          "oklch(95% 0.006 285)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Table Surface",
+        "tonalRamp": [
+          "oklch(15% 0.009 285)",
+          "oklch(25% 0.011 285)",
+          "oklch(35% 0.013 285)",
+          "oklch(45% 0.016 285)",
+          "oklch(58% 0.017 285)",
+          "oklch(70% 0.015 285)",
+          "oklch(82% 0.012 285)",
+          "oklch(95% 0.009 285)"
+        ]
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "Raised Felt",
+        "tonalRamp": [
+          "oklch(15% 0.01 285)",
+          "oklch(25% 0.012 285)",
+          "oklch(35% 0.015 285)",
+          "oklch(45% 0.017 285)",
+          "oklch(58% 0.019 285)",
+          "oklch(70% 0.016 285)",
+          "oklch(82% 0.013 285)",
+          "oklch(95% 0.01 285)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Quiet Line",
+        "tonalRamp": [
+          "oklch(15% 0.012 285)",
+          "oklch(25% 0.015 285)",
+          "oklch(35% 0.019 285)",
+          "oklch(45% 0.022 285)",
+          "oklch(58% 0.024 285)",
+          "oklch(70% 0.02 285)",
+          "oklch(82% 0.016 285)",
+          "oklch(95% 0.012 285)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Bone Ink",
+        "tonalRamp": [
+          "oklch(15% 0.002 286)",
+          "oklch(25% 0.003 286)",
+          "oklch(35% 0.004 286)",
+          "oklch(45% 0.004 286)",
+          "oklch(58% 0.005 286)",
+          "oklch(70% 0.004 286)",
+          "oklch(82% 0.003 286)",
+          "oklch(95% 0.002 286)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Ash",
+        "tonalRamp": [
+          "oklch(15% 0.006 286)",
+          "oklch(25% 0.008 286)",
+          "oklch(35% 0.01 286)",
+          "oklch(45% 0.011 286)",
+          "oklch(58% 0.013 286)",
+          "oklch(70% 0.011 286)",
+          "oklch(82% 0.009 286)",
+          "oklch(95% 0.006 286)"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Party Violet",
+        "tonalRamp": [
+          "oklch(15% 0.113 293)",
+          "oklch(25% 0.142 293)",
+          "oklch(35% 0.171 293)",
+          "oklch(45% 0.201 293)",
+          "oklch(58% 0.221 293)",
+          "oklch(70% 0.186 293)",
+          "oklch(82% 0.151 293)",
+          "oklch(95% 0.113 293)"
+        ]
+      },
+      "accent-ink": {
+        "role": "primary",
+        "displayName": "Lilac Ink",
+        "tonalRamp": [
+          "oklch(15% 0.074 293)",
+          "oklch(25% 0.093 293)",
+          "oklch(35% 0.112 293)",
+          "oklch(45% 0.131 293)",
+          "oklch(58% 0.144 293)",
+          "oklch(70% 0.121 293)",
+          "oklch(82% 0.098 293)",
+          "oklch(95% 0.074 293)"
+        ]
+      },
+      "accent-deep": {
+        "role": "primary",
+        "displayName": "Deep Violet",
+        "tonalRamp": [
+          "oklch(15% 0.108 293)",
+          "oklch(25% 0.136 293)",
+          "oklch(35% 0.164 293)",
+          "oklch(45% 0.192 293)",
+          "oklch(58% 0.212 293)",
+          "oklch(70% 0.178 293)",
+          "oklch(82% 0.144 293)",
+          "oklch(95% 0.108 293)"
+        ]
+      },
+      "danger": {
+        "role": "secondary",
+        "displayName": "Wolf Red",
+        "tonalRamp": [
+          "oklch(15% 0.103 25)",
+          "oklch(25% 0.13 25)",
+          "oklch(35% 0.157 25)",
+          "oklch(45% 0.183 25)",
+          "oklch(58% 0.202 25)",
+          "oklch(70% 0.17 25)",
+          "oklch(82% 0.138 25)",
+          "oklch(95% 0.103 25)"
+        ]
+      },
+      "danger-ink": {
+        "role": "secondary",
+        "displayName": "Wolf Red Ink",
+        "tonalRamp": [
+          "oklch(15% 0.083 25)",
+          "oklch(25% 0.105 25)",
+          "oklch(35% 0.127 25)",
+          "oklch(45% 0.148 25)",
+          "oklch(58% 0.164 25)",
+          "oklch(70% 0.138 25)",
+          "oklch(82% 0.112 25)",
+          "oklch(95% 0.083 25)"
+        ]
+      },
+      "danger-deep": {
+        "role": "secondary",
+        "displayName": "Deep Wolf Red",
+        "tonalRamp": [
+          "oklch(15% 0.098 27)",
+          "oklch(25% 0.124 27)",
+          "oklch(35% 0.149 27)",
+          "oklch(45% 0.175 27)",
+          "oklch(58% 0.192 27)",
+          "oklch(70% 0.162 27)",
+          "oklch(82% 0.131 27)",
+          "oklch(95% 0.098 27)"
+        ]
+      },
+      "good": {
+        "role": "secondary",
+        "displayName": "Village Green",
+        "tonalRamp": [
+          "oklch(15% 0.093 149)",
+          "oklch(25% 0.117 149)",
+          "oklch(35% 0.142 149)",
+          "oklch(45% 0.166 149)",
+          "oklch(58% 0.183 149)",
+          "oklch(70% 0.154 149)",
+          "oklch(82% 0.125 149)",
+          "oklch(95% 0.093 149)"
+        ]
+      },
+      "good-ink": {
+        "role": "secondary",
+        "displayName": "Village Green Ink",
+        "tonalRamp": [
+          "oklch(15% 0.088 150)",
+          "oklch(25% 0.111 150)",
+          "oklch(35% 0.134 150)",
+          "oklch(45% 0.157 150)",
+          "oklch(58% 0.173 150)",
+          "oklch(70% 0.146 150)",
+          "oklch(82% 0.118 150)",
+          "oklch(95% 0.088 150)"
+        ]
+      },
+      "charm": {
+        "role": "secondary",
+        "displayName": "Charm Pink",
+        "tonalRamp": [
+          "oklch(15% 0.098 354)",
+          "oklch(25% 0.124 354)",
+          "oklch(35% 0.149 354)",
+          "oklch(45% 0.175 354)",
+          "oklch(58% 0.192 354)",
+          "oklch(70% 0.162 354)",
+          "oklch(82% 0.131 354)",
+          "oklch(95% 0.098 354)"
+        ]
+      },
+      "charm-ink": {
+        "role": "secondary",
+        "displayName": "Charm Pink Ink",
+        "tonalRamp": [
+          "oklch(15% 0.083 354)",
+          "oklch(25% 0.105 354)",
+          "oklch(35% 0.127 354)",
+          "oklch(45% 0.148 354)",
+          "oklch(58% 0.164 354)",
+          "oklch(70% 0.138 354)",
+          "oklch(82% 0.112 354)",
+          "oklch(95% 0.083 354)"
+        ]
+      },
+      "charm-deep": {
+        "role": "secondary",
+        "displayName": "Deep Charm Pink",
+        "tonalRamp": [
+          "oklch(15% 0.093 357)",
+          "oklch(25% 0.117 357)",
+          "oklch(35% 0.142 357)",
+          "oklch(45% 0.166 357)",
+          "oklch(58% 0.183 357)",
+          "oklch(70% 0.154 357)",
+          "oklch(82% 0.125 357)",
+          "oklch(95% 0.093 357)"
+        ]
+      },
+      "gold": {
+        "role": "secondary",
+        "displayName": "Captain Gold",
+        "tonalRamp": [
+          "oklch(15% 0.074 80)",
+          "oklch(25% 0.093 80)",
+          "oklch(35% 0.112 80)",
+          "oklch(45% 0.131 80)",
+          "oklch(58% 0.144 80)",
+          "oklch(70% 0.121 80)",
+          "oklch(82% 0.098 80)",
+          "oklch(95% 0.074 80)"
+        ]
+      },
+      "gold-ink": {
+        "role": "secondary",
+        "displayName": "Captain Gold Ink",
+        "tonalRamp": [
+          "oklch(15% 0.083 95)",
+          "oklch(25% 0.105 95)",
+          "oklch(35% 0.127 95)",
+          "oklch(45% 0.148 95)",
+          "oklch(58% 0.164 95)",
+          "oklch(70% 0.138 95)",
+          "oklch(82% 0.112 95)",
+          "oklch(95% 0.083 95)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Home screen title only."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Role name on the night step card, view titles, player card title."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Primary button labels, player names, card titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default copy and control text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Chips, step counters, meta lines."
+      },
+      "numeral": {
+        "displayName": "Numeral",
+        "purpose": "Day timer; tabular figures for codes and counts."
+      }
+    },
+    "shadows": [
+      {
+        "name": "lift",
+        "value": "0 12px 32px -8px rgba(0, 0, 0, 0.6)",
+        "purpose": "Active night step card, role-art thumbnails and the More menu popover."
+      },
+      {
+        "name": "glow",
+        "value": "0 8px 24px -6px rgba(124, 58, 237, 0.55)",
+        "purpose": "Primary violet action and app mark only; removed when disabled."
+      },
+      {
+        "name": "card",
+        "value": "0 24px 48px -12px rgba(0, 0, 0, 0.7)",
+        "purpose": "Hold-to-reveal role card faces."
+      }
+    ],
+    "motion": [
+      {
+        "name": "card-flip",
+        "value": "transform 480ms cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Hold-to-reveal flip; 150ms ease under reduced motion."
+      },
+      {
+        "name": "lantern-pulse",
+        "value": "border-color 3.6s ease-in-out infinite (40% to 90% violet)",
+        "purpose": "Active night step border breathing; off under reduced motion."
+      },
+      {
+        "name": "state",
+        "value": "150ms ease (Tailwind transition default); progress segments 300ms",
+        "purpose": "Hover, fill and border state changes."
+      },
+      {
+        "name": "press",
+        "value": "scale(0.98)",
+        "purpose": "Primary action active state."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ],
+    "focus": {
+      "value": "outline: 2px solid #B69CFF; outline-offset: 2px; border-radius: 12px",
+      "purpose": "Single keyboard focus treatment everywhere."
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Action",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one violet action per view; 56px full-width bar pinned under the thumb. During an even-pacing hold it stays violet: 35% base with a Party Violet fill sweeping across.",
+      "html": "<button class=\"ds-btn-primary\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg>Next step</button> <button class=\"ds-btn-primary\" disabled><span class=\"ds-hold\" style=\"width:60%\"></span><span class=\"ds-btn-l\">Hold 3s</span></button>",
+      "css": ".ds-btn-primary{font-family:\"Be Vietnam Pro\",system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:56px;padding:0 20px;border:none;border-radius:16px;background:#7C3AED;color:#fff;font-weight:700;font-size:16px;box-shadow:0 8px 24px -6px rgba(124,58,237,0.55);transition:filter .15s,transform .15s;cursor:pointer}.ds-btn-primary:hover{filter:brightness(1.1)}.ds-btn-primary:active{transform:scale(0.98)}.ds-btn-primary:focus-visible{outline:2px solid #B69CFF;outline-offset:2px}.ds-btn-primary:disabled{background:rgba(124,58,237,0.35);color:rgba(255,255,255,0.8);box-shadow:none}.ds-btn-primary{position:relative;overflow:hidden;font-variant-numeric:tabular-nums;margin-bottom:8px}.ds-hold{position:absolute;top:0;bottom:0;left:0;background:#7C3AED;transition:width 1s linear}.ds-btn-l{position:relative}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Surface-filled companion action; no border.",
+      "html": "<button class=\"ds-btn-secondary\">Skip</button>",
+      "css": ".ds-btn-secondary{font-family:\"Be Vietnam Pro\",system-ui,sans-serif;height:56px;padding:0 20px;border:none;border-radius:16px;background:#1C1C24;color:#F4F4F5;font-weight:600;font-size:16px;transition:background .15s;cursor:pointer}.ds-btn-secondary:hover{background:#272731}.ds-btn-secondary:focus-visible{outline:2px solid #B69CFF;outline-offset:2px}"
+    },
+    {
+      "name": "Outline Accent Button",
+      "kind": "button",
+      "refersTo": "button-outline-accent",
+      "description": "Violet-outlined action beside an input (Join).",
+      "html": "<button class=\"ds-btn-outline\">Join</button>",
+      "css": ".ds-btn-outline{font-family:\"Be Vietnam Pro\",system-ui,sans-serif;height:48px;padding:0 20px;border:1px solid rgba(124,58,237,0.5);border-radius:16px;background:#121216;color:#B69CFF;font-weight:600;font-size:14px;transition:background .15s;cursor:pointer}.ds-btn-outline:hover{background:rgba(124,58,237,0.15)}.ds-btn-outline:focus-visible{outline:2px solid #B69CFF;outline-offset:2px}"
+    },
+    {
+      "name": "Pill Tool",
+      "kind": "button",
+      "refersTo": "button-pill",
+      "description": "40px surface pill for the GM's everyday tools; toggled pills tint violet; a round icon pill opens the More menu.",
+      "html": "<div class=\"ds-tools\"><button class=\"ds-pill ds-pill-on\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 22h14\"/><path d=\"M5 2h14\"/><path d=\"M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22\"/><path d=\"M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2\"/></svg>Even pacing</button><button class=\"ds-pill\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 14 4 9l5-5\"/><path d=\"M4 9h10.5a5.5 5.5 0 0 1 0 11H11\"/></svg>Undo</button><button class=\"ds-pill ds-pill-icon\" aria-label=\"More\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/><circle cx=\"5\" cy=\"12\" r=\"1\"/></svg></button></div>",
+      "css": ".ds-tools{display:flex;flex-wrap:wrap;gap:6px}.ds-pill{font-family:\"Be Vietnam Pro\",system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 12px;border:none;border-radius:9999px;background:#1C1C24;color:#F4F4F5;font-weight:500;font-size:14px;transition:background .15s;cursor:pointer}.ds-pill:hover{background:#272731}.ds-pill-on{background:rgba(124,58,237,0.2);color:#B69CFF}.ds-pill-icon{width:40px;padding:0}.ds-pill:focus-visible{outline:2px solid #B69CFF;outline-offset:2px}"
+    },
+    {
+      "name": "More Menu",
+      "kind": "custom",
+      "refersTo": "menu",
+      "description": "Popover holding secondary and destructive GM tools (Even pacing by day, Recovery code, Restart).",
+      "html": "<div class=\"ds-menu\"><button class=\"ds-mi\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z\"/><circle cx=\"16.5\" cy=\"7.5\" r=\".5\"/></svg>Recovery code</button><button class=\"ds-mi ds-mi-danger\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m18 14 4 4-4 4\"/><path d=\"m18 2 4 4-4 4\"/><path d=\"M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22\"/><path d=\"M2 6h1.972a4 4 0 0 1 3.6 2.2\"/><path d=\"M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45\"/></svg>Restart</button></div>",
+      "css": ".ds-menu{font-family:\"Be Vietnam Pro\",system-ui,sans-serif;width:224px;padding:6px;border-radius:16px;background:#272731;box-shadow:0 12px 32px -8px rgba(0,0,0,0.6);display:flex;flex-direction:column;gap:2px}.ds-mi{display:flex;align-items:center;gap:10px;width:100%;height:44px;padding:0 12px;border:none;border-radius:12px;background:transparent;color:#F4F4F5;font:inherit;font-size:14px;font-weight:500;text-align:left;cursor:pointer}.ds-mi svg{color:#A1A1AA}.ds-mi:hover{background:#33333F}.ds-mi-danger,.ds-mi-danger svg{color:#F87171}.ds-mi:focus-visible{outline:2px solid #B69CFF;outline-offset:2px}"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "48px ground well; border turns violet on focus.",
+      "html": "<input class=\"ds-input\" placeholder=\"Your name\" />",
+      "css": ".ds-input{font-family:\"Be Vietnam Pro\",system-ui,sans-serif;width:100%;height:48px;padding:0 14px;background:#121216;border:1px solid #33333F;border-radius:16px;color:#F4F4F5;font-size:16px;outline:none;transition:border-color .15s}.ds-input::placeholder{color:#A1A1AA}.ds-input:focus{border-color:#7C3AED}"
+    },
+    {
+      "name": "Status Chips",
+      "kind": "chip",
+      "refersTo": "chip-accent",
+      "description": "Read-only status pills tinted by meaning; phase chips (Night violet, Dawn red, Day neutral) and neutral outcome chips (Won / Lost).",
+      "html": "<span class=\"ds-chip ds-chip-accent\">Wakes now</span> <span class=\"ds-chip ds-chip-charm\">Charmed</span> <span class=\"ds-chip ds-chip-danger\">Dead</span><br><br><span class=\"ds-chip ds-chip-accent\">Night 2</span> <span class=\"ds-chip ds-chip-danger\">Dawn 2</span> <span class=\"ds-chip ds-chip-day\">Day 2</span> <span class=\"ds-chip ds-chip-won\">Won</span> <span class=\"ds-chip ds-chip-lost\">Lost</span>",
+      "css": ".ds-chip{font-family:\"Be Vietnam Pro\",system-ui,sans-serif;display:inline-block;padding:2px 8px;border-radius:9999px;font-size:12px;font-weight:700}.ds-chip-accent{background:rgba(124,58,237,0.2);color:#B69CFF}.ds-chip-charm{background:rgba(236,72,153,0.15);color:#F472B6;font-weight:600}.ds-chip-danger{background:rgba(239,68,68,0.2);color:#F87171}.ds-chip-day{background:#272731;color:#F4F4F5}.ds-chip-won{background:#F4F4F5;color:#121216}.ds-chip-lost{background:#272731;color:#A1A1AA}"
+    },
+    {
+      "name": "Header",
+      "kind": "nav",
+      "description": "Sticky translucent header with violet mark and pill room code (Be Vietnam Pro, tabular figures; no monospace).",
+      "html": "<header class=\"ds-header\"><span class=\"ds-mark\"></span><span class=\"ds-brand\">Miller's Hollow</span><span class=\"ds-code\">K7QX</span></header>",
+      "css": ".ds-header{font-family:\"Be Vietnam Pro\",system-ui,sans-serif;display:flex;align-items:center;gap:10px;height:64px;padding:0 12px;background:rgba(18,18,22,0.85);backdrop-filter:blur(12px)}.ds-mark{width:36px;height:36px;border-radius:12px;background:#7C3AED;box-shadow:0 8px 24px -6px rgba(124,58,237,0.55)}.ds-brand{color:#F4F4F5;font-weight:800;font-size:16px;flex:1}.ds-code{background:#1C1C24;color:#F4F4F5;border-radius:9999px;padding:8px 14px;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}"
+    },
+    {
+      "name": "Night Step Card",
+      "kind": "card",
+      "refersTo": "card-surface",
+      "description": "Signature GM anchor: breathing violet border, segmented progress ending in a right-aligned step count, role art and name.",
+      "html": "<section class=\"ds-step\"><div class=\"ds-prog\"><i class=\"d\"></i><i class=\"d\"></i><i class=\"c\"></i><i></i><i></i><b>Step 3/5</b></div><div class=\"ds-step-row\"><div class=\"ds-art\"></div><h2>Seer</h2></div></section>",
+      "css": "@keyframes ds-lantern{0%,100%{border-color:rgba(124,58,237,0.4)}50%{border-color:rgba(182,156,255,0.9)}}.ds-step{font-family:\"Be Vietnam Pro\",system-ui,sans-serif;background:#1C1C24;border:2px solid rgba(124,58,237,0.4);border-radius:24px;padding:16px;box-shadow:0 12px 32px -8px rgba(0,0,0,0.6);animation:ds-lantern 3.6s ease-in-out infinite}.ds-prog{display:flex;gap:4px;align-items:center;margin-bottom:16px}.ds-prog i{flex:1;height:6px;border-radius:9999px;background:#272731}.ds-prog i.d{background:#7C3AED}.ds-prog i.c{background:#B69CFF}.ds-prog b{color:#B69CFF;font-size:12px;font-variant-numeric:tabular-nums;margin-left:8px}.ds-step-row{display:flex;gap:16px;align-items:flex-start}.ds-art{width:80px;aspect-ratio:3/4;border-radius:16px;background:#272731;box-shadow:0 12px 32px -8px rgba(0,0,0,0.6)}.ds-step h2{margin:0;color:#F4F4F5;font-size:24px;font-weight:800;letter-spacing:-0.015em}@media (prefers-reduced-motion:reduce){.ds-step{animation:none}}"
+    },
+    {
+      "name": "Player Card",
+      "kind": "card",
+      "refersTo": "player-card",
+      "description": "Grid tile whose border carries state; dead fades to ground.",
+      "html": "<div class=\"ds-players\"><div class=\"ds-pc ds-pc-wake\"><div class=\"ds-pc-art\"></div><span>Linh</span></div><div class=\"ds-pc ds-pc-target\"><div class=\"ds-pc-art\"></div><span>Minh</span></div><div class=\"ds-pc ds-pc-dead\"><div class=\"ds-pc-art\"></div><span>Huy</span></div></div>",
+      "css": ".ds-players{font-family:\"Be Vietnam Pro\",system-ui,sans-serif;display:grid;grid-template-columns:1fr 1fr;gap:10px}.ds-pc{display:flex;align-items:center;gap:10px;padding:12px;border:2px solid transparent;border-radius:24px;background:#1C1C24;color:#F4F4F5;font-weight:700;font-size:15px;transition:border-color .2s,background .2s}.ds-pc-art{width:44px;aspect-ratio:3/4;border-radius:12px;background:#272731}.ds-pc-wake{border-color:#7C3AED}.ds-pc-target{background:rgba(239,68,68,0.1);border-color:#EF4444}.ds-pc-dead{background:#121216;border-color:#1C1C24;color:#A1A1AA;text-decoration:line-through}.ds-pc-dead .ds-pc-art{filter:grayscale(1) brightness(.5)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Lit Phone at a Dark Table",
+    "overview": "A dark party-game app executed to the category standard: Jackbox-scale clarity (big type, one action at a time) with Linear / Arc precision (a tight type scale, quiet surfaces, crisp states). The fixed card art is the only illustration and the hero of every screen it appears on; everything around it is a calm, filled, rounded surface on a violet-tinted near-black, with exactly one violet action asking to be pressed.\n\nDensity is phone-first and thumb-sized. Controls are 40px at minimum and the screen's main action is a full-width 56px bar pinned under the thumb. Surfaces separate by fill (ground, surface, raised), not by hairlines; borders appear only as state (selected, targeted, focused). Colour beyond violet is semantic: red means wolves and death, green means village help, pink means charms and lovers, gold means the Captain.\n\nThis world replaces the earlier candlelit-woodcut slate-and-amber dashboard; hairline-bordered slate panels and amber-as-default are rejected.",
+    "keyCharacteristics": [
+      "Violet-tinted near-black ground with three fill steps for depth.",
+      "One violet action colour; status hues only where they carry meaning.",
+      "Be Vietnam Pro throughout, extra-bold titles, tabular figures for timers and codes.",
+      "Generous radii (12-24px) and pill chips; card art at 3:4 with soft rounded corners.",
+      "Lucide line icons paired with text labels on actions."
+    ],
+    "rules": [
+      {
+        "name": "The One Voice Rule",
+        "body": "Party Violet is the only action colour. One filled violet button per view; everything else is surface-filled or violet-outlined.",
+        "section": "colors"
+      },
+      {
+        "name": "The Status Means Something Rule",
+        "body": "Red, green, pink and gold appear only when they carry game meaning (wolf, help, charm/love, Captain). Never as decoration or variety. Phase chips follow it too: Night is a violet tint, Dawn (deaths) a red tint, Day stays neutral; outcomes such as Won / Lost are neutral, not green and red.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ink-On-Dark Rule",
+        "body": "Each hue has an `-ink` step for text and icons on dark and a solid/`-deep` step for fills under white text. Never set the base fill hue as small text on the ground.",
+        "section": "colors"
+      },
+      {
+        "name": "The Weight Not Face Rule",
+        "body": "Hierarchy comes from size and weight in one family. Do not introduce a second display face, and no monospace: room codes, recovery codes and timers are Be Vietnam Pro with tabular figures.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Anything that counts, ticks or must be read aloud as characters (timers, room codes, vote counts, steps) uses tabular numerals.",
+        "section": "typography"
+      },
+      {
+        "name": "The Balanced Heading Rule",
+        "body": "h1-h3 use `text-wrap: balance` and -0.015em tracking globally.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sentence Case Rule",
+        "body": "English UI labels, buttons and headings read in sentence case (\"Next role\", \"Copy link\", \"Start night 1\"); role names stay capitalised (Seer, Werewolves, Simple Villager), as do the Captain and other in-game proper nouns. Display casing lives in the English override map (`src/shared/i18n/en.ts`) so lookup keys never change; no `uppercase` transforms on labels.",
+        "section": "typography"
+      },
+      {
+        "name": "The Fill Before Line Rule",
+        "body": "Separate surfaces by fill. A border appears only to signal state: selected (accent), targeted (danger / charm), focused (accent-ink), or the input at rest.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Glow Is The Button Rule",
+        "body": "The violet glow marks the one thing to press. If it is not the primary action, it does not glow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep exactly one Party Violet filled action per view, with the Glow shadow.",
+      "Do separate surfaces by the ground / surface / raised fill steps.",
+      "Do use the `-ink` step of a hue for text and icons on dark, and the solid / `-deep` step under white text.",
+      "Do pair Lucide line icons with a text label on actions; icon-only controls need an aria-label.",
+      "Do use tabular figures for timers, room codes, counts and step indicators.",
+      "Do write English labels in sentence case through the English override map; keep role names capitalised.",
+      "Do put secondary and destructive GM tools in the More menu, not the toolbar.",
+      "Do keep touch targets at 40px or more, and the main action at 56px, full width.",
+      "Do show state with a 2px border on a card that already reserves a transparent 2px border."
+    ],
+    "donts": [
+      "Don't draw hairline borders around panels to separate them; that was the replaced slate dashboard.",
+      "Don't use amber or gold as a general accent; gold belongs to the Captain.",
+      "Don't use red, green or pink decoratively; each means a specific game state.",
+      "Don't add a second typeface (monospace included) or tighten body copy below 0.75rem.",
+      "Don't colour phase or outcome chips gold or green; Day and Won / Lost stay neutral.",
+      "Don't put glow or halo shadows on anything but the primary action and the app mark.",
+      "Don't add new illustration; the fixed card art is the only imagery."
+    ]
+  }
+}

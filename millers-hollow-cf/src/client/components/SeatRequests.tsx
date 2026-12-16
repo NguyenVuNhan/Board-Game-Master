@@ -25,13 +25,13 @@ export function SeatRequests({ requests, players, onAssign, onDeny }: SeatReques
           <div
             key={req.requestId}
             role="alert"
-            className="bg-slateink border border-amberlamp/50 rounded-2xl p-4 space-y-3"
+            className="bg-surface border border-accent/50 rounded-3xl p-4 space-y-3"
           >
             <div className="flex items-start gap-2.5">
-              <Smartphone aria-hidden="true" className="w-4 h-4 text-amberlamp mt-0.5 shrink-0" />
-              <p className="text-sm text-parchment">
+              <Smartphone aria-hidden="true" className="w-4 h-4 text-accent-ink mt-0.5 shrink-0" />
+              <p className="text-sm text-ink">
                 <strong>{req.name}</strong> {t('is on a new device and wants back in.')}{' '}
-                <span className="text-ash">
+                <span className="text-muted">
                   {t('Only give a seat to the person it belongs to: they will see that card.')}
                 </span>
               </p>
@@ -41,7 +41,7 @@ export function SeatRequests({ requests, players, onAssign, onDeny }: SeatReques
                 <button
                   type="button"
                   onClick={() => onAssign(req.requestId, match.id)}
-                  className="h-10 px-3.5 rounded-lg bg-amberlamp text-obsidian text-sm font-semibold hover:brightness-110 transition"
+                  className="h-10 px-3.5 rounded-xl bg-accent text-white text-sm font-semibold hover:brightness-110 transition"
                 >
                   {t('Give {name}’s seat', { name: match.name })}
                 </button>
@@ -49,21 +49,21 @@ export function SeatRequests({ requests, players, onAssign, onDeny }: SeatReques
               <button
                 type="button"
                 onClick={() => onDeny(req.requestId)}
-                className="h-10 px-3.5 rounded-lg bg-obsidian border border-hairline hover:border-crimson/60 text-sm font-medium text-parchment transition"
+                className="h-10 px-3.5 rounded-xl bg-raised border border-transparent hover:bg-line text-sm font-medium text-ink transition"
               >
                 {t('Turn down')}
               </button>
             </div>
             {others.length > 0 && (
               <div className="space-y-1.5">
-                <p className="text-sm text-ash">{match ? t('Or another offline seat:') : t('Offline seats:')}</p>
+                <p className="text-sm text-muted">{match ? t('Or another offline seat:') : t('Offline seats:')}</p>
                 <div className="flex flex-wrap gap-1.5">
                   {others.map((p) => (
                     <button
                       key={p.id}
                       type="button"
                       onClick={() => onAssign(req.requestId, p.id)}
-                      className="h-10 px-3 rounded-lg bg-obsidian border border-hairline hover:border-amberlamp/50 text-sm text-parchment transition"
+                      className="h-10 px-3 rounded-xl bg-raised border border-transparent hover:bg-line text-sm text-ink transition"
                     >
                       {p.name}
                     </button>
@@ -72,7 +72,7 @@ export function SeatRequests({ requests, players, onAssign, onDeny }: SeatReques
               </div>
             )}
             {offline.length === 0 && (
-              <p className="text-sm text-ash">
+              <p className="text-sm text-muted">
                 {t(
                   'Every seat is connected. Ask them to close the game on their old device first, then their seat shows up here.'
                 )}

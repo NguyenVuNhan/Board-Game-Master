@@ -29,26 +29,26 @@ export function ShareModal({ open, roomCode, onCopy, onClose }: ShareModalProps)
         role="dialog"
         aria-modal="true"
         aria-labelledby="share-title"
-        className="w-full max-w-sm bg-slateink border border-hairline rounded-2xl p-6 space-y-5 shadow-[0_24px_60px_rgba(0,0,0,0.6)]"
+        className="w-full max-w-sm bg-surface border border-transparent rounded-3xl p-6 space-y-5 shadow-[0_24px_60px_rgba(0,0,0,0.6)]"
       >
         <div className="flex items-start justify-between">
           <div>
-            <h2 id="share-title" className="font-serif text-lg font-semibold text-parchment">
+            <h2 id="share-title" className="font-display text-lg font-bold text-ink">
               {t('Invite Friends')}
             </h2>
-            <p className="text-xs text-ash mt-0.5">{t('Scan with a phone camera, or share the code.')}</p>
+            <p className="text-xs text-muted mt-0.5">{t('Scan with a phone camera, or share the code.')}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={t('Close invite')}
-            className="w-10 h-10 rounded-lg bg-obsidian border border-hairline flex items-center justify-center text-ash hover:text-parchment"
+            className="w-10 h-10 rounded-xl bg-raised border border-transparent flex items-center justify-center text-muted hover:text-ink"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="bg-parchment p-4 rounded-xl flex items-center justify-center">
+        <div className="bg-ink p-4 rounded-2xl flex items-center justify-center">
           <svg
             viewBox={`0 0 ${grid.length} ${grid.length}`}
             className="w-48 h-48"
@@ -58,21 +58,21 @@ export function ShareModal({ open, roomCode, onCopy, onClose }: ShareModalProps)
           >
             {grid.map((row, r) =>
               row.map((filled, c) =>
-                filled ? <rect key={`${r}-${c}`} x={c} y={r} width="1" height="1" fill="#0E1012" /> : null
+                filled ? <rect key={`${r}-${c}`} x={c} y={r} width="1" height="1" fill="#121216" /> : null
               )
             )}
           </svg>
         </div>
 
-        <div className="pt-4 border-t border-hairline flex items-center justify-between gap-2">
+        <div className="pt-4 border-t border-line flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <div className="text-xs uppercase tracking-wider text-ash">{t('Room Code')}</div>
-            <div className="font-mono text-lg font-semibold text-amberlamp tracking-widest">{roomCode}</div>
+            <div className="text-xs uppercase tracking-wider text-muted">{t('Room Code')}</div>
+            <div className="tabular-nums text-lg font-semibold text-accent-ink tracking-widest">{roomCode}</div>
           </div>
           <button
             type="button"
             onClick={onCopy}
-            className="h-11 px-4 rounded-lg bg-amberlamp text-obsidian font-semibold text-xs hover:brightness-110 transition"
+            className="h-11 px-4 rounded-xl bg-accent text-white font-semibold text-xs hover:brightness-110 transition"
           >
             {t('Copy Link')}
           </button>

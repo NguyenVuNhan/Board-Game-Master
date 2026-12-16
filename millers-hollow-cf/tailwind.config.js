@@ -5,22 +5,28 @@ export default {
   theme: {
     extend: {
       colors: {
-        obsidian: '#0E1012',
-        slateink: '#16191D',
-        slatehover: '#1D2127',
-        hairline: '#262B32',
-        amberlamp: '#D99B43',
-        parchment: '#EDE6D8',
-        ash: '#9499A3',
-        // DEFAULT is the brand hue for borders/tints; ink is small text (>=4.5:1 on slateink and on /20 badges); deep is a solid fill that carries parchment text.
-        crimson: { DEFAULT: '#C84B4B', ink: '#E37A7A', deep: '#A63A3A' },
-        sage: { DEFAULT: '#5A9E78', ink: '#74B791' },
-        plum: { DEFAULT: '#8E6BA8', ink: '#B092CC', deep: '#6F4F8A' },
+        // Ground and surfaces: violet-tinted near-black, separated by fill rather than borders.
+        ground: '#121216',
+        surface: '#1C1C24',
+        raised: '#272731',
+        line: '#33333F',
+        ink: '#F4F4F5',
+        muted: '#A1A1AA',
+        // The one action colour. DEFAULT fills carry white text (>=5.7:1); ink is for text and icons on dark.
+        accent: { DEFAULT: '#7C3AED', ink: '#B69CFF', deep: '#6D28D9' },
+        // Status hues only where they mean something. ink = text on dark, deep = solid fill under white text.
+        danger: { DEFAULT: '#EF4444', ink: '#F87171', deep: '#C81E1E' },
+        good: { DEFAULT: '#22C55E', ink: '#4ADE80' },
+        charm: { DEFAULT: '#EC4899', ink: '#F472B6', deep: '#BE185D' },
+        gold: { DEFAULT: '#F5B83D', ink: '#FACC15' },
       },
       fontFamily: {
-        serif: ['Fraunces', 'Georgia', 'serif'],
-        sans: ['Inter', 'system-ui', 'sans-serif'],
-        mono: ['JetBrains Mono', 'monospace'],
+        display: ['"Be Vietnam Pro"', 'system-ui', 'sans-serif'],
+        sans: ['"Be Vietnam Pro"', 'system-ui', 'sans-serif'],
+      },
+      boxShadow: {
+        lift: '0 12px 32px -8px rgba(0, 0, 0, 0.6)',
+        glow: '0 8px 24px -6px rgba(124, 58, 237, 0.55)',
       },
     },
   },

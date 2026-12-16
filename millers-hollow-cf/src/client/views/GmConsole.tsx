@@ -8,7 +8,8 @@ import {
   Crown,
   Heart,
   Moon,
-  RotateCcw,
+  Shuffle,
+  Hourglass,
   Shield,
   Skull,
   Smartphone,
@@ -20,6 +21,8 @@ import {
   VolumeX,
   WifiOff,
   X,
+  KeyRound,
+  MoreHorizontal,
 } from 'lucide-react';
 import { hasOwnPower, wolvesHaveParity } from '../../shared/engine';
 import type { MsgParam, RoleTextField } from '../../shared/i18n';
@@ -143,7 +146,7 @@ function stepInfo(
 const PACING_KEY = 'mh_pacing';
 const PACE_MS = 8000;
 
-const chip = 'h-10 px-3 rounded-lg text-sm font-medium border transition flex items-center gap-1.5';
+const chip = 'h-10 px-3 rounded-xl text-sm font-semibold border transition flex items-center justify-center gap-1.5';
 
 /** "Dev is the Seer" / "Ben and Cleo are the Werewolves", so the GM knows whose eyes open. */
 function wakeLine(holders: Player[], roleId: RoleId, t: TFn, role: RoleFn) {
@@ -291,6 +294,25 @@ export function GmConsole({
   const dawnOpener = t("The sun rises over Miller's Hollow. Everyone, open your eyes.");
   const [pending, setPending] = useState<PendingConfirm | null>(null);
   const [showRecovery, setShowRecovery] = useState(false);
+  // Rarely used, destructive or setup-only tools live behind "More" so the phone toolbar stays one row.
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!moreOpen) return;
+    const close = (e: PointerEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !moreRef.current?.contains(e.target as Node)) setMoreOpen(false);
+    };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [moreOpen]);
+  // A new phase starts at the top: the GM's last tap was often low on the previous screen.
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [state.phase]);
   const [shown, setShown] = useState<ShownCard | null>(null);
   const [scapegoatPicks, setScapegoatPicks] = useState<string[]>([]);
   const [narrating, setNarrating] = useState(() => canNarrate() && localStorage.getItem(NARRATE_KEY) === '1');
@@ -523,21 +545,21 @@ export function GmConsole({
     state.phase === 'DEAL'
       ? {
           text: t('Deal'),
-          cls: 'bg-amberlamp/20 text-amberlamp border-amberlamp/40',
+          cls: 'bg-accent/20 text-accent-ink',
         }
       : state.phase === 'NIGHT'
         ? {
             text: t('Night {round}', { round: state.round }),
-            cls: 'bg-plum/20 text-plum-ink border-plum/40',
+            cls: 'bg-accent/20 text-accent-ink',
           }
         : state.phase === 'DAWN_RESOLVE'
           ? {
               text: fromVote ? t('Day {round}', { round: state.round }) : t('Dawn {round}', { round: state.round }),
-              cls: 'bg-crimson/20 text-crimson-ink border-crimson/40',
+              cls: 'bg-danger/20 text-danger-ink',
             }
           : {
               text: t('Day {round}', { round: state.round }),
-              cls: 'bg-amberlamp/20 text-amberlamp border-amberlamp/40',
+              cls: 'bg-raised text-ink',
             };
 
   const bottomBarVisible = Boolean(pending) || state.phase === 'NIGHT';
@@ -546,7 +568,7 @@ export function GmConsole({
   const deathList = (
     <ul className="space-y-1">
       {dawnLines.map((line, i) => (
-        <li key={i} className="text-sm text-crimson-ink font-medium flex items-center gap-2">
+        <li key={i} className="text-sm text-danger-ink font-medium flex items-center gap-2">
           <Skull aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
           {line}
         </li>
@@ -557,78 +579,148 @@ export function GmConsole({
   return (
     <div className={`space-y-4 ${pending ? 'pb-56 sm:pb-48' : state.phase === 'NIGHT' ? 'pb-24 sm:pb-0' : ''}`}>
       {/* Status strip */}
-      <div className="bg-slateink border border-hairline rounded-2xl p-3 sm:p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5">
+          <div className="flex items-center gap-2.5 order-1">
             <span
               aria-live="polite"
-              className={`px-2.5 py-1 rounded-md text-xs font-mono font-semibold uppercase tracking-wider border ${phaseBadge.cls}`}
+              className={`px-3 py-1 rounded-full text-xs font-bold ${phaseBadge.cls}`}
             >
               {phaseBadge.text}
             </span>
-            <p className="text-sm text-ash tabular-nums">
-              <strong className="text-parchment">{aliveCount}</strong> {t('alive')} ·{' '}
-              <strong className="text-crimson-ink">{wolvesAlive}</strong> {wolvesAlive === 1 ? t('wolf') : t('wolves')}
+            <p className="text-sm text-muted tabular-nums">
+              <strong className="text-ink">{aliveCount}</strong> {t('alive')} ·{' '}
+              <strong className="text-danger-ink">{wolvesAlive}</strong> {wolvesAlive === 1 ? t('wolf') : t('wolves')}
               {offlineCount > 0 && (
                 <>
                   {' · '}
-                  <strong className="text-parchment">{offlineCount}</strong> {t('offline')}
+                  <strong className="text-ink">{offlineCount}</strong> {t('offline')}
                 </>
               )}
             </p>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
+            <div ref={moreRef} className="relative shrink-0 order-2 sm:order-3">
+              <button
+                type="button"
+                aria-expanded={moreOpen}
+                aria-haspopup="menu"
+                aria-label={t('More')}
+                onClick={() => setMoreOpen((v) => !v)}
+                className={`h-10 w-10 rounded-full flex items-center justify-center transition ${
+                  moreOpen ? 'bg-raised text-ink' : 'bg-surface hover:bg-raised text-ink'
+                }`}
+              >
+                <MoreHorizontal aria-hidden="true" className="w-4 h-4" />
+              </button>
+              {moreOpen && (
+                <div role="menu" className="absolute right-0 top-full mt-2 z-40 w-56 p-1.5 rounded-2xl bg-raised shadow-lift space-y-0.5">
+                  {state.phase === 'DAY_DEBATE' && (
+                    <button
+                      type="button"
+                      role="menuitemcheckbox"
+                      aria-checked={pacing}
+                      onClick={() => {
+                        togglePacing();
+                        setMoreOpen(false);
+                      }}
+                      className="w-full h-11 px-3 rounded-xl hover:bg-line text-sm font-medium text-ink flex items-center gap-2.5 text-left"
+                    >
+                      <Hourglass aria-hidden="true" className="w-4 h-4 text-muted" />
+                      <span className="flex-1">{t('Even pacing')}</span>
+                      {pacing && <Check aria-hidden="true" className="w-4 h-4 text-accent-ink" />}
+                    </button>
+                  )}
+                  {gm.recoveryCode && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setShowRecovery((v) => !v);
+                        setMoreOpen(false);
+                      }}
+                      className="w-full h-11 px-3 rounded-xl hover:bg-line text-sm font-medium text-ink flex items-center gap-2.5 text-left"
+                    >
+                      <KeyRound aria-hidden="true" className="w-4 h-4 text-muted" />
+                      {showRecovery ? t('Hide recovery code') : t('Recovery')}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      setPending({
+                        title: t('Restart with new roles?'),
+                        detail: t(
+                          'Everyone gets a new card from the same deck and the game starts again from the deal. This game is lost, and every player sees the reset.'
+                        ),
+                        confirmLabel: t('Deal new cards'),
+                        tone: 'crimson',
+                        action: { type: 'START_GAME' },
+                      });
+                    }}
+                    className="w-full h-11 px-3 rounded-xl hover:bg-line text-sm font-medium text-ink flex items-center gap-2.5 text-left text-danger-ink"
+                  >
+                    <Shuffle aria-hidden="true" className="w-4 h-4" />
+                    {t('Restart')}
+                  </button>
+                </div>
+              )}
+            </div>
+          <div className="flex items-center gap-1.5 flex-wrap order-3 sm:order-2 w-full sm:w-auto">
             {state.phase === 'DAY_DEBATE' && (
-              <div className="flex items-center gap-1 bg-obsidian border border-hairline rounded-lg pl-2.5 pr-1 h-10">
-                <Timer aria-hidden="true" className="w-3.5 h-3.5 text-amberlamp" />
+              <div className="flex items-center gap-1 bg-surface rounded-full pl-3 pr-1 h-10 shrink-0">
+                <Timer aria-hidden="true" className="w-3.5 h-3.5 text-accent-ink" />
                 <span
                   role="timer"
                   aria-label={t('Debate timer')}
-                  className="font-mono text-sm font-semibold text-parchment tabular-nums ml-1 mr-1"
+                  className="tabular-nums text-sm font-semibold text-ink tabular-nums ml-1 mr-1"
                 >
                   {formatClock(displaySeconds)}
                 </span>
                 <button
                   type="button"
                   onClick={() => onTimerControl(state.timer.running ? 'PAUSE' : 'START')}
-                  className="h-8 px-2.5 rounded-md hover:bg-slatehover text-sm font-medium text-amberlamp"
+                  className="h-8 px-2.5 rounded-lg hover:bg-raised text-sm font-medium text-accent-ink"
                 >
                   {state.timer.running ? t('Pause') : t('Start')}
                 </button>
                 <button
                   type="button"
                   onClick={() => onTimerControl('START', 60)}
-                  aria-label={t('Restart the timer at one minute')}
-                  className="h-8 px-2 rounded-md hover:bg-slatehover text-sm text-ash hover:text-parchment font-mono"
+                  title={t('Restart the timer at one minute')}
+                  className="h-8 px-2.5 rounded-lg hover:bg-raised text-sm text-muted hover:text-ink"
                 >
-                  1:00
+                  {t('1-min defense')}
                 </button>
               </div>
             )}
+            {state.phase !== 'DAY_DEBATE' && (
             <button
               type="button"
               aria-pressed={pacing}
               onClick={togglePacing}
               title={t('Hold every night step for at least 8 seconds')}
-              className={`h-10 px-3 rounded-lg border text-sm flex items-center gap-1.5 transition ${
+              className={`h-10 px-3 rounded-full border text-sm font-medium flex items-center gap-1.5 transition shrink-0 ${
                 pacing
-                  ? 'bg-amberlamp/15 border-amberlamp/60 text-amberlamp'
-                  : 'bg-obsidian border-hairline text-parchment hover:border-amberlamp/50'
+                  ? 'bg-accent/20 border-transparent text-accent-ink'
+                  : 'bg-surface border-transparent text-ink hover:bg-raised'
               }`}
             >
-              <Timer aria-hidden="true" className="w-3.5 h-3.5" />
-              {t('Even pacing')}
+              <Hourglass aria-hidden="true" className="w-3.5 h-3.5" />
+              <span>{t('Even pacing')}</span>
             </button>
+            )}
             {canNarrate() && (
               <button
                 type="button"
                 aria-pressed={narrating}
                 onClick={toggleNarration}
-                className={`h-10 px-3 rounded-lg border text-sm flex items-center gap-1.5 transition ${
+                className={`h-10 px-3 rounded-full border text-sm font-medium flex items-center gap-1.5 transition shrink-0 ${
                   narrating
-                    ? 'bg-amberlamp/15 border-amberlamp/60 text-amberlamp'
-                    : 'bg-obsidian border-hairline text-parchment hover:border-amberlamp/50'
+                    ? 'bg-accent/20 border-transparent text-accent-ink'
+                    : 'bg-surface border-transparent text-ink hover:bg-raised'
                 }`}
               >
                 {narrating ? (
@@ -636,7 +728,7 @@ export function GmConsole({
                 ) : (
                   <VolumeX aria-hidden="true" className="w-3.5 h-3.5" />
                 )}
-                {t('Narrate')}
+                <span>{t('Narrate')}</span>
               </button>
             )}
             <button
@@ -648,48 +740,20 @@ export function GmConsole({
                   ? t('Undo last action ({count} available)', { count: gm.undoDepth })
                   : t('Nothing to undo')
               }
-              className="h-10 px-3 rounded-lg bg-obsidian border border-hairline hover:border-amberlamp/50 disabled:text-ash disabled:hover:border-hairline disabled:cursor-not-allowed text-sm text-parchment flex items-center gap-1.5 transition"
+              className="h-10 px-3 rounded-full bg-surface hover:bg-raised disabled:text-muted disabled:hover:bg-surface disabled:cursor-not-allowed text-sm font-medium text-ink flex items-center gap-1.5 transition shrink-0"
             >
               <Undo2 className="w-3.5 h-3.5" />
               {t('Undo')}
-              {gm.undoDepth > 0 && <span className="font-mono text-ash tabular-nums">{gm.undoDepth}</span>}
+              {gm.undoDepth > 0 && <span className="text-muted tabular-nums">{gm.undoDepth}</span>}
             </button>
-            <button
-              type="button"
-              onClick={() =>
-                setPending({
-                  title: t('Restart with new roles?'),
-                  detail: t(
-                    'Everyone gets a new card from the same deck and the game starts again from the deal. This game is lost, and every player sees the reset.'
-                  ),
-                  confirmLabel: t('Deal new cards'),
-                  tone: 'crimson',
-                  action: { type: 'START_GAME' },
-                })
-              }
-              className="h-10 px-3 rounded-lg bg-obsidian border border-hairline hover:border-crimson/60 text-sm text-parchment flex items-center gap-1.5 transition"
-            >
-              <RotateCcw aria-hidden="true" className="w-3.5 h-3.5" />
-              {t('Restart')}
-            </button>
-            {gm.recoveryCode && (
-              <button
-                type="button"
-                aria-expanded={showRecovery}
-                onClick={() => setShowRecovery((v) => !v)}
-                className="h-10 px-3 rounded-lg bg-obsidian border border-hairline hover:border-amberlamp/50 text-sm text-ash hover:text-parchment transition"
-              >
-                {t('Recovery')}
-              </button>
-            )}
           </div>
         </div>
         {showRecovery && gm.recoveryCode && <GmRecoveryCode code={gm.recoveryCode} compact />}
       </div>
 
       {state.powersLost && state.phase !== 'DEAL' && (
-        <p className="bg-slateink border border-hairline rounded-2xl px-4 py-3 text-sm text-ash">
-          <strong className="text-parchment">
+        <p className="bg-surface border border-line rounded-2xl px-4 py-3 text-sm text-muted">
+          <strong className="text-ink">
             {elderPowerLoss === 'anyDeath' ? t('The Elder has died.') : t('The village killed its Elder.')}
           </strong>{' '}
           {elderSparesHunter
@@ -705,7 +769,7 @@ export function GmConsole({
       {lastWordsList && state.phase !== 'DEAL' && (
         <p
           role="status"
-          className="bg-amberlamp/10 border border-amberlamp/50 rounded-2xl px-4 py-3 text-sm text-parchment font-medium"
+          className="bg-accent/10 border border-accent/50 rounded-2xl px-4 py-3 text-sm text-ink font-medium"
         >
           {t('Let {name} say their last words', { name: lastWordsList })}
         </p>
@@ -715,11 +779,11 @@ export function GmConsole({
       {state.phase !== 'DEAL' && !tableRule(state, 'wolvesAutoWinAtParity') && wolvesHaveParity({ players }) && (
         <section
           aria-labelledby="parity-heading"
-          className="bg-crimson/10 border border-crimson/50 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3"
+          className="bg-danger/10 border border-danger/50 rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3"
         >
           <div className="min-w-0 space-y-1">
-            <h2 id="parity-heading" className="text-sm font-semibold text-parchment flex items-center gap-2">
-              <AlertTriangle aria-hidden="true" className="w-4 h-4 text-crimson-ink shrink-0" />
+            <h2 id="parity-heading" className="text-sm font-semibold text-ink flex items-center gap-2">
+              <AlertTriangle aria-hidden="true" className="w-4 h-4 text-danger-ink shrink-0" />
               {t('{wolves} against {villagers}', {
                 wolves:
                   wolvesAlive === 1
@@ -731,14 +795,14 @@ export function GmConsole({
                     : t('{count} villagers', { count: aliveCount - wolvesAlive }),
               })}
             </h2>
-            <p className="text-sm text-ash">
+            <p className="text-sm text-muted">
               {t(
                 "House rule: the village can no longer outvote the pack, so many tables end here. The official rules play on until the last villager falls. End now unless a potion, a Hunter's shot or a Captain's double vote can still turn it."
               )}
             </p>
             {players.some((p) => p.alive && p.loverId && isWolf(p)) &&
               players.some((p) => p.alive && p.loverId && !isWolf(p)) && (
-                <p className="text-sm text-plum-ink">
+                <p className="text-sm text-charm-ink">
                   {tableRule(state, 'cupidWinsWithMixedLovers')
                     ? t(
                         'A Werewolf and a villager are Lovers and both alive: they win with Cupid if only those three (or the two Lovers) remain. Ending now takes that from them.'
@@ -760,7 +824,7 @@ export function GmConsole({
                 action: { type: 'DECLARE_WOLF_WIN' },
               })
             }
-            className="h-11 px-4 rounded-lg bg-crimson-deep text-parchment text-sm font-semibold hover:brightness-110 transition shrink-0"
+            className="h-11 px-4 rounded-xl bg-danger-deep text-ink text-sm font-semibold hover:brightness-110 transition shrink-0"
           >
             {t('End game: Werewolves win')}
           </button>
@@ -771,26 +835,26 @@ export function GmConsole({
       {state.phase === 'DEAL' && (
         <section
           aria-labelledby="deal-heading"
-          className="bg-slateink border border-amberlamp/40 rounded-2xl p-4 sm:p-5 space-y-3"
+          className="bg-surface border border-accent/40 rounded-3xl p-4 sm:p-5 space-y-3"
         >
-          <h2 id="deal-heading" className="font-serif text-xl font-semibold text-parchment">
+          <h2 id="deal-heading" className="font-display text-xl font-extrabold text-ink">
             {t('Everyone looks at their card')}
           </h2>
-          <p className="text-base text-parchment/90 italic leading-relaxed">
+          <p className="text-base text-ink/90 italic leading-relaxed">
             {t('“Look at your card in secret. Then put your phone face down and close your eyes.”')}
           </p>
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <p className="text-sm text-ash tabular-nums" aria-live="polite">
-              <strong className="text-parchment">{peekedCount}</strong>{' '}
+            <p className="text-sm text-muted tabular-nums" aria-live="polite">
+              <strong className="text-ink">{peekedCount}</strong>{' '}
               {t('of {total} have looked', { total: players.length })}
             </p>
             <button
               type="button"
               onClick={startNight}
-              className={`h-11 px-4 rounded-lg font-semibold text-sm flex items-center gap-1.5 transition ${
+              className={`h-11 px-4 rounded-xl font-semibold text-sm flex items-center gap-1.5 transition ${
                 allPeeked
-                  ? 'bg-amberlamp text-obsidian hover:brightness-110'
-                  : 'bg-obsidian border border-hairline text-parchment hover:border-amberlamp/50'
+                  ? 'bg-accent text-white hover:brightness-110'
+                  : 'bg-raised border border-transparent text-ink hover:bg-line'
               }`}
             >
               <Moon className="w-4 h-4" />
@@ -846,32 +910,43 @@ export function GmConsole({
           return (
             <section
               aria-labelledby="night-step-heading"
-              className="bg-slateink border border-amberlamp/40 rounded-2xl p-4 sm:p-5 lantern-active"
+              className="bg-surface border-2 border-accent/40 rounded-3xl p-4 sm:p-5 lantern-active shadow-lift space-y-4"
             >
+              <div className="flex items-center gap-3">
+              <div className="flex gap-1 flex-1" aria-hidden="true">
+                {gm.nightQueue.map((_, i) => (
+                  <span
+                    key={i}
+                    className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${
+                      i < gm.nightStepIndex ? 'bg-accent' : i === gm.nightStepIndex ? 'bg-accent-ink' : 'bg-raised'
+                    }`}
+                  />
+                ))}
+              </div>
+              <span className="text-xs font-bold text-accent-ink tabular-nums shrink-0">
+                {t('Step {current}/{total}', { current: gm.nightStepIndex + 1, total: gm.nightQueue.length })}
+              </span>
+              </div>
               <div className="flex items-start gap-4">
                 <img
                   src={info.img}
                   alt=""
-                  className="w-16 h-21 rounded-lg object-cover border border-hairline shrink-0 hidden sm:block"
+                  className={`w-20 sm:w-24 aspect-[3/4] rounded-2xl object-cover shrink-0 shadow-lift ${
+                    allDead ? 'grayscale brightness-75' : ''
+                  }`}
                 />
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-mono text-amberlamp tabular-nums">
-                        {t('Step {current}/{total}', {
-                          current: gm.nightStepIndex + 1,
-                          total: gm.nightQueue.length,
-                        })}
-                      </span>
+                  <div className="flex items-start justify-between gap-2 flex-wrap">
+                    <div className="min-w-0 space-y-1.5">
                       <h2
                         id="night-step-heading"
                         aria-live="polite"
-                        className="font-serif text-lg sm:text-xl font-semibold text-parchment"
+                        className="font-display text-2xl sm:text-3xl font-extrabold text-ink leading-tight"
                       >
                         {info.name}
                       </h2>
                       {allDead && (
-                        <span className="px-2 py-0.5 rounded bg-crimson/20 border border-crimson/40 text-xs font-mono text-crimson-ink uppercase">
+                        <span className="inline-block px-2.5 py-1 rounded-full bg-danger/20 text-danger-ink text-xs font-bold">
                           {t('Dead · Bluff call')}
                         </span>
                       )}
@@ -880,7 +955,7 @@ export function GmConsole({
                       type="button"
                       onClick={nextStep}
                       disabled={waitLeft > 0}
-                      className="hidden sm:flex h-10 px-4 rounded-lg bg-amberlamp text-obsidian font-semibold text-sm hover:brightness-110 transition items-center gap-1.5 disabled:bg-slatehover disabled:text-ash disabled:hover:brightness-100 tabular-nums"
+                      className="hidden sm:flex h-10 px-4 rounded-xl bg-accent text-white font-semibold text-sm hover:brightness-110 transition items-center gap-1.5 disabled:bg-raised disabled:text-muted disabled:hover:brightness-100 tabular-nums"
                     >
                       {waitLeft > 0
                         ? t('Hold {seconds}s', { seconds: waitLeft })
@@ -890,19 +965,22 @@ export function GmConsole({
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
-                  {who && <p className="text-sm text-amberlamp mt-1">{who}</p>}
+                  {who && <p className="text-sm font-semibold text-accent-ink mt-1.5">{who}</p>}
+                </div>
+              </div>
+              <div className="space-y-2">
                   {gm.nightStepIndex === 0 && (
-                    <p className="text-base text-parchment/90 italic mt-2 leading-relaxed">“{nightOpener}”</p>
+                    <p className="text-lg text-ink/80 leading-relaxed">“{nightOpener}”</p>
                   )}
-                  <p className="text-base text-parchment/90 italic mt-2 leading-relaxed">“{info.script}”</p>
-                  {info.note && <p className="text-sm text-amberlamp mt-1.5">{info.note}</p>}
+                  <p className="text-lg sm:text-xl text-ink font-medium leading-relaxed">“{info.script}”</p>
+                  {info.note && <p className="text-sm text-accent-ink mt-1.5">{info.note}</p>}
                   <div className="flex items-center justify-between gap-2 mt-1.5">
-                    <p className="text-sm text-ash italic">{t('Then: “{closer}”', { closer: info.closer })}</p>
+                    <p className="text-sm text-muted italic">{t('Then: “{closer}”', { closer: info.closer })}</p>
                     {narrating && speakKey && (
                       <button
                         type="button"
                         onClick={() => narrate(linesFor(speakKey, false), lang)}
-                        className="h-9 px-2.5 rounded-lg text-sm text-amberlamp hover:bg-amberlamp/10 flex items-center gap-1.5 shrink-0"
+                        className="h-9 px-2.5 rounded-xl text-sm text-accent-ink hover:bg-accent/10 flex items-center gap-1.5 shrink-0"
                       >
                         <Volume2 aria-hidden="true" className="w-3.5 h-3.5" />
                         {t('Read again')}
@@ -910,23 +988,23 @@ export function GmConsole({
                     )}
                   </div>
                   {currentNightRole === 'lovers' && lovers.length < 2 && (
-                    <p className="text-sm text-amberlamp mt-1.5">
+                    <p className="text-sm text-accent-ink mt-1.5">
                       {t('Cupid did not link two Lovers. Go back with Undo, or read the call and move on.')}
                     </p>
                   )}
                   {currentNightRole === 'lovers' && lovers.length === 2 && tableRule(state, 'loversSeeRoles') && (
-                    <p className="text-sm text-amberlamp mt-1.5">
+                    <p className="text-sm text-accent-ink mt-1.5">
                       {t("Lovers also see each other's card on their phones.")}
                     </p>
                   )}
                   {allDead && (
-                    <p className="text-sm text-ash mt-1.5">
+                    <p className="text-sm text-muted mt-1.5">
                       {t('Read the call aloud anyway and pause, so nobody learns this role is gone.')}
                     </p>
                   )}
 
                   {currentNightRole === 'thief' && !allDead && (
-                    <div className="mt-3 pt-3 border-t border-hairline flex flex-wrap gap-2">
+                    <div className="mt-3 pt-3 border-t border-line flex flex-wrap gap-2">
                       <button
                         type="button"
                         onClick={() =>
@@ -938,7 +1016,7 @@ export function GmConsole({
                             })),
                           })
                         }
-                        className="h-11 px-3 rounded-lg bg-amberlamp text-obsidian text-sm font-semibold flex items-center gap-1.5"
+                        className="h-11 px-3 rounded-xl bg-accent text-white text-sm font-semibold flex items-center gap-1.5"
                       >
                         <Smartphone aria-hidden="true" className="w-4 h-4" />
                         {t('Show the Thief')}
@@ -949,7 +1027,7 @@ export function GmConsole({
                           type="button"
                           disabled={thiefMustTakeWolf && !WOLF_ROLES.includes(c)}
                           onClick={() => onGmAction({ type: 'THIEF_SWAP', spareIndex: idx })}
-                          className="h-11 pl-1.5 pr-3 rounded-lg bg-obsidian border border-amberlamp/40 hover:bg-amberlamp/15 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-medium text-parchment flex items-center gap-2"
+                          className="h-11 pl-1.5 pr-3 rounded-xl bg-accent/15 border border-transparent hover:bg-accent/25 text-sm font-medium text-ink flex items-center gap-2"
                         >
                           <img src={ROLES[c].img} alt="" className="w-6 h-8 rounded object-cover" />
                           {t('Take {role}', { role: role(c) })}
@@ -959,18 +1037,18 @@ export function GmConsole({
                         <button
                           type="button"
                           onClick={() => onGmAction({ type: 'NEXT_NIGHT_STEP' })}
-                          className="h-11 px-3 rounded-lg bg-obsidian border border-hairline hover:border-amberlamp/50 text-sm font-medium text-parchment"
+                          className="h-11 px-3 rounded-xl bg-raised border border-transparent hover:bg-line text-sm font-medium text-ink"
                         >
                           {t('Keep the Thief card')}
                         </button>
                       )}
                       {noWolfDealt && (
-                        <p className="w-full text-sm text-amberlamp">
+                        <p className="w-full text-sm text-accent-ink">
                           {t('No Werewolf was dealt, so the Thief must take the Werewolf card.')}
                         </p>
                       )}
                       {thiefMustTakeWolf && !noWolfDealt && (
-                        <p className="w-full text-sm text-amberlamp">
+                        <p className="w-full text-sm text-accent-ink">
                           {t('A spare card is a Werewolf, so the Thief must take a Werewolf card.')}
                         </p>
                       )}
@@ -985,19 +1063,19 @@ export function GmConsole({
                       return (
                         <p
                           role="status"
-                          className="mt-3 pt-3 border-t border-hairline flex items-center gap-2 text-sm text-ash"
+                          className="mt-3 pt-3 border-t border-line flex items-center gap-2 text-sm text-muted"
                         >
                           {!seerTeamOnly && (
                             <img src={ROLES[seerTarget.role].img} alt="" className="w-7 h-9 rounded object-cover" />
                           )}
                           <span>
-                            {t('Show the Seer:')} <strong className="text-parchment">{seerTarget.name}</strong>{' '}
+                            {t('Show the Seer:')} <strong className="text-ink">{seerTarget.name}</strong>{' '}
                             {t('is')}{' '}
                             <strong
-                              className={`font-serif text-base ${
+                              className={`font-display text-base ${
                                 (seerTeamOnly ? targetIsWolf : seerTarget.role === 'werewolf')
-                                  ? 'text-crimson-ink'
-                                  : 'text-sage-ink'
+                                  ? 'text-danger-ink'
+                                  : 'text-good-ink'
                               }`}
                             >
                               {seerTeamOnly
@@ -1009,7 +1087,7 @@ export function GmConsole({
                                   : t('the {role} (Village)', { role: role(seerTarget.role) })}
                             </strong>
                             {!seerTeamOnly && seerTarget.wolfSide && (
-                              <span className="block text-amberlamp">
+                              <span className="block text-accent-ink">
                                 {t('Now hunts with the pack. The Seer only sees the card.')}
                               </span>
                             )}
@@ -1037,7 +1115,7 @@ export function GmConsole({
                                     }
                               )
                             }
-                            className="ml-auto h-10 px-3 rounded-lg bg-amberlamp text-obsidian text-sm font-semibold flex items-center gap-1.5 shrink-0"
+                            className="ml-auto h-10 px-3 rounded-xl bg-accent text-white text-sm font-semibold flex items-center gap-1.5 shrink-0"
                           >
                             <Smartphone aria-hidden="true" className="w-4 h-4" />
                             {t('Show the Seer')}
@@ -1047,7 +1125,7 @@ export function GmConsole({
                     })()}
 
                   {currentNightRole === 'wolf_hound' && !allDead && hound && (
-                    <div className="mt-3 pt-3 border-t border-hairline flex flex-wrap gap-2">
+                    <div className="mt-3 pt-3 border-t border-line flex flex-wrap gap-2">
                       {[
                         { wolf: false, label: t('Stays with the village') },
                         { wolf: true, label: t('Joins the Werewolves') },
@@ -1060,9 +1138,9 @@ export function GmConsole({
                           className={`${chip} ${
                             Boolean(hound.wolfSide) === o.wolf
                               ? o.wolf
-                                ? 'bg-crimson-deep text-parchment border-crimson-deep'
-                                : 'bg-sage text-obsidian border-sage font-semibold'
-                              : 'bg-obsidian border-hairline text-parchment hover:border-amberlamp/50'
+                                ? 'bg-danger-deep text-ink border-danger-deep'
+                                : 'bg-good text-ground border-good font-semibold'
+                              : 'bg-raised border-transparent text-ink hover:bg-line'
                           }`}
                         >
                           {Boolean(hound.wolfSide) === o.wolf && <Check className="w-3.5 h-3.5" />}
@@ -1073,10 +1151,10 @@ export function GmConsole({
                   )}
 
                   {(currentNightRole === 'big_bad_wolf' || currentNightRole === 'white_werewolf') && !allDead && (
-                    <div className="mt-3 pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-2 text-sm text-ash">
+                    <div className="mt-3 pt-3 border-t border-line flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
                       <p>
                         {currentNightRole === 'big_bad_wolf' ? t('Second victim:') : t('Turns on:')}{' '}
-                        <strong className="text-crimson-ink">
+                        <strong className="text-danger-ink">
                           {getPlayer(
                             currentNightRole === 'big_bad_wolf'
                               ? (pn.bigBadTargetId ?? null)
@@ -1095,7 +1173,7 @@ export function GmConsole({
                                 : { type: 'WHITE_WOLF_TARGET', playerId: null }
                             )
                           }
-                          className="h-10 px-3 rounded-lg text-sm font-medium text-ash hover:text-parchment"
+                          className="h-10 px-3 rounded-xl text-sm font-medium text-muted hover:text-ink"
                         >
                           {t('Nobody tonight')}
                         </button>
@@ -1104,10 +1182,10 @@ export function GmConsole({
                   )}
 
                   {(currentNightRole === 'raven' || currentNightRole === 'piper') && !allDead && (
-                    <div className="mt-3 pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-2 text-sm text-ash">
+                    <div className="mt-3 pt-3 border-t border-line flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
                       <p>
                         {currentNightRole === 'raven' ? t('Marked:') : t('Charmed tonight:')}{' '}
-                        <strong className="text-parchment">
+                        <strong className="text-ink">
                           {currentNightRole === 'raven'
                             ? (getPlayer(pn.ravenTargetId ?? null)?.name ?? t('tap Mark on a player below, or nobody'))
                             : (pn.piperPicks ?? []).map((id) => getPlayer(id)?.name).join(` ${t('and')} `) ||
@@ -1118,7 +1196,7 @@ export function GmConsole({
                         <button
                           type="button"
                           onClick={() => onGmAction({ type: 'RAVEN_MARK', playerId: null })}
-                          className="h-10 px-3 rounded-lg text-sm font-medium text-ash hover:text-parchment"
+                          className="h-10 px-3 rounded-xl text-sm font-medium text-muted hover:text-ink"
                         >
                           {t('Nobody tonight')}
                         </button>
@@ -1127,18 +1205,18 @@ export function GmConsole({
                   )}
 
                   {currentNightRole === 'wild_child' && !allDead && (
-                    <p className="mt-3 pt-3 border-t border-hairline text-sm text-ash">
+                    <p className="mt-3 pt-3 border-t border-line text-sm text-muted">
                       {t('Role model:')}{' '}
-                      <strong className="text-parchment">
+                      <strong className="text-ink">
                         {model ? model.name : t('tap Role model on a player below')}
                       </strong>
                     </p>
                   )}
 
                   {currentNightRole === 'defender' && !allDead && (
-                    <p className="mt-3 pt-3 border-t border-hairline text-sm text-ash">
+                    <p className="mt-3 pt-3 border-t border-line text-sm text-muted">
                       {t('Protected:')}{' '}
-                      <strong className={ward ? 'text-sage-ink' : 'text-parchment'}>
+                      <strong className={ward ? 'text-good-ink' : 'text-ink'}>
                         {ward ? ward.name : t('tap Protect on a player below')}
                       </strong>
                       {lastWard && lastWard.alive && !tableRule(state, 'defenderMayRepeat') && (
@@ -1150,10 +1228,10 @@ export function GmConsole({
                   )}
 
                   {currentNightRole === 'hunter' && !allDead && (
-                    <div className="mt-3 pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-2 text-sm text-ash">
+                    <div className="mt-3 pt-3 border-t border-line flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
                       <p>
                         {t('Pinned target:')}{' '}
-                        <strong className={livingHunterAim ? 'text-crimson-ink' : 'text-parchment'}>
+                        <strong className={livingHunterAim ? 'text-danger-ink' : 'text-ink'}>
                           {livingHunterAim ? livingHunterAim.name : t('tap Aim on a player below')}
                         </strong>
                       </p>
@@ -1161,7 +1239,7 @@ export function GmConsole({
                         <button
                           type="button"
                           onClick={() => onGmAction({ type: 'HUNTER_AIM', playerId: null })}
-                          className="h-10 px-3 rounded-lg text-sm font-medium text-ash hover:text-parchment"
+                          className="h-10 px-3 rounded-xl text-sm font-medium text-muted hover:text-ink"
                         >
                           {t('Nobody tonight')}
                         </button>
@@ -1171,14 +1249,14 @@ export function GmConsole({
 
                   {currentNightRole === 'werewolf' &&
                     (noWolfKillTonight ? (
-                      <p className="mt-3 pt-3 border-t border-hairline text-sm text-amberlamp">
+                      <p className="mt-3 pt-3 border-t border-line text-sm text-accent-ink">
                         {t('First night: the pack only opens its eyes to recognise one another. No victim tonight.')}
                       </p>
                     ) : (
-                      <div className="mt-3 pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-2 text-sm text-ash">
+                      <div className="mt-3 pt-3 border-t border-line flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
                         <p>
                           {t('Victim:')}{' '}
-                          <strong className={wolfVictim ? 'text-crimson-ink' : 'text-parchment'}>
+                          <strong className={wolfVictim ? 'text-danger-ink' : 'text-ink'}>
                             {wolfVictim ? wolfVictim.name : t('tap Target on a player below')}
                           </strong>
                         </p>
@@ -1186,13 +1264,13 @@ export function GmConsole({
                           <button
                             type="button"
                             onClick={() => onGmAction({ type: 'WOLF_TARGET', playerId: null })}
-                            className="h-10 px-3 rounded-lg text-sm font-medium text-ash hover:text-parchment"
+                            className="h-10 px-3 rounded-xl text-sm font-medium text-muted hover:text-ink"
                           >
                             {t('Nobody tonight')}
                           </button>
                         )}
                         {lg && state.round === 1 && tableRule(state, 'littleGirlPeeksFromNight2') && (
-                          <span className="text-xs text-ash">
+                          <span className="text-xs text-muted">
                             {t('Little Girl ({name}) may not peek tonight.', { name: lg.name })}
                           </span>
                         )}
@@ -1203,8 +1281,8 @@ export function GmConsole({
                             onClick={() => onGmAction({ type: 'TOGGLE_LITTLE_GIRL_CAUGHT' })}
                             className={`${chip} ${
                               pn.littleGirlCaught
-                                ? 'bg-crimson-deep text-parchment border-crimson-deep'
-                                : 'bg-obsidian border-crimson/40 text-crimson-ink hover:bg-crimson/10'
+                                ? 'bg-danger-deep text-ink border-danger-deep'
+                                : 'bg-raised border-danger/40 text-danger-ink hover:bg-danger/10'
                             }`}
                           >
                             {pn.littleGirlCaught && <Check className="w-3.5 h-3.5" />}
@@ -1221,8 +1299,8 @@ export function GmConsole({
                             onClick={() => onGmAction({ type: 'FATHER_TOGGLE_INFECT' })}
                             className={`${chip} ${
                               pn.infect
-                                ? 'bg-crimson-deep text-parchment border-crimson-deep'
-                                : 'bg-obsidian border-crimson/40 text-crimson-ink hover:bg-crimson/10 disabled:border-hairline disabled:text-ash disabled:cursor-not-allowed'
+                                ? 'bg-danger-deep text-ink border-danger-deep'
+                                : 'bg-raised border-danger/40 text-danger-ink hover:bg-danger/10 disabled:border-line disabled:text-muted disabled:cursor-not-allowed'
                             }`}
                           >
                             {pn.infect && <Check className="w-3.5 h-3.5" />}
@@ -1287,15 +1365,15 @@ export function GmConsole({
                               : null;
 
                       return (
-                        <div className="mt-3 pt-3 border-t border-hairline space-y-2 text-sm text-ash">
+                        <div className="mt-3 pt-3 border-t border-line space-y-2 text-sm text-muted">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <p>
                               {t('Werewolf victim:')}{' '}
                               <strong
                                 className={
                                   wolfVictim && !shieldBlocksHeal && !(pn.infect && !pn.littleGirlCaught)
-                                    ? 'text-crimson-ink'
-                                    : 'text-parchment'
+                                    ? 'text-danger-ink'
+                                    : 'text-ink'
                                 }
                               >
                                 {!wolfVictim
@@ -1318,8 +1396,8 @@ export function GmConsole({
                               onClick={() => onGmAction({ type: 'WITCH_TOGGLE_HEAL' })}
                               className={`${chip} ${
                                 pn.witchHealed
-                                  ? 'bg-sage text-obsidian border-sage font-semibold'
-                                  : 'bg-obsidian border-sage/50 text-sage-ink hover:bg-sage/15 disabled:border-hairline disabled:text-ash disabled:hover:bg-obsidian disabled:cursor-not-allowed'
+                                  ? 'bg-good text-white border-good font-semibold'
+                                  : 'bg-raised border-good/50 text-good-ink hover:bg-good/15 disabled:border-line disabled:text-muted disabled:hover:bg-raised disabled:cursor-not-allowed'
                               }`}
                             >
                               {pn.witchHealed && <Check className="w-3.5 h-3.5" />}
@@ -1335,18 +1413,18 @@ export function GmConsole({
                               className={
                                 witchSeesVictim === 'never' ||
                                 (witchSeesVictim === 'whileHeal' && gm.witchPotions.healUsed)
-                                  ? 'text-amberlamp'
-                                  : 'text-ash'
+                                  ? 'text-accent-ink'
+                                  : 'text-muted'
                               }
                             >
                               {victimGuidance}
                             </p>
                           )}
-                          {healReason && <p className="text-amberlamp">{healReason}</p>}
+                          {healReason && <p className="text-accent-ink">{healReason}</p>}
                           <div className="flex items-center justify-between gap-2 min-h-10">
                             <p>
                               {t('Poison:')}{' '}
-                              <span className="text-parchment">
+                              <span className="text-ink">
                                 {gm.witchPotions.poisonUsed
                                   ? t('already used')
                                   : poisonBlockedByHeal
@@ -1365,7 +1443,7 @@ export function GmConsole({
                                     playerId: null,
                                   })
                                 }
-                                className="h-10 px-3 rounded-lg text-sm font-medium text-plum-ink hover:bg-plum/15"
+                                className="h-10 px-3 rounded-xl text-sm font-medium text-charm-ink hover:bg-charm/15"
                               >
                                 {t('Clear poison')}
                               </button>
@@ -1375,7 +1453,6 @@ export function GmConsole({
                       );
                     })()}
                 </div>
-              </div>
             </section>
           );
         })()}
@@ -1390,15 +1467,15 @@ export function GmConsole({
           const canHoldFire = isHunter && Boolean(state.tableRules?.hunterMayHoldFire);
           const canDestroyBadge = res.type === 'CAPTAIN_SUCCESSION' && captainMayDestroyBadge;
           return (
-            <section className="bg-slateink border border-crimson/60 rounded-2xl p-5 space-y-2">
+            <section className="bg-surface border border-danger/60 rounded-2xl p-5 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="font-serif text-xl font-semibold text-parchment flex items-center gap-2">
+                <h2 className="font-display text-xl font-semibold text-ink flex items-center gap-2">
                   {isHunter ? (
-                    <Crosshair aria-hidden="true" className="w-5 h-5 text-crimson-ink shrink-0" />
+                    <Crosshair aria-hidden="true" className="w-5 h-5 text-danger-ink shrink-0" />
                   ) : isScapegoatVoters ? (
-                    <Users aria-hidden="true" className="w-5 h-5 text-amberlamp shrink-0" />
+                    <Users aria-hidden="true" className="w-5 h-5 text-accent-ink shrink-0" />
                   ) : (
-                    <Crown aria-hidden="true" className="w-5 h-5 text-amberlamp shrink-0" />
+                    <Crown aria-hidden="true" className="w-5 h-5 text-accent-ink shrink-0" />
                   )}
                   {isHunter
                     ? t('{name} takes a final shot', { name: actor?.name ?? t('The Hunter') })
@@ -1410,7 +1487,7 @@ export function GmConsole({
                   <button
                     type="button"
                     onClick={() => onGmAction({ type: 'HUNTER_HOLD_FIRE' })}
-                    className="h-10 px-3 rounded-lg bg-obsidian border border-hairline hover:border-amberlamp/50 text-sm text-parchment shrink-0"
+                    className="h-10 px-3 rounded-xl bg-raised border border-transparent hover:border-accent/50 text-sm text-ink shrink-0"
                   >
                     {t('Hold fire')}
                   </button>
@@ -1419,7 +1496,7 @@ export function GmConsole({
                   <button
                     type="button"
                     onClick={() => onGmAction({ type: 'CAPTAIN_DESTROY_BADGE' })}
-                    className="h-10 px-3 rounded-lg bg-obsidian border border-hairline hover:border-amberlamp/50 text-sm text-parchment shrink-0"
+                    className="h-10 px-3 rounded-xl bg-raised border border-transparent hover:border-accent/50 text-sm text-ink shrink-0"
                   >
                     {t('Tear up the badge')}
                   </button>
@@ -1428,13 +1505,13 @@ export function GmConsole({
                   <button
                     type="button"
                     onClick={() => onGmAction({ type: 'SCAPEGOAT_SET_VOTERS', voterIds: scapegoatPicks })}
-                    className="h-10 px-4 rounded-lg bg-amberlamp text-obsidian font-semibold text-sm hover:brightness-110 shrink-0"
+                    className="h-10 px-4 rounded-xl bg-accent text-white font-semibold text-sm hover:brightness-110 shrink-0"
                   >
                     {t('Save voters')}
                   </button>
                 )}
               </div>
-              <p className="text-sm text-ash">
+              <p className="text-sm text-muted">
                 {isHunter
                   ? canHoldFire
                     ? t(
@@ -1457,7 +1534,7 @@ export function GmConsole({
               </p>
               {!fromVote && dawnLines.length > 0 && (
                 <div className="pt-2 space-y-1">
-                  <h3 className="text-sm font-semibold text-ash">
+                  <h3 className="text-sm font-semibold text-muted">
                     {revealOnDeath
                       ? t(
                           '“The sun rises. Everyone, open your eyes.” Name the dead and turn their cards face up, but keep how they died to yourself.'
@@ -1474,21 +1551,21 @@ export function GmConsole({
         })()}
 
       {state.phase === 'DAY_DEBATE' && (
-        <section className="bg-slateink border border-amberlamp/40 rounded-2xl p-5 space-y-4">
-          <h2 className="font-serif text-xl font-semibold text-parchment flex items-center gap-2">
+        <section className="bg-surface border border-accent/40 rounded-3xl p-5 space-y-4">
+          <h2 className="font-display text-xl font-extrabold text-ink flex items-center gap-2">
             {electing ? (
-              <Crown aria-hidden="true" className="w-5 h-5 text-amberlamp shrink-0" />
+              <Crown aria-hidden="true" className="w-5 h-5 text-gold shrink-0" />
             ) : (
-              <Sun aria-hidden="true" className="w-5 h-5 text-amberlamp shrink-0" />
+              <Sun aria-hidden="true" className="w-5 h-5 text-accent-ink shrink-0" />
             )}
             {electing
               ? t('Day {round}: elect a Captain', { round: state.round })
               : t('Day {round}: debate and vote', { round: state.round })}
           </h2>
           <div className="space-y-1.5">
-            <h3 className="text-sm font-semibold text-ash">{t('Last night')}</h3>
+            <h3 className="text-sm font-semibold text-muted">{t('Last night')}</h3>
             {dawnLines.length > 0 && (
-              <p className="text-sm text-ash">
+              <p className="text-sm text-muted">
                 {revealOnDeath
                   ? t('Name the dead and turn their cards face up. Keep how they died to yourself.')
                   : t('Read only the names. Their cards and the causes are for you: players see just who died.')}
@@ -1497,12 +1574,12 @@ export function GmConsole({
             {dawnLines.length > 0 ? (
               deathList
             ) : (
-              <p className="text-sm text-sage-ink font-medium">{t('A peaceful night. Nobody died.')}</p>
+              <p className="text-sm text-good-ink font-medium">{t('A peaceful night. Nobody died.')}</p>
             )}
           </div>
           {electing ? (
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <p className="text-sm text-ash">
+              <p className="text-sm text-muted">
                 {captainVoteWeight === 2
                   ? t('The village elects a Captain, whose vote counts double. Tap Make Captain on the winner.')
                   : captainVoteWeight === 1.5
@@ -1512,25 +1589,25 @@ export function GmConsole({
               <button
                 type="button"
                 onClick={() => onGmAction({ type: 'SKIP_CAPTAIN' })}
-                className="h-10 px-3 rounded-lg bg-obsidian border border-hairline hover:border-amberlamp/50 text-sm text-parchment"
+                className="h-10 px-3 rounded-xl bg-raised border border-transparent hover:bg-line text-sm text-ink"
               >
                 {t('Play without a Captain')}
               </button>
             </div>
           ) : (
             <div className="space-y-2">
-              <p className="text-sm text-ash">
+              <p className="text-sm text-muted">
                 {t('Let the village debate, then count the vote below or tap Lynch on the player voted out.')}
               </p>
               {state.ravenMark && (
-                <p className="text-sm text-amberlamp">
+                <p className="text-sm text-accent-ink">
                   {t('“The Raven has marked {name}: two votes against them today.”', { name: state.ravenMark })}
                 </p>
               )}
               {state.scapegoatVoters !== null && (() => {
                 const allowed = players.filter((p) => p.alive && !p.revealed && state.scapegoatVoters!.includes(p.id));
                 return (
-                  <p className="text-sm text-amberlamp">
+                  <p className="text-sm text-accent-ink">
                     {allowed.length > 0
                       ? t('“Only {names} may vote today (chosen by the Scapegoat).”', {
                           names: allowed.map((p) => p.name).join(', '),
@@ -1548,8 +1625,8 @@ export function GmConsole({
                   onClick={() => onGmAction({ type: 'JUDGE_SIGNAL' })}
                   className={`${chip} ${
                     gm.judgeArmed
-                      ? 'bg-amberlamp text-obsidian border-amberlamp font-semibold'
-                      : 'bg-obsidian border-hairline text-parchment hover:border-amberlamp/50'
+                      ? 'bg-accent text-white border-accent font-semibold'
+                      : 'bg-raised border-transparent text-ink hover:bg-line'
                   }`}
                 >
                   {gm.judgeArmed && <Check className="w-3.5 h-3.5" />}
@@ -1594,7 +1671,7 @@ export function GmConsole({
       )}
 
       {/* Player grid */}
-      <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5" aria-label={t('Players')}>
+      <ul className="grid grid-cols-2 lg:grid-cols-3 gap-2.5" aria-label={t('Players')}>
         {players.map((p) => {
           const roleDef = ROLES[p.role];
           const isWolfTarget = state.phase === 'NIGHT' && pn.wolfTargetId === p.id;
@@ -1608,40 +1685,40 @@ export function GmConsole({
           return (
             <li
               key={p.id}
-              className={`border rounded-xl p-3 flex items-center justify-between gap-2.5 ${
+              className={`border-2 rounded-3xl p-3 flex flex-col gap-3 min-w-0 transition-colors ${
                 !p.alive
-                  ? 'bg-obsidian border-hairline'
+                  ? 'bg-ground border-surface'
                   : isWolfTarget
-                    ? 'bg-crimson/5 border-crimson'
+                    ? 'bg-danger/10 border-danger'
                     : isPoisonTarget
-                      ? 'bg-plum/5 border-plum'
+                      ? 'bg-charm/10 border-charm'
                       : wakesNow
-                        ? 'bg-slateink border-amberlamp/60'
-                        : 'bg-slateink border-hairline'
+                        ? 'bg-surface border-accent'
+                        : 'bg-surface border-transparent'
               }`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <img
                   src={roleDef.img}
                   alt=""
-                  className={`w-10 h-13 rounded-md object-cover border border-hairline shrink-0 ${
+                  className={`w-11 aspect-[3/4] rounded-xl object-cover shrink-0 ${
                     !p.alive ? 'grayscale brightness-50' : ''
                   }`}
                 />
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span
-                      className={`font-medium text-sm truncate ${!p.alive ? 'line-through text-ash' : 'text-parchment'}`}
+                      className={`font-bold text-[15px] truncate ${!p.alive ? 'line-through text-muted' : 'text-ink'}`}
                     >
                       {p.name}
                     </span>
-                    {p.isCaptain && <Crown aria-label={t('Captain')} className="w-3.5 h-3.5 text-amberlamp shrink-0" />}
-                    {p.loverId && <Heart aria-label={t('Lover')} className="w-3.5 h-3.5 text-plum-ink shrink-0" />}
+                    {p.isCaptain && <Crown aria-label={t('Captain')} className="w-3.5 h-3.5 text-gold shrink-0" />}
+                    {p.loverId && <Heart aria-label={t('Lover')} className="w-3.5 h-3.5 text-charm-ink shrink-0" />}
                     {p.charmed && p.alive && (
-                      <span className="px-1.5 py-0.5 rounded bg-plum/15 text-plum-ink text-xs">{t('Charmed')}</span>
+                      <span className="px-2 py-0.5 rounded-full bg-charm/15 text-charm-ink text-xs font-semibold">{t('Charmed')}</span>
                     )}
                     {p.revealed && p.alive && (
-                      <span className="px-1.5 py-0.5 rounded bg-obsidian border border-hairline text-ash text-xs">
+                      <span className="px-2 py-0.5 rounded-full bg-raised text-muted text-xs font-semibold">
                         {t('Spared · no vote')}
                       </span>
                     )}
@@ -1650,26 +1727,26 @@ export function GmConsole({
                       p.alive &&
                       !p.revealed &&
                       !state.scapegoatVoters.includes(p.id) && (
-                        <span className="px-1.5 py-0.5 rounded bg-obsidian border border-hairline text-ash text-xs">
+                        <span className="px-1.5 py-0.5 rounded bg-raised border border-transparent text-muted text-xs">
                           {t('Barred · no vote')}
                         </span>
                       )}
                     {isWard && currentNightRole !== 'defender' && (
-                      <Shield aria-label={t('Protected tonight')} className="w-3.5 h-3.5 text-sage-ink shrink-0" />
+                      <Shield aria-label={t('Protected tonight')} className="w-3.5 h-3.5 text-good-ink shrink-0" />
                     )}
                     {wakesNow && (
-                      <span className="px-1.5 py-0.5 rounded bg-amberlamp/15 text-amberlamp text-xs font-medium">
+                      <span className="px-2 py-0.5 rounded-full bg-accent/20 text-accent-ink text-xs font-bold">
                         {t('Wakes now')}
                       </span>
                     )}
                     {!p.connected && (
-                      <span className="flex items-center gap-1 text-xs text-ash shrink-0">
+                      <span className="flex items-center gap-1 text-xs text-muted shrink-0">
                         <WifiOff aria-hidden="true" className="w-3 h-3" />
                         {t('offline')}
                       </span>
                     )}
                   </div>
-                  <div className={`text-[13px] truncate ${isWolf(p) && p.alive ? 'text-crimson-ink' : 'text-ash'}`}>
+                  <div className={`text-[13px] truncate ${isWolf(p) && p.alive ? 'text-danger-ink' : 'text-muted'}`}>
                     {role(p.role)}
                     {p.wolfSide ? ` · ${hasOwnPower(state, p) ? t('with the pack') : t('pack (no power)')}` : ''}
                     {gm.wildChildModelId === p.id ? ` · ${t('role model')}` : ''}
@@ -1680,9 +1757,9 @@ export function GmConsole({
               </div>
 
               {p.alive && (
-                <div className="shrink-0 flex items-center gap-1.5 flex-wrap justify-end">
+                <div className="mt-auto flex flex-wrap gap-1.5 [&>button]:flex-1 [&>button]:min-w-0">
                   {state.phase === 'DEAL' && (
-                    <span className={`text-sm flex items-center gap-1 ${looked ? 'text-sage-ink' : 'text-ash'}`}>
+                    <span className={`text-sm flex items-center gap-1 ${looked ? 'text-good-ink' : 'text-muted'}`}>
                       {looked && <Check aria-hidden="true" className="w-3.5 h-3.5" />}
                       {looked ? t('Looked') : t('Not yet')}
                     </span>
@@ -1696,8 +1773,8 @@ export function GmConsole({
                         onClick={() => onGmAction({ type: 'CUPID_TOGGLE', playerId: p.id })}
                         className={`${chip} ${
                           isCupidPick
-                            ? 'bg-plum-deep text-parchment border-plum-deep'
-                            : 'bg-obsidian border-hairline hover:border-plum text-parchment'
+                            ? 'bg-charm-deep text-ink border-charm-deep'
+                            : 'bg-raised border-transparent hover:border-charm text-ink'
                         }`}
                       >
                         <Heart className="w-3.5 h-3.5" />
@@ -1711,8 +1788,8 @@ export function GmConsole({
                       onClick={() => onGmAction({ type: 'SEER_INSPECT', playerId: p.id })}
                       className={`${chip} ${
                         isInspected
-                          ? 'bg-amberlamp text-obsidian border-amberlamp font-semibold'
-                          : 'bg-obsidian border-amberlamp/40 hover:bg-amberlamp/15 text-amberlamp'
+                          ? 'bg-accent text-white border-accent font-semibold'
+                          : 'bg-accent/15 border-transparent hover:bg-accent/25 text-accent-ink'
                       }`}
                     >
                       {isInspected && <Check className="w-3.5 h-3.5" />}
@@ -1729,8 +1806,8 @@ export function GmConsole({
                         onClick={() => onGmAction({ type: 'DEFENDER_PROTECT', playerId: p.id })}
                         className={`${chip} ${
                           isWard
-                            ? 'bg-sage text-obsidian border-sage font-semibold'
-                            : 'bg-obsidian border-sage/50 hover:bg-sage/15 text-sage-ink disabled:border-hairline disabled:text-ash disabled:hover:bg-obsidian disabled:cursor-not-allowed'
+                            ? 'bg-good text-white border-good font-semibold'
+                            : 'bg-raised border-good/50 hover:bg-good/15 text-good-ink disabled:border-line disabled:text-muted disabled:hover:bg-raised disabled:cursor-not-allowed'
                         }`}
                       >
                         {isWard ? <Check className="w-3.5 h-3.5" /> : <Shield className="w-3.5 h-3.5" />}
@@ -1748,8 +1825,8 @@ export function GmConsole({
                       onClick={() => onGmAction({ type: 'WILD_CHILD_MODEL', playerId: p.id })}
                       className={`${chip} ${
                         gm.wildChildModelId === p.id
-                          ? 'bg-amberlamp text-obsidian border-amberlamp font-semibold'
-                          : 'bg-obsidian border-amberlamp/40 hover:bg-amberlamp/15 text-amberlamp'
+                          ? 'bg-accent text-white border-accent font-semibold'
+                          : 'bg-accent/15 border-transparent hover:bg-accent/25 text-accent-ink'
                       }`}
                     >
                       {gm.wildChildModelId === p.id && <Check className="w-3.5 h-3.5" />}
@@ -1763,8 +1840,8 @@ export function GmConsole({
                       onClick={() => onGmAction({ type: 'BIG_BAD_TARGET', playerId: p.id })}
                       className={`${chip} ${
                         pn.bigBadTargetId === p.id
-                          ? 'bg-crimson-deep text-parchment border-crimson-deep'
-                          : 'bg-obsidian border-crimson/40 hover:bg-crimson/15 text-crimson-ink'
+                          ? 'bg-danger-deep text-ink border-danger-deep'
+                          : 'bg-danger/15 border-transparent hover:bg-danger/25 text-danger-ink'
                       }`}
                     >
                       {pn.bigBadTargetId === p.id && <Check className="w-3.5 h-3.5" />}
@@ -1778,8 +1855,8 @@ export function GmConsole({
                       onClick={() => onGmAction({ type: 'WHITE_WOLF_TARGET', playerId: p.id })}
                       className={`${chip} ${
                         pn.whiteTargetId === p.id
-                          ? 'bg-crimson-deep text-parchment border-crimson-deep'
-                          : 'bg-obsidian border-crimson/40 hover:bg-crimson/15 text-crimson-ink'
+                          ? 'bg-danger-deep text-ink border-danger-deep'
+                          : 'bg-danger/15 border-transparent hover:bg-danger/25 text-danger-ink'
                       }`}
                     >
                       {pn.whiteTargetId === p.id && <Check className="w-3.5 h-3.5" />}
@@ -1793,8 +1870,8 @@ export function GmConsole({
                       onClick={() => onGmAction({ type: 'RAVEN_MARK', playerId: p.id })}
                       className={`${chip} ${
                         pn.ravenTargetId === p.id
-                          ? 'bg-amberlamp text-obsidian border-amberlamp font-semibold'
-                          : 'bg-obsidian border-amberlamp/40 hover:bg-amberlamp/15 text-amberlamp'
+                          ? 'bg-accent text-white border-accent font-semibold'
+                          : 'bg-accent/15 border-transparent hover:bg-accent/25 text-accent-ink'
                       }`}
                     >
                       {pn.ravenTargetId === p.id && <Check className="w-3.5 h-3.5" />}
@@ -1808,8 +1885,8 @@ export function GmConsole({
                       onClick={() => onGmAction({ type: 'PIPER_TOGGLE', playerId: p.id })}
                       className={`${chip} ${
                         (pn.piperPicks ?? []).includes(p.id)
-                          ? 'bg-plum-deep text-parchment border-plum-deep'
-                          : 'bg-obsidian border-plum/40 hover:bg-plum/15 text-plum-ink'
+                          ? 'bg-charm-deep text-ink border-charm-deep'
+                          : 'bg-charm/15 border-transparent hover:bg-charm/25 text-charm-ink'
                       }`}
                     >
                       {(pn.piperPicks ?? []).includes(p.id) && <Check className="w-3.5 h-3.5" />}
@@ -1826,8 +1903,8 @@ export function GmConsole({
                       onClick={() => onGmAction({ type: 'WOLF_TARGET', playerId: p.id })}
                       className={`${chip} ${
                         isWolfTarget
-                          ? 'bg-crimson-deep text-parchment border-crimson-deep'
-                          : 'bg-obsidian border-crimson/40 hover:bg-crimson/15 text-crimson-ink'
+                          ? 'bg-danger-deep text-ink border-danger-deep'
+                          : 'bg-danger/15 border-transparent hover:bg-danger/25 text-danger-ink'
                       }`}
                     >
                       {isWolfTarget && <Check className="w-3.5 h-3.5" />}
@@ -1841,8 +1918,8 @@ export function GmConsole({
                       onClick={() => onGmAction({ type: 'HUNTER_AIM', playerId: p.id })}
                       className={`${chip} ${
                         gm.hunterAimId === p.id
-                          ? 'bg-crimson-deep text-parchment border-crimson-deep'
-                          : 'bg-obsidian border-crimson/40 hover:bg-crimson/15 text-crimson-ink'
+                          ? 'bg-danger-deep text-ink border-danger-deep'
+                          : 'bg-raised border-danger/40 hover:bg-danger/15 text-danger-ink'
                       }`}
                     >
                       {gm.hunterAimId === p.id ? <Check className="w-3.5 h-3.5" /> : <Crosshair className="w-3.5 h-3.5" />}
@@ -1863,8 +1940,8 @@ export function GmConsole({
                       }
                       className={`${chip} ${
                         isPoisonTarget
-                          ? 'bg-plum-deep text-parchment border-plum-deep'
-                          : 'bg-obsidian border-plum/40 hover:bg-plum/15 text-plum-ink disabled:border-hairline disabled:text-ash disabled:hover:bg-obsidian disabled:cursor-not-allowed'
+                          ? 'bg-charm-deep text-ink border-charm-deep'
+                          : 'bg-charm/15 border-transparent hover:bg-charm/25 text-charm-ink'
                       }`}
                     >
                       {isPoisonTarget && <Check className="w-3.5 h-3.5" />}
@@ -1882,8 +1959,8 @@ export function GmConsole({
                       }
                       className={`${chip} ${
                         scapegoatPicks.includes(p.id)
-                          ? 'bg-sage text-obsidian border-sage font-semibold'
-                          : 'bg-obsidian border-hairline hover:border-amberlamp/50 text-parchment'
+                          ? 'bg-good text-white border-good font-semibold'
+                          : 'bg-raised border-transparent hover:border-accent/50 text-ink'
                       }`}
                     >
                       {scapegoatPicks.includes(p.id) && <Check className="w-3.5 h-3.5" />}
@@ -1937,7 +2014,7 @@ export function GmConsole({
                               }
                         )
                       }
-                      className={`${chip} bg-obsidian border-crimson/50 text-crimson-ink hover:bg-crimson/10`}
+                      className={`${chip} bg-danger/15 border-transparent text-danger-ink hover:bg-danger/25`}
                     >
                       {gm.pendingResolutions[0].type === 'HUNTER_SHOT' ? t('Shoot') : t('Make Captain')}
                     </button>
@@ -1946,7 +2023,7 @@ export function GmConsole({
                     <button
                       type="button"
                       onClick={() => askSelfDestruct(p)}
-                      className={`${chip} bg-obsidian border-crimson/40 hover:bg-crimson/10 text-crimson-ink`}
+                      className={`${chip} bg-raised border-danger/40 hover:bg-danger/10 text-danger-ink`}
                     >
                       {t('Self-destruct')}
                     </button>
@@ -1955,7 +2032,7 @@ export function GmConsole({
                     <button
                       type="button"
                       onClick={() => onGmAction({ type: 'TOGGLE_CAPTAIN', playerId: p.id })}
-                      className={`${chip} bg-obsidian border-amberlamp/40 hover:bg-amberlamp/15 text-amberlamp`}
+                      className={`${chip} bg-accent/15 border-transparent hover:bg-accent/25 text-accent-ink`}
                     >
                       <Crown className="w-3.5 h-3.5" />
                       {t('Make Captain')}
@@ -1965,7 +2042,7 @@ export function GmConsole({
                     <button
                       type="button"
                       onClick={() => askLynch(p)}
-                      className={`${chip} bg-obsidian border-crimson/40 hover:bg-crimson/10 text-crimson-ink`}
+                      className={`${chip} bg-danger/15 border-transparent text-danger-ink hover:bg-danger/25`}
                     >
                       {t('Lynch')}
                     </button>
@@ -1977,29 +2054,6 @@ export function GmConsole({
         })}
       </ul>
 
-      {state.phase === 'DAY_DEBATE' && !electing && (
-        <div className="flex flex-wrap justify-center gap-2">
-          {allowNoLynch && (
-            <button
-              type="button"
-              onClick={() => askNobodyOut('skip')}
-              className="h-11 px-4 rounded-lg text-sm font-medium text-ash hover:text-parchment flex items-center gap-1.5"
-            >
-              <Moon className="w-4 h-4 text-amberlamp" />
-              {t('The village spares everyone')}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => askNobodyOut('tie')}
-            className="h-11 px-4 rounded-lg text-sm font-medium text-ash hover:text-parchment flex items-center gap-1.5"
-          >
-            <Moon className="w-4 h-4 text-amberlamp" />
-            {t('Tie vote: nobody is out')}
-          </button>
-        </div>
-      )}
-
       {/* Full-screen card to turn toward one player; nothing else of the console shows. */}
       {shown &&
         createPortal(
@@ -2010,16 +2064,16 @@ export function GmConsole({
             className="fixed inset-0 z-50 bg-black flex flex-col items-center justify-center gap-6 p-6"
             onClick={() => setShown(null)}
           >
-            <p className="font-serif text-2xl font-semibold text-parchment text-center">{shown.heading}</p>
+            <p className="font-display text-2xl font-semibold text-ink text-center">{shown.heading}</p>
             {shown.verdict ? (
               <div
                 className={`px-8 py-6 rounded-2xl border-2 text-center ${
                   shown.verdict.wolf
-                    ? 'bg-crimson/15 border-crimson/60 text-crimson-ink'
-                    : 'bg-sage/15 border-sage/60 text-sage-ink'
+                    ? 'bg-danger/15 border-danger/60 text-danger-ink'
+                    : 'bg-good/15 border-good/60 text-good-ink'
                 }`}
               >
-                <p className="font-serif text-3xl font-bold">{shown.verdict.label}</p>
+                <p className="font-display text-3xl font-bold">{shown.verdict.label}</p>
               </div>
             ) : (
               <div className="flex gap-4 justify-center">
@@ -2028,10 +2082,10 @@ export function GmConsole({
                     <img
                       src={ROLES[c.role].img}
                       alt=""
-                      className={`${(shown.cards?.length ?? 0) > 1 ? 'w-36' : 'w-56'} aspect-[3/4] rounded-xl object-cover border border-hairline`}
+                      className={`${(shown.cards?.length ?? 0) > 1 ? 'w-36' : 'w-56'} aspect-[3/4] rounded-xl object-cover border border-line`}
                     />
                     <figcaption
-                      className={`font-serif text-xl font-semibold ${c.role === 'werewolf' || c.role === 'accursed_wolf_father' ? 'text-crimson-ink' : 'text-parchment'}`}
+                      className={`font-display text-xl font-semibold ${c.role === 'werewolf' || c.role === 'accursed_wolf_father' ? 'text-danger-ink' : 'text-ink'}`}
                     >
                       {c.caption}
                     </figcaption>
@@ -2043,7 +2097,7 @@ export function GmConsole({
               type="button"
               autoFocus
               onClick={() => setShown(null)}
-              className="h-12 px-6 rounded-xl bg-slateink border border-hairline text-sm font-medium text-parchment flex items-center gap-2"
+              className="h-12 px-6 rounded-2xl bg-surface border border-transparent text-sm font-medium text-ink flex items-center gap-2"
             >
               <X aria-hidden="true" className="w-4 h-4" />
               {t('Done')}
@@ -2055,21 +2109,21 @@ export function GmConsole({
       {/* Bottom bar: a pending confirmation, or at night the step's primary action under the thumb. */}
       {bottomBarVisible && (
         <div
-          className={`fixed inset-x-0 bottom-0 z-30 bg-obsidian/95 border-t border-hairline px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${
+          className={`fixed inset-x-0 bottom-0 z-30 bg-ground/90 backdrop-blur-md px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-12px_32px_-12px_rgba(0,0,0,0.8)] ${
             pending ? '' : 'sm:hidden'
           }`}
         >
           <div className="max-w-5xl mx-auto">
             {pending ? (
               <div role="alertdialog" aria-labelledby="confirm-title" className="space-y-2.5">
-                <h2 id="confirm-title" className="font-serif text-lg font-semibold text-parchment">
+                <h2 id="confirm-title" className="font-display text-lg font-bold text-ink">
                   {pending.title}
                 </h2>
-                {pending.detail && <p className="text-sm text-ash">{pending.detail}</p>}
+                {pending.detail && <p className="text-sm text-muted">{pending.detail}</p>}
                 {pending.lines && (
                   <ul className="space-y-0.5">
                     {pending.lines.map((l, i) => (
-                      <li key={i} className="text-sm text-parchment">
+                      <li key={i} className="text-sm text-ink">
                         {l}
                       </li>
                     ))}
@@ -2078,7 +2132,7 @@ export function GmConsole({
                 {pending.warnings && pending.warnings.length > 0 && (
                   <ul className="space-y-0.5">
                     {pending.warnings.map((w, i) => (
-                      <li key={i} className="text-sm text-amberlamp flex items-center gap-1.5">
+                      <li key={i} className="text-sm text-accent-ink flex items-center gap-1.5">
                         <AlertTriangle aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
                         {w}
                       </li>
@@ -2089,7 +2143,7 @@ export function GmConsole({
                   <button
                     type="button"
                     onClick={() => setPending(null)}
-                    className="h-12 px-5 rounded-xl bg-slateink border border-hairline text-sm font-medium text-parchment"
+                    className="h-14 px-5 rounded-2xl bg-surface hover:bg-raised text-base font-semibold text-ink"
                   >
                     {t('Cancel')}
                   </button>
@@ -2097,8 +2151,8 @@ export function GmConsole({
                     type="button"
                     autoFocus
                     onClick={confirm}
-                    className={`flex-1 h-12 px-5 rounded-xl font-semibold text-sm ${
-                      pending.tone === 'crimson' ? 'bg-crimson-deep text-parchment' : 'bg-amberlamp text-obsidian'
+                    className={`flex-1 h-14 px-5 rounded-2xl font-bold text-base ${
+                      pending.tone === 'crimson' ? 'bg-danger-deep text-ink' : 'bg-accent text-white'
                     }`}
                   >
                     {pending.confirmLabel}
@@ -2107,39 +2161,38 @@ export function GmConsole({
               </div>
             ) : (
               currentNightRole && (
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0 flex items-center gap-3">
-                    <p className="text-sm text-ash min-w-0 truncate">
-                      <span className="font-mono text-amberlamp tabular-nums">
-                        {gm.nightStepIndex + 1}/{gm.nightQueue.length}
-                      </span>{' '}
-                      <span className="text-parchment font-medium">
-                        {stepInfo(currentNightRole, gm.witchPotions, t, role).name}
-                      </span>
-                    </p>
+                <div className="flex items-center gap-2">
                     {seatRequestCount > 0 && (
                       <button
                         type="button"
                         onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                        className="h-9 px-2.5 rounded-lg bg-amberlamp/15 border border-amberlamp/50 text-amberlamp text-sm font-medium flex items-center gap-1.5 shrink-0"
+                        className="h-9 px-2.5 rounded-xl bg-accent/15 border border-accent/50 text-accent-ink text-sm font-medium flex items-center gap-1.5 shrink-0"
                       >
                         <Smartphone aria-hidden="true" className="w-3.5 h-3.5" />
                         {t('{count} waiting', { count: seatRequestCount })}
                       </button>
                     )}
-                  </div>
                   <button
                     type="button"
                     onClick={nextStep}
                     disabled={waitLeft > 0}
-                    className="h-12 px-5 rounded-xl bg-amberlamp text-obsidian font-semibold text-sm flex items-center gap-1.5 shrink-0 disabled:bg-slatehover disabled:text-ash tabular-nums"
+                    className="relative overflow-hidden flex-1 h-14 px-5 rounded-2xl bg-accent text-white font-bold text-base flex items-center justify-center gap-2 shadow-glow active:scale-[0.98] transition disabled:bg-accent/35 disabled:text-white/80 disabled:shadow-none tabular-nums"
                   >
+                    {waitLeft > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-y-0 left-0 bg-accent transition-[width] duration-1000 ease-linear"
+                        style={{ width: `${100 - (waitLeft / (PACE_MS / 1000)) * 100}%` }}
+                      />
+                    )}
+                    <span className="relative flex items-center gap-2">
                     {waitLeft > 0
                       ? t('Hold {seconds}s', { seconds: waitLeft })
                       : isLastStep
                         ? t('Reveal Dawn')
                         : t('Next Role')}
                     <ArrowRight className="w-4 h-4" />
+                    </span>
                   </button>
                 </div>
               )

@@ -107,7 +107,8 @@ export const VI_GM: Record<string, string> = {
   Start: 'Bắt đầu',
   'Restart the timer at one minute': 'Đặt lại đồng hồ một phút',
   'Hold every night step for at least 8 seconds': 'Giữ mỗi bước ban đêm ít nhất 8 giây',
-  'Even pacing': 'Nhịp đều',
+  'Even pacing': '8 giây mỗi bước',
+  '1-min defense': 'Biện hộ 1 phút',
   Narrate: 'Đọc lời dẫn',
   'Undo last action ({count} available)': 'Hoàn tác bước trước (còn {count} lượt)',
   'Nothing to undo': 'Không có gì để hoàn tác',
@@ -118,6 +119,8 @@ export const VI_GM: Record<string, string> = {
   'Deal new cards': 'Chia bài mới',
   Restart: 'Chơi lại',
   Recovery: 'Khôi phục',
+  'Hide recovery code': 'Ẩn mã khôi phục',
+  More: 'Thêm',
   'The village killed its Elder.': 'Dân làng đã giết Già Làng.',
   'Every villager has lost their powers: their roles are no longer called at night and the Hunter no longer shoots.':
     'Tất cả dân làng đã mất năng lực: vai của họ không còn được gọi vào ban đêm và Thợ Săn không còn bắn.',

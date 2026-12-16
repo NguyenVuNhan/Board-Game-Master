@@ -64,15 +64,20 @@ export function deckForPreset(preset: DeckPreset, playerCount: number): DeckConf
   return cfg;
 }
 
-/** Which preset the current deck matches, if any. */
-export function matchingPreset(cfg: DeckConfig, playerCount: number): string | null {
-  for (const p of PRESETS) {
-    const want = deckForPreset(p, playerCount);
-    const keys = new Set([...Object.keys(want), ...Object.keys(cfg)]) as Set<keyof DeckConfig>;
-    const same = [...keys].every((k) =>
-      k === 'werewolf' ? want.werewolf === cfg.werewolf : Boolean(want[k]) === Boolean(cfg[k])
-    );
-    if (same) return p.id;
+/** Two decks deal the same cards: same wolf count, same roles switched on. */
+export function sameDeck(a: DeckConfig, b: DeckConfig): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof DeckConfig>;
+  return [...keys].every((k) => (k === 'werewolf' ? a.werewolf === b.werewolf : Boolean(a[k]) === Boolean(b[k])));
+}
+
+/**
+ * Which preset the current deck matches, if any. A small table trims several presets to the
+ * same deck, so the one the GM tapped (`preferred`) wins whenever the deck still matches it.
+ */
+export function matchingPreset(cfg: DeckConfig, playerCount: number, preferred?: string | null): string | null {
+  const order = preferred ? [...PRESETS.filter((p) => p.id === preferred), ...PRESETS.filter((p) => p.id !== preferred)] : PRESETS;
+  for (const p of order) {
+    if (sameDeck(deckForPreset(p, playerCount), cfg)) return p.id;
   }
   return null;
 }
