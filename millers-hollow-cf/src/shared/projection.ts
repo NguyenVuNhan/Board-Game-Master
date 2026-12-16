@@ -1,3 +1,4 @@
+import { roomMode } from './engine';
 import { isWolf } from './roles';
 import { msg, roleName } from './i18n';
 import { tableRule } from './tableRules';
@@ -19,7 +20,8 @@ export function projectStateFor(
   viewerId: string,
   hostExtras: HostExtras = { seatRequests: [], recoveryCode: null }
 ): ProjectedRoomState {
-  const isHostView = viewerId === state.hostId;
+  const mode = roomMode(state);
+  const isHostView = viewerId === state.hostId && (mode === 'GM' || state.phase === 'LOBBY');
   const chainOrigin = state.chainOrigin ?? 'NIGHT';
   const peekedIds = state.peeked ?? [];
   const captainSettled = state.captainSettled ?? false;
@@ -37,6 +39,7 @@ export function projectStateFor(
   if (isHostView) {
     return {
       roomCode: state.roomCode,
+      mode,
       isHostView: true,
       phase: state.phase,
       round: state.round,
@@ -119,6 +122,7 @@ export function projectStateFor(
 
   return {
     roomCode: state.roomCode,
+    mode,
     isHostView: false,
     phase: state.phase,
     round: state.round,

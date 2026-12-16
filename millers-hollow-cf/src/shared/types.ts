@@ -30,6 +30,8 @@ export type Team = 'VILLAGER' | 'WEREWOLF' | 'LOVERS' | 'NOBODY' | 'WHITE_WEREWO
 export type NightStep = RoleId | 'lovers' | 'charmed';
 /** DEAL: cards are out, every player peeks at theirs before the GM starts Night 1. */
 export type Phase = 'LOBBY' | 'DEAL' | 'NIGHT' | 'DAWN_RESOLVE' | 'DAY_DEBATE' | 'GAME_OVER';
+/** GM: classic host-as-Game-Master. NO_GM: host is dealt a card and the server runs the night. */
+export type GameMode = 'GM' | 'NO_GM';
 
 export interface Player {
   id: string;
@@ -199,6 +201,8 @@ export interface TimerState {
 export interface RoomState {
   roomCode: string;
   hostId: string | null;
+  /** Absent in older rooms means 'GM'. */
+  mode?: GameMode;
   phase: Phase;
   round: number;
   players: Player[];
@@ -280,6 +284,7 @@ export interface SeatRequest {
 
 export interface ProjectedRoomState {
   roomCode: string;
+  mode: GameMode;
   isHostView: boolean;
   phase: Phase;
   round: number;
@@ -358,6 +363,7 @@ export interface ProjectedRoomState {
 export type GmAction =
   | { type: 'CONFIGURE_DECK'; deckConfig: DeckConfig }
   | { type: 'SET_TABLE_RULES'; tableRules: TableRules }
+  | { type: 'SET_MODE'; mode: GameMode }
   | { type: 'START_GAME' }
   | { type: 'BEGIN_NIGHT' }
   | { type: 'SKIP_CAPTAIN' }
@@ -400,7 +406,7 @@ export type GmAction =
 
 export type ClientMsg =
   /** intent: 'create' hosts a fresh room, 'join' refuses to invent one from a mistyped code. */
-  | { type: 'JOIN'; name: string; reconnectToken?: string; recoveryCode?: string; intent?: 'create' | 'join' }
+  | { type: 'JOIN'; name: string; reconnectToken?: string; recoveryCode?: string; intent?: 'create' | 'join'; mode?: GameMode }
   /** A seated player looked at their card during DEAL. */
   | { type: 'PEEKED' }
   | { type: 'GM_ACTION'; action: GmAction }
