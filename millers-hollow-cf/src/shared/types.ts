@@ -320,6 +320,32 @@ export interface SeatRequest {
   name: string;
 }
 
+/** Public: what the table voice says and shows. Same for every viewer. */
+export interface TableView {
+  seq: number;
+  step: NightStep | null;
+  vote: { kind: AutoVote['kind']; cast: number; needed: number; candidateIds: string[] } | null;
+  lastVote: { kind: AutoVote['kind']; ballots: Array<{ voter: string; target: string | null }> } | null;
+  resolving: { type: PendingResolution['type']; name: string } | null;
+  lastWordsNames: string[];
+}
+
+export interface ActView {
+  targets: Array<{ id: string; name: string }>;
+  choice: string | null;
+  seerResult?: { name: string; role: RoleId | null; wolf: boolean };
+  witch?: { victimName: string | null; healLeft: boolean; poisonLeft: boolean; healed: boolean; poisonId: string | null };
+  spares?: RoleId[];
+  picks?: string[];
+  pack?: { picks: Array<{ wolf: string; target: string | null; caught: boolean }>; canCatch: boolean; canInfect: boolean };
+}
+
+export type MyTurn =
+  | { kind: 'sleep'; seq: number }
+  | { kind: 'act'; seq: number; step: NightStep; done: boolean; view: ActView }
+  | { kind: 'ballot'; seq: number; vote: AutoVote['kind']; candidates: Array<{ id: string; name: string }>; mine: string | null; canVote: boolean }
+  | { kind: 'resolve'; type: PendingResolution['type']; candidates: Array<{ id: string; name: string }> };
+
 export interface ProjectedRoomState {
   roomCode: string;
   mode: GameMode;
@@ -344,6 +370,10 @@ export interface ProjectedRoomState {
   dawnMsgs: Msg[];
   winner: WinnerInfo | null;
   timer: TimerState;
+  /** NO_GM only, from DEAL on: public table state, identical for every viewer. */
+  table?: TableView;
+  /** NO_GM host only, from DEAL on: non-secret host chores. */
+  hostChores?: { seatRequests: SeatRequest[]; recoveryCode: string | null };
   /** Present only for GM view (full authoritative data) */
   gmState?: {
     players: Player[];
@@ -395,6 +425,10 @@ export interface ProjectedRoomState {
     myLastWords: boolean;
     roster: ProjectedPlayer[];
     chronicle: ChronicleEntry[];
+    /** NO_GM only, from DEAL on: this player's current turn or sleep decoy. */
+    myTurn?: MyTurn | null;
+    /** NO_GM only, populated only when the viewer is the Stuttering Judge. */
+    judgeArmed?: boolean;
   };
 }
 
