@@ -198,11 +198,47 @@ export interface TimerState {
   endsAtMs: number | null;
 }
 
+export interface AutoVote {
+  kind: 'captain' | 'lynch' | 'captainTieBreak';
+  ballots: Record<string, string>;
+  revoteIds: string[] | null;
+  /** Captain vote only: a second tie settles nobody. */
+  round: 1 | 2;
+}
+
+export interface AutoState {
+  /** Bumps on every night step and every vote opening; clients key their UI on it. */
+  seq: number;
+  stepStartedAt: number | null;
+  /** Next time the server must act (grace end, bluff end, stall limit, debate end). */
+  wakeAt: number | null;
+  deadlineAt: number | null;
+  /** Called players who finished this step. */
+  done: string[];
+  /** Wolf pack picks this step, by wolf id. */
+  packPicks: Record<string, { targetId: string | null; caught: boolean; infect?: boolean }>;
+  vote: AutoVote | null;
+  /** Shown after the count: voter id -> target id or 'none'. */
+  lastVote: { kind: AutoVote['kind']; ballots: Record<string, string> } | null;
+}
+
+export type PlayerAction =
+  | { type: 'NIGHT_DONE'; seq: number }                    // decoy tap, or "continue" for a step with nothing to choose
+  | { type: 'NIGHT_ACT'; seq: number; action: GmAction }   // the called role's own engine action
+  | { type: 'PACK_PICK'; seq: number; targetId: string | null; caught: boolean; infect?: boolean }
+  | { type: 'BALLOT'; seq: number; targetId: string }      // a player id, or 'none'
+  | { type: 'RESOLVE'; action: GmAction }
+  | { type: 'JUDGE_SIGNAL' }
+  | { type: 'SELF_DESTRUCT' };
+
+export type HostTableAction = { type: 'OPEN_VOTE' } | { type: 'CLOSE_VOTE' };
+
 export interface RoomState {
   roomCode: string;
   hostId: string | null;
   /** Absent in older rooms means 'GM'. */
   mode?: GameMode;
+  auto?: AutoState;
   phase: Phase;
   round: number;
   players: Player[];
