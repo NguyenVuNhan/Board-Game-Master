@@ -20,6 +20,11 @@ export function applyPackPick(
     return { nextState: state, error: 'No wolf kill on Night 1: the pack only meets tonight.' };
   }
 
+  // Once the pack agreed, the choice stands for the night.
+  if (called.every((id) => state.auto?.done.includes(id))) {
+    return { nextState: state, error: 'The pack has already chosen.' };
+  }
+
   const next = structuredClone(state);
   const auto = next.auto!;
   auto.packPicks[wolfId] = pick;
