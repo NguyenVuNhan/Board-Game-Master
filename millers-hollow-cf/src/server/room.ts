@@ -246,6 +246,12 @@ export class WerewolfRoom extends Server<Env> {
         this.commitAuto(prev, next);
         return;
       }
+      // Alarms can fire a little early. Re-arm for the real wake time, or the night would stall
+      // until some unrelated message happened to reschedule it.
+      if (w !== null) {
+        this.ctx.storage.setAlarm(w);
+        return;
+      }
     } else {
       // 1. Timer expiration
       if (this.state.timer.running && this.state.timer.endsAtMs && now >= this.state.timer.endsAtMs) {

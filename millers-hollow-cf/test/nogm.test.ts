@@ -177,6 +177,19 @@ describe('NO_GM room wiring', () => {
     expect(after.state.phase).not.toBe('NIGHT');
   });
 
+  it('an alarm that fires before the wake time re-arms itself instead of stalling the night', async () => {
+    await startNoGmNight('NOGM_EARLY');
+    const stub = stubFor('NOGM_EARLY');
+    const future = Date.now() + 60_000;
+    await runInDurableObject(stub, async (instance, ctx) => {
+      (instance as unknown as { state: { auto: { wakeAt: number } } }).state.auto.wakeAt = future;
+      await ctx.storage.setAlarm(Date.now() + 10);
+    });
+    await runDurableObjectAlarm(stub);
+    const alarm = await runInDurableObject(stub, (_instance, ctx) => ctx.storage.getAlarm());
+    expect(alarm).toBe(future);
+  });
+
   it('host reconnecting mid-night gets table and player view, never gmState', async () => {
     const { host } = await startNoGmNight('NOGM_RECONN');
     host.close();
