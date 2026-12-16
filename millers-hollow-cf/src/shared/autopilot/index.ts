@@ -1,5 +1,14 @@
-import { applyGmAction, roomMode } from '../engine';
-import type { PlayerAction, RoomState } from '../types';
+import { applyGmAction, hasOwnPower, roomMode, wolvesHaveParity } from '../engine';
+import { isWolf } from '../roles';
+import { tableRule } from '../tableRules';
+import type { GmAction, PlayerAction, RoomState } from '../types';
+import {
+  closeVote,
+  eligibleVoterIds,
+  openVote,
+  startDebateTimer,
+  voteCandidates,
+} from './day';
 import {
   emptyAutoState,
   forceStepEnd,
@@ -13,6 +22,14 @@ import { AUTO_TIMINGS, randomIn } from './timing';
 
 export { AUTO_TIMINGS, randomIn } from './timing';
 export { calledPlayerIds, emptyAutoState, forceStepEnd, startStep, STEP_ACTIONS } from './night';
+export { applyHostTable, closeVote, eligibleVoterIds, openVote, voteCandidates } from './day';
+
+const RESOLVE_ACTIONS: GmAction['type'][] = [
+  'RESOLVE_CHAIN',
+  'HUNTER_HOLD_FIRE',
+  'CAPTAIN_DESTROY_BADGE',
+  'SCAPEGOAT_SET_VOTERS',
+];
 
 export function applyPlayerAction(
   state: RoomState,
@@ -23,6 +40,79 @@ export function applyPlayerAction(
 ): { nextState: RoomState; error?: string } {
   if (roomMode(state) !== 'NO_GM') {
     return { nextState: state, error: 'Not in No Game Master mode.' };
+  }
+
+  if (action.type === 'BALLOT') {
+    const vote = state.auto?.vote;
+    if (state.phase !== 'DAY_DEBATE' || !vote || action.seq !== state.auto?.seq) {
+      return { nextState: state, error: 'This vote is closed.' };
+    }
+    const eligible = eligibleVoterIds(state, vote);
+    if (!eligible.includes(playerId)) {
+      return { nextState: state, error: 'You cannot vote this time.' };
+    }
+    const candidates = voteCandidates(state, vote);
+    if (!candidates.includes(action.targetId) || (vote.kind === 'lynch' && action.targetId === playerId)) {
+      return { nextState: state, error: 'Pick one of the candidates.' };
+    }
+    const next = structuredClone(state);
+    next.auto!.vote!.ballots[playerId] = action.targetId;
+    if (eligible.every((id) => next.auto!.vote!.ballots[id] !== undefined)) {
+      return { nextState: closeVote(next, now, rng) };
+    }
+    return { nextState: next };
+  }
+
+  if (action.type === 'RESOLVE') {
+    if (
+      state.phase !== 'DAWN_RESOLVE' ||
+      !RESOLVE_ACTIONS.includes(action.action.type) ||
+      state.pendingResolutions[0]?.playerId !== playerId
+    ) {
+      return { nextState: state, error: 'Not your choice to make.' };
+    }
+    const res = applyGmAction(state, action.action);
+    if (res.error) {
+      return { nextState: state, error: res.error };
+    }
+    return { nextState: res.nextState };
+  }
+
+  if (action.type === 'JUDGE_SIGNAL') {
+    const player = state.players.find((p) => p.id === playerId);
+    if (
+      !player ||
+      player.isHost ||
+      !player.alive ||
+      player.role !== 'stuttering_judge' ||
+      state.powersLost ||
+      !hasOwnPower(state, player)
+    ) {
+      return { nextState: state };
+    }
+    const res = applyGmAction(state, { type: 'JUDGE_SIGNAL' });
+    if (res.error) {
+      return { nextState: state, error: res.error };
+    }
+    return { nextState: res.nextState };
+  }
+
+  if (action.type === 'SELF_DESTRUCT') {
+    const player = state.players.find((p) => p.id === playerId);
+    if (
+      !player ||
+      player.isHost ||
+      !player.alive ||
+      !isWolf(player) ||
+      !tableRule(state, 'wolfSelfDestruct')
+    ) {
+      return { nextState: state };
+    }
+    const res = applyGmAction(state, { type: 'WOLF_SELF_DESTRUCT', playerId });
+    if (res.error) {
+      return { nextState: state, error: res.error };
+    }
+    return { nextState: res.nextState };
   }
 
   if (action.type !== 'NIGHT_DONE' && action.type !== 'NIGHT_ACT' && action.type !== 'PACK_PICK') {
@@ -98,9 +188,8 @@ export function autoAfterChange(
 
   if (out.phase === 'NIGHT') {
     if (
-      prev.phase !== 'NIGHT' ||
-      prev.nightStepIndex !== out.nightStepIndex ||
-      prev.round !== out.round
+      (prev.phase !== 'NIGHT' && out.auto.stepStartedAt === null) ||
+      (prev.phase === 'NIGHT' && (prev.nightStepIndex !== out.nightStepIndex || prev.round !== out.round))
     ) {
       startStep(out, now, rng);
     }
@@ -112,6 +201,17 @@ export function autoAfterChange(
     out.auto.packPicks = {};
   }
 
+  if (out.phase === 'DAY_DEBATE' && prev.phase !== 'DAY_DEBATE') {
+    if (wolvesHaveParity(out)) {
+      return applyGmAction(out, { type: 'DECLARE_WOLF_WIN' }).nextState;
+    }
+    if (!out.captainSettled) {
+      if (!out.auto.vote) openVote(out, 'captain');
+    } else if (!out.auto.vote && !out.timer.running) {
+      startDebateTimer(out, now);
+    }
+  }
+
   return out;
 }
 
@@ -120,7 +220,23 @@ export function autoTick(
   now: number,
   rng: () => number = Math.random
 ): RoomState {
-  if (roomMode(state) !== 'NO_GM' || state.phase !== 'NIGHT') return state;
+  if (roomMode(state) !== 'NO_GM') return state;
+
+  if (state.phase === 'DAY_DEBATE') {
+    if (
+      !state.auto?.vote &&
+      state.timer.running &&
+      state.timer.endsAtMs !== null &&
+      state.timer.endsAtMs <= now
+    ) {
+      const next = structuredClone(state);
+      openVote(next, next.captainSettled ? 'lynch' : 'captain');
+      return next;
+    }
+    return state;
+  }
+
+  if (state.phase !== 'NIGHT') return state;
   const auto = state.auto;
   if (!auto || auto.wakeAt === null || auto.wakeAt > now) return state;
 
@@ -140,5 +256,8 @@ export function autoTick(
 }
 
 export function nextWakeAt(state: RoomState): number | null {
-  return state.auto?.wakeAt ?? null;
+  const nightWake = state.phase === 'NIGHT' ? (state.auto?.wakeAt ?? null) : null;
+  const timerWake = state.timer.running ? state.timer.endsAtMs : null;
+  if (nightWake !== null && timerWake !== null) return Math.min(nightWake, timerWake);
+  return nightWake ?? timerWake;
 }
