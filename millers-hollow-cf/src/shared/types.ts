@@ -213,6 +213,8 @@ export interface AutoState {
   /** Next time the server must act (grace end, bluff end, stall limit, debate end). */
   wakeAt: number | null;
   deadlineAt: number | null;
+  /** Who was called when this step began. Frozen: the Thief's card changes mid-step. */
+  called: string[];
   /** Called players who finished this step. */
   done: string[];
   /** Wolf pack picks this step, by wolf id. */

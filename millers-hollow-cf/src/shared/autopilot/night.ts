@@ -10,6 +10,7 @@ export function emptyAutoState(): AutoState {
     stepStartedAt: null,
     wakeAt: null,
     deadlineAt: null,
+    called: [],
     done: [],
     packPicks: {},
     vote: null,
@@ -44,10 +45,11 @@ export function startStep(state: RoomState, now: number, rng: () => number = Mat
   auto.seq += 1;
   auto.stepStartedAt = now;
   auto.deadlineAt = now + AUTO_TIMINGS.stepMaxMs;
+  auto.called = calledPlayerIds(state);
   auto.done = [];
   auto.packPicks = {};
   auto.wakeAt =
-    calledPlayerIds(state).length === 0
+    auto.called.length === 0
       ? now + randomIn(AUTO_TIMINGS.bluffMs, rng)
       : auto.deadlineAt;
 }
@@ -68,7 +70,8 @@ export const STEP_ACTIONS: Partial<Record<NightStep, GmAction['type'][]>> = {
   hunter: ['HUNTER_AIM'],
 };
 
-function thiefMustSwap(state: RoomState): boolean {
+/** The engine refuses to leave the Thief's step until the Thief takes a wolf card. */
+export function thiefMustSwap(state: RoomState): boolean {
   if (state.spareCards.length === 2 && state.spareCards.every((c) => c === 'werewolf')) {
     return true;
   }
@@ -93,15 +96,27 @@ export function forceStepEnd(state: RoomState): RoomState {
   if (step === 'thief' && thiefMustSwap(state)) {
     const wolfSpareIdx = state.spareCards.findIndex((c) => WOLF_ROLES.includes(c));
     if (wolfSpareIdx >= 0) {
-      return applyGmAction(state, { type: 'THIEF_SWAP', spareIndex: wolfSpareIdx }).nextState;
+      return keepThiefStep(state, applyGmAction(state, { type: 'THIEF_SWAP', spareIndex: wolfSpareIdx }).nextState);
     }
   }
   if (step === 'werewolf' && state.pendingNight.wolfTargetId !== null) {
-    const called = calledPlayerIds(state);
+    const called = state.auto?.called ?? calledPlayerIds(state);
     const done = state.auto?.done ?? [];
     if (!called.every((id) => done.includes(id))) {
       return applyGmAction(state, { type: 'WOLF_TARGET', playerId: null }).nextState;
     }
   }
   return state;
+}
+
+/**
+ * THIEF_SWAP rebuilds the night queue from the cards in hand, which drops the Thief's own step
+ * and would slide the next role under the current index. Put the step back so it ends normally.
+ */
+export function keepThiefStep(before: RoomState, after: RoomState): RoomState {
+  const idx = before.nightStepIndex;
+  if (before.nightQueue[idx] !== 'thief' || after.nightQueue[idx] === 'thief') return after;
+  const out = structuredClone(after);
+  out.nightQueue.splice(idx, 0, 'thief');
+  return out;
 }

@@ -238,6 +238,34 @@ describe('Autopilot night', () => {
     expect(after.nightStepIndex).toBe(1);
   });
 
+  it('keeps the Thief step after a swap, and the Thief can still lock it', () => {
+    const state0 = makeNoGmNightState({
+      players: [makePlayer('h', 'thief'), makePlayer('p1', 'werewolf'), makePlayer('p2', 'villager'), makePlayer('p3', 'seer')],
+      nightQueue: ['thief', 'seer', 'werewolf'],
+      spareCards: ['villager', 'witch'],
+    });
+    const seq = state0.auto!.seq;
+    const swapped = applyPlayerAction(state0, 'h', { type: 'NIGHT_ACT', seq, action: { type: 'THIEF_SWAP', spareIndex: 1 } }, 2000, rngZero);
+    expect(swapped.error).toBeUndefined();
+    expect(swapped.nextState.players.find((p) => p.id === 'h')?.role).toBe('witch');
+    expect(swapped.nextState.nightQueue[0]).toBe('thief');
+    const locked = applyPlayerAction(swapped.nextState, 'h', { type: 'NIGHT_DONE', seq }, 3000, rngZero);
+    expect(locked.nextState.auto!.wakeAt).toBe(3000 + AUTO_TIMINGS.lockGraceMs[0]);
+    const after = autoTick(locked.nextState, 5000, rngZero);
+    expect(after.nightQueue[after.nightStepIndex]).toBe('seer');
+    expect(after.auto!.called).toEqual(['p3']);
+  });
+
+  it('refuses the Thief lock while a wolf card must be taken', () => {
+    const state0 = makeNoGmNightState({
+      players: [makePlayer('h', 'thief'), makePlayer('p1', 'werewolf'), makePlayer('p2', 'villager'), makePlayer('p3', 'villager')],
+      nightQueue: ['thief', 'werewolf'],
+      spareCards: ['werewolf', 'werewolf'],
+    });
+    const res = applyPlayerAction(state0, 'h', { type: 'NIGHT_DONE', seq: state0.auto!.seq }, 2000, rngZero);
+    expect(res.error).toBe('The Thief must take a Werewolf card.');
+  });
+
   it('refuses a Cupid lock with fewer than two picks', () => {
     const state0 = makeNoGmNightState({
       players: [

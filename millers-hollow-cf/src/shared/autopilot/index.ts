@@ -1,16 +1,17 @@
 import { applyGmAction, roomMode } from '../engine';
 import type { PlayerAction, RoomState } from '../types';
 import {
-  calledPlayerIds,
   emptyAutoState,
   forceStepEnd,
+  keepThiefStep,
   startStep,
   STEP_ACTIONS,
+  thiefMustSwap,
 } from './night';
 import { AUTO_TIMINGS, randomIn } from './timing';
 
 export { AUTO_TIMINGS, randomIn } from './timing';
-export { calledPlayerIds, forceStepEnd, startStep, STEP_ACTIONS } from './night';
+export { calledPlayerIds, emptyAutoState, forceStepEnd, startStep, STEP_ACTIONS } from './night';
 
 export function applyPlayerAction(
   state: RoomState,
@@ -35,7 +36,7 @@ export function applyPlayerAction(
     return { nextState: state };
   }
 
-  const called = calledPlayerIds(state);
+  const called = state.auto.called;
   const step = state.nightQueue[state.nightStepIndex];
 
   if (action.type === 'NIGHT_DONE') {
@@ -44,6 +45,9 @@ export function applyPlayerAction(
     }
     if (step === 'cupid' && state.pendingNight.cupidPicked.length < 2) {
       return { nextState: state, error: 'Choose two Lovers.' };
+    }
+    if (step === 'thief' && thiefMustSwap(state)) {
+      return { nextState: state, error: 'The Thief must take a Werewolf card.' };
     }
     const next = structuredClone(state);
     const auto = next.auto!;
@@ -68,7 +72,7 @@ export function applyPlayerAction(
   if (res.error) {
     return { nextState: state, error: res.error };
   }
-  return { nextState: res.nextState };
+  return { nextState: keepThiefStep(state, res.nextState) };
 }
 
 export function autoAfterChange(
