@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Copy, Info, Moon, Volume2, VolumeX, WifiOff, X } from 'lucide-react';
 import { translate } from '../shared/i18n';
+import { AUTO_TIMINGS } from '../shared/autopilot';
 import type { RoleId } from '../shared/types';
 import { pendingKey, useRoom, type JoinOptions } from './hooks/useRoom';
 import { useWakeLock } from './hooks/useWakeLock';
@@ -11,6 +12,7 @@ import { ShareModal } from './components/ShareModal';
 import { HomeView } from './views/HomeView';
 import { LobbyView } from './views/LobbyView';
 import { GmConsole } from './views/GmConsole';
+import { TableView, useTableNarration } from './views/TableView';
 import { PlayerView } from './views/PlayerView';
 import { ChronicleView } from './views/ChronicleView';
 import { JoinRefusal } from './components/JoinRefusal';
@@ -55,6 +57,7 @@ export default function App() {
   // Only a device that just pressed Host may create a room; resumes and links always join.
   const [joinOptions, setJoinOptions] = useState<JoinOptions>({ intent: 'join' });
   const [displaySeconds, setDisplaySeconds] = useState(240);
+  const [hostFace, setHostFace] = useState<'table' | 'card'>('table');
 
   const initialRoomFromUrl = parseRoomFromPath();
   const toastTimer = useRef<number | null>(null);
@@ -65,6 +68,7 @@ export default function App() {
     joinError,
     clearError,
     sendGmAction,
+    sendHostTable,
     sendUndo,
     sendTimerControl,
     sendSeatAssign,
@@ -74,12 +78,16 @@ export default function App() {
     sendPlayerAction,
   } = useRoom(roomCode, playerName, joinOptions);
 
+  const isNoGm = Boolean(state && state.mode === 'NO_GM' && state.phase !== 'LOBBY');
+  const amTableHost = Boolean(isNoGm && state?.hostChores);
+  // The table voice keeps reading even while the host looks at their own card.
+  const tableVoice = useTableNarration(state, amTableHost);
   // The GM's phone runs the whole game: don't let it lock mid-night while they read a script.
   const gameRunning = Boolean(state) && state!.phase !== 'LOBBY' && state!.phase !== 'GAME_OVER';
-  useWakeLock(Boolean(state?.isHostView) && gameRunning);
+  useWakeLock((Boolean(state?.isHostView) || amTableHost) && gameRunning);
 
   // A request for a seat arrives while the GM's thumb is on the bottom bar: buzz so it isn't missed.
-  const seatRequestCount = state?.gmState?.seatRequests.length ?? 0;
+  const seatRequestCount = state?.gmState?.seatRequests.length ?? state?.hostChores?.seatRequests.length ?? 0;
   const lastSeatRequests = useRef(0);
   useEffect(() => {
     if (seatRequestCount > lastSeatRequests.current && navigator.vibrate) {
@@ -95,11 +103,42 @@ export default function App() {
   // The role guide may show a player's own role: never leave it open behind a locked phone.
   useEffect(() => {
     const onVis = () => {
-      if (document.hidden) setDrawerOpen(false);
+      if (document.hidden) {
+        setDrawerOpen(false);
+        setHostFace('table');
+      }
     };
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
   }, []);
+
+  // Return the host's phone from their card face to the table face on step changes at night or idle outside night.
+  const tableSeq = state?.table?.seq;
+  const phase = state?.phase;
+  const lastSeqRef = useRef<number | undefined>(tableSeq);
+  useEffect(() => {
+    if (tableSeq === undefined) return;
+    if (lastSeqRef.current !== tableSeq) {
+      lastSeqRef.current = tableSeq;
+      if (amTableHost && phase === 'NIGHT') setHostFace('table');
+    }
+  }, [tableSeq, phase, amTableHost]);
+
+  useEffect(() => {
+    if (!amTableHost || hostFace !== 'card' || phase === 'NIGHT' || !gameRunning) return;
+    let timer = window.setTimeout(() => setHostFace('table'), AUTO_TIMINGS.hostIdleMs);
+    const reset = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setHostFace('table'), AUTO_TIMINGS.hostIdleMs);
+    };
+    document.addEventListener('pointerdown', reset);
+    document.addEventListener('keydown', reset);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('pointerdown', reset);
+      document.removeEventListener('keydown', reset);
+    };
+  }, [amTableHost, hostFace, phase, gameRunning]);
 
   // Sync live countdown clock against server endsAtMs
   useEffect(() => {
@@ -281,7 +320,7 @@ export default function App() {
           </div>
         ) : (
           <>
-            {state.isHostView && state.gmState && state.gmState.seatRequests.length > 0 && (
+            {!isNoGm && state.isHostView && state.gmState && state.gmState.seatRequests.length > 0 && (
               <SeatRequests
                 requests={state.gmState.seatRequests}
                 players={state.gmState.players}
@@ -299,6 +338,19 @@ export default function App() {
               />
             ) : state.phase === 'GAME_OVER' ? (
               <ChronicleView state={state} onGmAction={sendGmAction} />
+            ) : amTableHost && hostFace === 'table' ? (
+              <TableView
+                state={state}
+                displaySeconds={displaySeconds}
+                onHostTable={sendHostTable}
+                onGmAction={sendGmAction}
+                onTimerControl={sendTimerControl}
+                onShowCard={() => setHostFace('card')}
+                onSeatAssign={sendSeatAssign}
+                onSeatDeny={sendSeatDeny}
+                narrating={tableVoice.narrating}
+                onToggleNarration={tableVoice.toggleNarration}
+              />
             ) : state.isHostView ? (
               <GmConsole
                 state={state}
@@ -309,14 +361,25 @@ export default function App() {
                 seatRequestCount={seatRequestCount}
               />
             ) : (
-              <PlayerView
-                state={state}
-                displaySeconds={displaySeconds}
-                onExplainRole={(id) => openRoleInfo(id, true)}
-                onPeeked={sendPeeked}
-                onLeave={forgetSeatAndLeave}
-                onPlayerAction={sendPlayerAction}
-              />
+              <>
+                <PlayerView
+                  state={state}
+                  displaySeconds={displaySeconds}
+                  onExplainRole={(id) => openRoleInfo(id, true)}
+                  onPeeked={sendPeeked}
+                  onLeave={forgetSeatAndLeave}
+                  onPlayerAction={sendPlayerAction}
+                />
+                {amTableHost && (
+                  <button
+                    type="button"
+                    onClick={() => setHostFace('table')}
+                    className="fixed bottom-4 right-4 z-50 h-11 px-4 rounded-full bg-surface border border-accent/50 text-sm font-semibold text-ink shadow-lift hover:bg-raised transition"
+                  >
+                    {t('Back to the table')}
+                  </button>
+                )}
+              </>
             )}
             {/* Shown where the GM sets up; in play it lives behind a key button in the console. */}
             {state.isHostView && state.phase === 'LOBBY' && state.gmState?.recoveryCode && (

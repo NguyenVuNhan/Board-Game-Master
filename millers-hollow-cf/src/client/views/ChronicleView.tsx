@@ -66,26 +66,28 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
   const { t, tm, role } = useT();
   const [confirmAgain, setConfirmAgain] = useState(false);
   const winner = state.winner!;
-  const cast = state.isHostView
-    ? (state.gmState?.players ?? [])
-        .filter((p) => !p.isHost)
-        .map((p) => ({
+  const cast =
+    state.isHostView && state.gmState
+      ? state.gmState.players
+          .filter((p) => !p.isHost)
+          .map((p) => ({
+            id: p.id,
+            name: p.name,
+            alive: p.alive,
+            role: p.role,
+            lover: p.loverId !== null,
+            wolf: isWolf(p),
+          }))
+      : (state.playerView?.roster ?? []).map((p) => ({
           id: p.id,
           name: p.name,
           alive: p.alive,
-          role: p.role,
-          lover: p.loverId !== null,
-          wolf: isWolf(p),
-        }))
-    : (state.playerView?.roster ?? []).map((p) => ({
-        id: p.id,
-        name: p.name,
-        alive: p.alive,
-        role: p.revealedRole ?? 'villager',
-        lover: p.revealedLover,
-        wolf: p.revealedPack,
-      }));
-  const chronicle = state.isHostView ? (state.gmState?.chronicle ?? []) : (state.playerView?.chronicle ?? []);
+          role: p.revealedRole ?? 'villager',
+          lover: p.revealedLover,
+          wolf: p.revealedPack,
+        }));
+  const chronicle =
+    state.isHostView && state.gmState ? state.gmState.chronicle : (state.playerView?.chronicle ?? []);
   const [shared, setShared] = useState(false);
 
   const winTitle = winner.titleMsg ? tm(winner.titleMsg) : winner.title;
@@ -205,7 +207,7 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
             {won(myEntry) ? t('You won') : t('You lost')}
           </p>
         )}
-        {state.isHostView ? (
+        {state.isHostView || Boolean(state.hostChores) ? (
           <div className="pt-2 space-y-3">
             <p className="text-sm text-muted">
               {t('Read the tale below aloud, then deal again or go back to the lobby.')}
