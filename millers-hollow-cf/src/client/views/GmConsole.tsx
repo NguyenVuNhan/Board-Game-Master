@@ -25,7 +25,6 @@ import {
   MoreHorizontal,
 } from 'lucide-react';
 import { hasOwnPower, wolvesHaveParity } from '../../shared/engine';
-import type { MsgParam, RoleTextField } from '../../shared/i18n';
 import { isWolf, ROLES, WOLF_ROLES } from '../../shared/roles';
 import { tableRule } from '../../shared/tableRules';
 import type { GmAction, NightStep, Player, ProjectedRoomState, RoleId, TableRules } from '../../shared/types';
@@ -33,6 +32,7 @@ import { GmRecoveryCode } from '../components/GmRecoveryCode';
 import { VoteCounter } from '../components/VoteCounter';
 import { useT } from '../lib/i18n';
 import { canNarrate, narrate, NARRATE_KEY, stopNarration } from '../lib/narrator';
+import { groupName, stepInfo, type RoleFn, type TFn } from '../lib/nightScript';
 
 interface GmConsoleProps {
   state: ProjectedRoomState;
@@ -65,82 +65,6 @@ interface ShownCard {
   heading: string;
   cards?: Array<{ role: RoleId; caption: string }>;
   verdict?: { label: string; wolf: boolean };
-}
-
-type TFn = (s: string, p?: Record<string, MsgParam>) => string;
-type RoleFn = (id: RoleId, field?: RoleTextField) => string;
-
-/** Roles that wake as a group are called by the plural. */
-function groupName(id: RoleId, t: TFn): string | null {
-  if (id === 'werewolf') return t('Werewolves');
-  if (id === 'sister') return t('Sisters');
-  if (id === 'brother') return t('Brothers');
-  return null;
-}
-
-/** What the GM sees and reads for a night step. The Lovers' step borrows Cupid's card. */
-function stepInfo(
-  step: NightStep,
-  witchPotions: { healUsed: boolean; poisonUsed: boolean },
-  t: TFn,
-  role: RoleFn,
-  noWolfKillTonight = false
-) {
-  if (step === 'lovers') {
-    return {
-      name: t('The Lovers'),
-      img: ROLES.cupid.img,
-      script: t(
-        'I will touch the two Lovers on the shoulder. Lovers, open your eyes and look at each other. If one of you dies, the other dies of grief.'
-      ),
-      closer: t('Lovers, close your eyes.'),
-      note: null as string | null,
-    };
-  }
-  if (step === 'charmed') {
-    return {
-      name: t('The Charmed'),
-      img: ROLES.piper.img,
-      script: t(
-        'I will touch the players the Piper charmed tonight. Everyone who is charmed, open your eyes and recognise one another.'
-      ),
-      closer: t('Charmed ones, close your eyes.'),
-      note: null as string | null,
-    };
-  }
-  if (step === 'hunter') {
-    return {
-      name: role('hunter'),
-      img: ROLES.hunter.img,
-      script: t('Hunter, open your eyes and point to the player you will shoot if you die.'),
-      closer: t('{name}, close your eyes.', { name: role('hunter') }),
-      note: null as string | null,
-    };
-  }
-  const roleDef = ROLES[step];
-  // The call itself never changes, so the table can't count the Witch's potions by ear; the note is for the GM only.
-  let note: string | null = null;
-  if (step === 'witch') {
-    const { healUsed, poisonUsed } = witchPotions;
-    if (healUsed && poisonUsed) note = t('Both potions are used: pause as if she were choosing.');
-    else if (healUsed) note = t('Only the poison is left.');
-    else if (poisonUsed) note = t('Only the heal is left.');
-  }
-  const group = groupName(step, t);
-  const name =
-    step === 'werewolf'
-      ? t('The Werewolves')
-      : step === 'sister'
-        ? t('The Sisters')
-        : step === 'brother'
-          ? t('The Brothers')
-          : role(step);
-  const closer = t('{name}, close your eyes.', { name: group ?? role(step) });
-  const script =
-    step === 'werewolf' && noWolfKillTonight
-      ? t('Werewolves, open your eyes and recognise one another. Nobody dies tonight.')
-      : role(step, 'script');
-  return { name, img: roleDef.img, script, closer, note };
 }
 
 const PACING_KEY = 'mh_pacing';
