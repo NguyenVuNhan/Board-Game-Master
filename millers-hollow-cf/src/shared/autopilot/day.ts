@@ -1,4 +1,4 @@
-import { applyGmAction, hasOwnPower, roomMode, wolvesHaveParity } from '../engine';
+import { applyGmAction, hasOwnPower, parityIsDecided, roomMode } from '../engine';
 import { tableRule } from '../tableRules';
 import type { AutoVote, HostTableAction, Player, RoomState } from '../types';
 import { activeScapegoatVoters, computeVoteState } from '../votes';
@@ -181,7 +181,7 @@ export function closeVote(
     }
   }
 
-  if (next.phase !== 'GAME_OVER' && wolvesHaveParity(next)) {
+  if (next.phase !== 'GAME_OVER' && parityIsDecided(next)) {
     next = applyGmAction(next, { type: 'DECLARE_WOLF_WIN' }).nextState;
   }
 

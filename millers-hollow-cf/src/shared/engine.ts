@@ -146,6 +146,23 @@ export function wolvesHaveParity(state: Pick<RoomState, 'players'>) {
   return wolves > 0 && wolves >= alive.length - wolves;
 }
 
+/** True when a living, village-side Hunter still holds their power and can take a wolf with them. */
+export function hunterCanStillShoot(
+  state: Pick<RoomState, 'players' | 'tableRules' | 'powersLost'>
+): boolean {
+  if (roleLostPower(state, 'hunter')) return false;
+  return state.players.some(
+    (p) => !p.isHost && p.alive && p.role === 'hunter' && !isWolf(p) && hasOwnPower(state, p)
+  );
+}
+
+/** True when the pack has parity and no living village-side Hunter can still shoot a wolf. */
+export function parityIsDecided(
+  state: Pick<RoomState, 'players' | 'tableRules' | 'powersLost'>
+): boolean {
+  return wolvesHaveParity(state) && !hunterCanStillShoot(state);
+}
+
 export function evaluateWinner(state: RoomState): RoomState['winner'] {
   const alive = state.players.filter((p) => p.alive);
   const wolves = alive.filter((p) => isWolf(p));
@@ -265,7 +282,7 @@ export function evaluateWinner(state: RoomState): RoomState['winner'] {
   if (
     tableRule(state, 'wolvesAutoWinAtParity') &&
     state.pendingResolutions.length === 0 &&
-    wolvesHaveParity(state)
+    parityIsDecided(state)
   ) {
     return {
       team: 'WEREWOLF',
@@ -1445,6 +1462,9 @@ export function applyGmAction(
       if (!live.includes(state.phase)) return { nextState: prevState, error: 'No game in progress.' };
       if (!wolvesHaveParity(state)) {
         return { nextState: prevState, error: 'The village still outnumbers the Werewolves.' };
+      }
+      if (hunterCanStillShoot(state)) {
+        return { nextState: prevState, error: 'The Hunter can still shoot, so the pack has not won yet.' };
       }
       state.pendingResolutions = [];
       delete state.chainOrigin;
