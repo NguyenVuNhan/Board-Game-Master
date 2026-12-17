@@ -1,9 +1,14 @@
-// usage: node split.mjs <ffmpeg> <batch.mp3> <lines.tsv> <outDir> <manifest.json> [--dry]
+// usage: node split.mjs <ffmpeg> <batch.mp3> <lines.tsv> <outDir> <manifest.json> [--dry] [--voice=<label>]
+// The language comes from outDir's folder name (public/voice/<lang>).
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const [ffmpeg, input, tsv, outDir, manifestPath, dry] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const [ffmpeg, input, tsv, outDir, manifestPath] = args;
+const dry = args.includes('--dry');
+const voiceLabel = (args.find((a) => a.startsWith('--voice=')) ?? '--voice=vbee').slice('--voice='.length);
+const lang = path.basename(path.resolve(outDir));
 const lines = fs.readFileSync(tsv, 'utf8').trim().split('\n').map((l) => {
   const [id, text] = l.split('\t');
   return { id, text: text.replace(/<break[^>]*>/g, '').replace(/\s+/g, ' ').trim() };
@@ -39,6 +44,6 @@ segs.forEach(([a, b], i) => {
     '-ac', '1', '-ar', '44100', '-c:a', 'libmp3lame', '-b:a', '64k', path.join(outDir, `${lines[i].id}.mp3`)]);
 });
 const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : { langs: {} };
-manifest.langs.vi = { voiceId: 'vbee:ngan-ke-chuyen', model: 'vbee-studio', ids: lines.map((l) => l.id) };
+manifest.langs[lang] = { voiceId: voiceLabel, model: 'vbee-studio', ids: lines.map((l) => l.id) };
 fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 console.log(`wrote ${segs.length} clips + manifest`);

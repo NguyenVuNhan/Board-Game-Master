@@ -29,11 +29,11 @@ Open the deployed `*.workers.dev` URL, create a room, and share the QR code or r
 
 Fixed narrator lines can be pre-recorded with ElevenLabs (`eleven_v3`) so the app plays dramatic MP3 clips instead of the browser's speech voice. Lines that include player names stay on the device voice.
 
-The Vietnamese set is recorded by hand in Vbee Studio (community voice "Ngạn Kể Chuyện"). `scripts/vbee/vi-lines.tsv` holds each clip id with its text and dramatic `<break>` pauses. To re-record:
+Both sets are recorded by hand in Vbee Studio: Vietnamese with the community voice "Ngạn Kể Chuyện", English with "Daniel" (British). `scripts/vbee/<lang>-lines.tsv` holds each clip id with its text and dramatic `<break>` pauses. To re-record:
 
 1. Type the lines into Vbee one per paragraph, starting each line after the first with `<break time=3s/>`. Typed tags become pauses; uploaded `.txt` files keep them as plain text.
 2. Generate and download one MP3.
-3. Split it with `node scripts/vbee/split.mjs <ffmpeg> <batch.mp3> scripts/vbee/vi-lines.tsv public/voice/vi public/voice/manifest.json` (add `--dry` to check the 44 segments first). After editing narrator text, regenerate the tsv ids with `npm run voice -- list --lang vi`.
+3. Split it with `node scripts/vbee/split.mjs <ffmpeg> <batch.mp3> scripts/vbee/<lang>-lines.tsv public/voice/<lang> public/voice/manifest.json --voice=<label>`. Add `--dry` first to check there are 44 segments with steady ms-per-character; regenerate any odd one on its own. After editing narrator text, regenerate the tsv ids with `npm run voice -- list --lang <lang>`.
 
 1. Set `ELEVENLABS_API_KEY` in your environment or in `millers-hollow-cf/.env.local`.
 2. List available voices to pick candidates:
