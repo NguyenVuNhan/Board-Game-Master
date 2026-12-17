@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, ChevronDown, Info, Minus, Plus, QrCode, Shuffle, X } from 'lucide-react';
+import { Check, ChevronDown, Info, Minus, Plus, QrCode, Shuffle, UserPlus, X } from 'lucide-react';
 import { computeDeckAndBalance, DECK_TOGGLE_ROLE, recommendedWolves, ROLES, type DeckToggle } from '../../shared/roles';
 import {
   TABLE_RULE_DEFAULTS,
@@ -65,6 +65,7 @@ const TABLE_RULE_GROUPS: { id: TableRuleGroup; label: string }[] = [
 export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole, onLeave }: LobbyViewProps) {
   const { t, role } = useT();
   const isHost = state.isHostView;
+  const [showHostPlayInfo, setShowHostPlayInfo] = useState(false);
 
   const toggleLabel = (id: DeckToggle): string => {
     if (id === 'two_sisters') return t('Two Sisters');
@@ -236,6 +237,50 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole, onLea
             </button>
           </div>
 
+          {isHost ? (
+            <div className="space-y-2">
+              <div className="flex items-center gap-1.5">
+                {state.mode !== 'NO_GM' ? (
+                  <button
+                    type="button"
+                    onClick={() => onGmAction({ type: 'SET_MODE', mode: 'NO_GM' })}
+                    className="h-10 px-3.5 rounded-full bg-raised hover:bg-line text-ink text-sm font-semibold flex items-center gap-1.5 transition"
+                  >
+                    <UserPlus className="w-4 h-4" />
+                    {t('Join as a player')}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onGmAction({ type: 'SET_MODE', mode: 'GM' })}
+                    className="h-10 px-3.5 rounded-full bg-raised hover:bg-line text-ink text-sm font-semibold flex items-center gap-1.5 transition"
+                  >
+                    {t('Stop playing')}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-label={t('How playing as host works')}
+                  aria-expanded={showHostPlayInfo}
+                  aria-controls="host-play-info"
+                  onClick={() => setShowHostPlayInfo((v) => !v)}
+                  className="w-10 h-10 rounded-full flex items-center justify-center text-muted hover:text-ink hover:bg-raised transition shrink-0"
+                >
+                  <Info className="w-4 h-4" />
+                </button>
+              </div>
+              {showHostPlayInfo && (
+                <p id="host-play-info" className="text-xs text-muted bg-raised rounded-2xl px-3.5 py-2.5 leading-relaxed">
+                  {t(
+                    "You get a card like everyone else, and this phone runs the night for the table: it reads each step and the server keeps every secret. Nobody is the Game Master. Tap 'Stop playing' to go back to running the game."
+                  )}
+                </p>
+              )}
+            </div>
+          ) : state.mode === 'NO_GM' ? (
+            <p className="text-xs font-medium text-accent-ink">{t('Everyone plays: no Game Master this game.')}</p>
+          ) : null}
+
           {players.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted">
               {t('Waiting for friends to join room')}{' '}
@@ -302,39 +347,6 @@ export function LobbyView({ state, onGmAction, onOpenShare, onInspectRole, onLea
             </h2>
             <div className={`text-sm font-semibold shrink-0 ${meterTone}`}>{meterLabel}</div>
           </div>
-
-          {isHost ? (
-            <div
-              role="radiogroup"
-              aria-label={t('Game mode')}
-              className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-ground border border-line"
-            >
-              <button
-                type="button"
-                role="radio"
-                aria-checked={state.mode !== 'NO_GM'}
-                onClick={() => onGmAction({ type: 'SET_MODE', mode: 'GM' })}
-                className={`min-h-11 px-3 rounded-xl text-xs sm:text-sm font-semibold transition ${
-                  state.mode !== 'NO_GM' ? 'bg-accent text-white' : 'text-muted hover:text-ink'
-                }`}
-              >
-                {t('With a Game Master')}
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={state.mode === 'NO_GM'}
-                onClick={() => onGmAction({ type: 'SET_MODE', mode: 'NO_GM' })}
-                className={`min-h-11 px-3 rounded-xl text-xs sm:text-sm font-semibold transition ${
-                  state.mode === 'NO_GM' ? 'bg-accent text-white' : 'text-muted hover:text-ink'
-                }`}
-              >
-                {t('Everyone plays')}
-              </button>
-            </div>
-          ) : state.mode === 'NO_GM' ? (
-            <p className="text-xs font-medium text-accent-ink">{t('Everyone plays: no Game Master this game.')}</p>
-          ) : null}
 
           {/* Balance Gauge */}
           <div className="space-y-1.5">

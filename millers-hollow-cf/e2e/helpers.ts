@@ -56,13 +56,13 @@ export async function hostGame(
   const { page } = await newPhone(browser, { touch: true, share: opts.share });
   await page.goto('/');
   await page.locator('#display-name').fill(gmName);
-  if (opts.mode === 'NO_GM') {
-    await page.getByRole('radio', { name: 'Everyone plays' }).tap();
-  }
   await page.getByRole('button', { name: 'Host a new game' }).tap();
   await page.waitForURL(/\/room\//);
   const code = page.url().split('/room/')[1];
   await expect(page.getByRole('heading', { name: /players? joined/i })).toBeVisible();
+  if (opts.mode === 'NO_GM') {
+    await page.getByRole('button', { name: 'Join as a player' }).tap();
+  }
   return { gm: page, code };
 }
 

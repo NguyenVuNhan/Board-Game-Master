@@ -3,7 +3,6 @@ import { KeyRound, Moon, Users } from 'lucide-react';
 import { CARD_BACK_IMG, ROLES } from '../../shared/roles';
 import { clearHistory, readHistory, type PastGame } from '../lib/history';
 import { useT } from '../lib/i18n';
-import type { GameMode } from '../../shared/types';
 import type { JoinOptions } from '../hooks/useRoom';
 
 interface HomeViewProps {
@@ -48,7 +47,6 @@ export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
   const invited = Boolean(initialRoomCode);
   const [recovering, setRecovering] = useState(false);
   const [recoveryCode, setRecoveryCode] = useState('');
-  const [mode, setMode] = useState<GameMode>('GM');
 
   const cleanName = name.trim();
   const cleanCode = code.trim().toUpperCase();
@@ -62,7 +60,7 @@ export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
 
   const host = () => {
     if (cleanName) rememberName(cleanName);
-    onEnterRoom(generateRoomCode(), cleanName || t('Game Master'), { intent: 'create', mode });
+    onEnterRoom(generateRoomCode(), cleanName || t('Game Master'), { intent: 'create' });
   };
 
   const recover = (e: React.FormEvent) => {
@@ -181,41 +179,6 @@ export function HomeView({ initialRoomCode = '', onEnterRoom }: HomeViewProps) {
       ) : (
         <div className="bg-surface border border-transparent rounded-3xl p-5 space-y-4">
           {nameField}
-
-          <div role="radiogroup" aria-label={t('Game mode')} className="space-y-2">
-            <button
-              type="button"
-              role="radio"
-              aria-checked={mode === 'GM'}
-              onClick={() => setMode('GM')}
-              className={`min-h-11 w-full px-3.5 py-2.5 rounded-2xl border text-left text-sm font-semibold transition ${
-                mode === 'GM'
-                  ? 'bg-accent/15 border-accent text-ink'
-                  : 'bg-ground border-line text-muted hover:text-ink hover:border-accent/40'
-              }`}
-            >
-              {t('With a Game Master')}
-            </button>
-            <div>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={mode === 'NO_GM'}
-                aria-describedby="no-gm-mode-help"
-                onClick={() => setMode('NO_GM')}
-                className={`min-h-11 w-full px-3.5 py-2.5 rounded-2xl border text-left text-sm font-semibold transition ${
-                  mode === 'NO_GM'
-                    ? 'bg-accent/15 border-accent text-ink'
-                    : 'bg-ground border-line text-muted hover:text-ink hover:border-accent/40'
-                }`}
-              >
-                {t('Everyone plays')}
-              </button>
-              <p id="no-gm-mode-help" className="text-xs text-muted px-1 mt-1">
-                {t('One phone runs the night; the host plays too.')}
-              </p>
-            </div>
-          </div>
 
           <button
             type="button"
