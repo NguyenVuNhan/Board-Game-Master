@@ -4,7 +4,17 @@ import { tableRule } from '../../shared/tableRules';
 import type { GmAction, HostTableAction, NightStep, Player, ProjectedRoomState } from '../../shared/types';
 import { SeatRequests } from '../components/SeatRequests';
 import { useT } from '../lib/i18n';
-import { canNarrate, hasVoiceFor, narrate, NARRATE_KEY, onVoicesChanged, stopNarration } from '../lib/narrator';
+import {
+  canNarrate,
+  hasRecordedVoice,
+  hasVoiceFor,
+  narrate,
+  NARRATE_KEY,
+  onVoicesChanged,
+  preloadVoice,
+  stopNarration,
+  unlockAudio,
+} from '../lib/narrator';
 import { tableScript } from '../lib/nightScript';
 
 export interface TableViewProps {
@@ -117,7 +127,7 @@ export function TableView({
         )}
       </div>
 
-      {canNarrate() && lang === 'vi' && hasVoice === false && (
+      {canNarrate() && lang === 'vi' && hasVoice === false && !hasRecordedVoice('vi') && (
         <p className="text-xs text-muted px-1 text-right">
           {t(
             "This device has no Vietnamese voice. Add one in your phone or computer's speech settings (Text-to-speech), then reload."
@@ -387,12 +397,17 @@ export function useTableNarration(state: ProjectedRoomState | null, active: bool
       // Ignore storage errors
     }
     if (next) {
+      unlockAudio();
       const lines = linesForSpeech(false);
       narrate(lines.length > 0 ? lines : [t('Narration is on.')], lang);
     } else {
       stopNarration();
     }
   };
+
+  useEffect(() => {
+    if (active && narrating) preloadVoice(lang);
+  }, [active, narrating, lang]);
 
 
   useEffect(() => {

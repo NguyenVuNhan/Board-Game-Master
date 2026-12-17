@@ -34,7 +34,17 @@ import type { GmAction, NightStep, Player, ProjectedRoomState, RoleId, TableRule
 import { GmRecoveryCode } from '../components/GmRecoveryCode';
 import { VoteCounter } from '../components/VoteCounter';
 import { useT } from '../lib/i18n';
-import { canNarrate, hasVoiceFor, narrate, NARRATE_KEY, onVoicesChanged, stopNarration } from '../lib/narrator';
+import {
+  canNarrate,
+  hasRecordedVoice,
+  hasVoiceFor,
+  narrate,
+  NARRATE_KEY,
+  onVoicesChanged,
+  preloadVoice,
+  stopNarration,
+  unlockAudio,
+} from '../lib/narrator';
 import { groupName, stepInfo, type RoleFn, type TFn } from '../lib/nightScript';
 
 interface GmConsoleProps {
@@ -271,6 +281,9 @@ export function GmConsole({
     setHasVoice(hasVoiceFor(lang));
     return onVoicesChanged(() => setHasVoice(hasVoiceFor(lang)));
   }, [lang]);
+  useEffect(() => {
+    if (narrating) preloadVoice(lang);
+  }, [narrating, lang]);
   const [debateSecs, setDebateSecs] = useState(() => readStoredSecs(DEBATE_SECS_KEY, 240, 60, 900));
   const [defenseSecs, setDefenseSecs] = useState(() => readStoredSecs(DEFENSE_SECS_KEY, 60, 15, 300));
   const [timerSettingsOpen, setTimerSettingsOpen] = useState(false);
@@ -394,8 +407,10 @@ export function GmConsole({
     const next = !narrating;
     setNarrating(next);
     localStorage.setItem(NARRATE_KEY, next ? '1' : '0');
-    if (next) narrate(speakKey ? linesFor(speakKey, false) : [t('Narration is on.')], lang);
-    else stopNarration();
+    if (next) {
+      unlockAudio();
+      narrate(speakKey ? linesFor(speakKey, false) : [t('Narration is on.')], lang);
+    } else stopNarration();
   };
 
   const isLastStep = gm.nightStepIndex === gm.nightQueue.length - 1;
@@ -783,7 +798,7 @@ export function GmConsole({
                   )}
                   <span>{t('Narrate')}</span>
                 </button>
-                {lang === 'vi' && hasVoice === false && (
+                {lang === 'vi' && hasVoice === false && !hasRecordedVoice('vi') && (
                   <p className="text-xs text-muted mt-1 max-w-xs text-right">
                     {t(
                       "This device has no Vietnamese voice. Add one in your phone or computer's speech settings (Text-to-speech), then reload."
@@ -1040,7 +1055,10 @@ export function GmConsole({
                     {narrating && speakKey && (
                       <button
                         type="button"
-                        onClick={() => narrate(linesFor(speakKey, false), lang)}
+                        onClick={() => {
+                          unlockAudio();
+                          narrate(linesFor(speakKey, false), lang);
+                        }}
                         className="h-9 px-2.5 rounded-xl text-sm text-accent-ink hover:bg-accent/10 flex items-center gap-1.5 shrink-0"
                       >
                         <Volume2 aria-hidden="true" className="w-3.5 h-3.5" />
