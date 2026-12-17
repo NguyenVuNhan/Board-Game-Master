@@ -99,7 +99,7 @@ test('everyone plays: the host is dealt a card and the table runs the night and 
     if (await back.isVisible().catch(() => false)) await back.tap();
     // The count lands: night 2 falls, or the game is over and the host may deal again.
     await expect(
-      host.getByText('Night 2').or(host.getByRole('button', { name: 'Play again, same group' })).first()
+      host.getByText('Night 2').or(host.getByRole('button', { name: 'Play again' })).first()
     ).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 60_000, intervals: [1000] });
 });

@@ -56,10 +56,12 @@ test('deal screen shows looked counts, More menu (Recovery & Restart), pacing ho
   await gm.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).tap();
   await expect(gm.getByRole('heading', { name: 'Everyone looks at their card' })).toBeVisible();
 
-  // More -> Restart -> Confirm re-deals and players see "Your card is dealt".
+  // More -> Restart -> Confirm returns everyone to the lobby; dealing again gives fresh cards.
   await gm.getByRole('button', { name: 'More' }).tap();
   await gm.getByRole('menuitem', { name: 'Restart' }).tap();
   await confirm(gm);
+  await expect(table.players[0].getByRole('heading', { name: /players joined/i })).toBeVisible();
+  await deal(gm);
   await expect(table.players[0].getByRole('heading', { name: 'Your card is dealt' })).toBeVisible();
 
   // Start without waiting asks to confirm, then enters Night 1 with pacing ON.
@@ -227,11 +229,10 @@ test('Thief shows spare cards, takes a spare, undoes, and keeps the Thief card',
     const thieves = await playersWithRole(gm, 'Thief', names);
     const wolves = await playersWithRole(gm, 'Werewolf', names);
     if (thieves.length === 1 && wolves.length >= 1) break;
-    const prevUndo = await gm.getByRole('button', { name: 'Undo' }).getAttribute('aria-label');
     await gm.getByRole('button', { name: 'More' }).tap();
     await gm.getByRole('menuitem', { name: 'Restart' }).tap();
     await confirm(gm);
-    await expect(gm.getByRole('button', { name: 'Undo' })).not.toHaveAttribute('aria-label', prevUndo ?? '');
+    await deal(gm);
   }
   expect((await playersWithRole(gm, 'Thief', names)).length).toBe(1);
   expect((await playersWithRole(gm, 'Werewolf', names)).length).toBeGreaterThanOrEqual(1);

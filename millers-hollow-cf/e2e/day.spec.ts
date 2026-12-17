@@ -86,12 +86,12 @@ test('captain election, debate timer, and vote counter flows', async ({ browser 
   await startNight(gm);
   await playThroughNight(gm);
 
-  // DAY-01 & DAY-02: Debate timer Start/Pause and 1-min defense
+  // DAY-01 & DAY-02: Debate timer Start/Pause and the defense clock (1:00 by default)
   await gm.getByRole('button', { name: 'Start' }).tap();
   await expect(gm.getByRole('button', { name: 'Pause' })).toBeVisible();
   await gm.getByRole('button', { name: 'Pause' }).tap();
   await expect(gm.getByRole('button', { name: 'Start' })).toBeVisible();
-  await gm.getByRole('button', { name: '1-min defense' }).tap();
+  await gm.getByRole('button', { name: '1:00 defense' }).tap();
   await expect(gm.getByRole('timer')).toHaveText(/^0(1:00|0:5\d)$/);
   await expect(table.players[0].getByText(/Debate ends in/i)).toBeVisible();
 
@@ -266,15 +266,11 @@ test('parity ends the game and chronicle supports share, play again, and back to
   const clip = await gm.evaluate(() => navigator.clipboard.readText());
   expect(clip).toContain(`The tale of ${code}`);
 
-  // DAY-27 & DAY-26: Play again, same group -> Not yet
-  await gm.getByRole('button', { name: 'Play again, same group' }).tap();
-  await gm.getByRole('button', { name: 'Not yet' }).tap();
-  await expect(gm.getByRole('button', { name: 'Play again, same group' })).toBeVisible();
-
-  // DAY-27 & DAY-25: Play again, same group -> Deal now -> back to DEAL for everyone
-  await gm.getByRole('button', { name: 'Play again, same group' }).tap();
-  await gm.getByRole('button', { name: 'Deal now' }).tap();
-  await expect(gm.getByRole('heading', { name: 'Everyone looks at their card' })).toBeVisible();
+  // DAY-27 & DAY-25: Play again -> the lobby for everyone, then a fresh deal from there
+  await gm.getByRole('button', { name: 'Play again' }).tap();
+  await expect(gm.getByRole('heading', { name: /players joined/i })).toBeVisible();
+  await expect(table.players[0].getByRole('heading', { name: /players joined/i })).toBeVisible();
+  await deal(gm);
   await expect(table.players[0].getByRole('heading', { name: 'Your card is dealt' })).toBeVisible();
 });
 
@@ -306,7 +302,7 @@ test('chronicle back to lobby returns GM and players to lobby', async ({ browser
   await gm.getByRole('button', { name: 'End game: Werewolves win' }).tap();
   await confirm(gm);
 
-  await gm.getByRole('button', { name: 'Back to lobby' }).tap();
+  await gm.getByRole('button', { name: 'Play again' }).tap();
   await expect(gm.getByRole('heading', { name: /6 players joined/i })).toBeVisible();
   await expect(table.players[0].getByRole('heading', { name: /6 players joined/i })).toBeVisible();
 });
