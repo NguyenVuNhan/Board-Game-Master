@@ -575,13 +575,13 @@ export function GmConsole({
                     onClick={() => {
                       setMoreOpen(false);
                       setPending({
-                        title: t('Restart with new roles?'),
+                        title: t('Back to the lobby?'),
                         detail: t(
-                          'Everyone gets a new card from the same deck and the game starts again from the deal. This game is lost, and every player sees the reset.'
+                          'This game ends for everyone. You return to the lobby with the same players, roles and table rules, so people can join or leave before you deal again.'
                         ),
-                        confirmLabel: t('Deal new cards'),
+                        confirmLabel: t('Back to lobby'),
                         tone: 'crimson',
-                        action: { type: 'START_GAME' },
+                        action: { type: 'RESET_TO_LOBBY' },
                       });
                     }}
                     className="w-full h-11 px-3 rounded-xl hover:bg-line text-sm font-medium text-ink flex items-center gap-2.5 text-left text-danger-ink"

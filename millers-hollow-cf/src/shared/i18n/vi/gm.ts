@@ -113,10 +113,10 @@ export const VI_GM: Record<string, string> = {
   'Undo last action ({count} available)': 'Hoàn tác bước trước (còn {count} lượt)',
   'Nothing to undo': 'Không có gì để hoàn tác',
   Undo: 'Hoàn tác',
-  'Restart with new roles?': 'Chơi lại với vai mới?',
-  'Everyone gets a new card from the same deck and the game starts again from the deal. This game is lost, and every player sees the reset.':
-    'Mọi người nhận lá bài mới từ cùng bộ bài và ván đấu bắt đầu lại từ lúc chia bài. Ván hiện tại sẽ mất và mọi người chơi đều thấy.',
-  'Deal new cards': 'Chia bài mới',
+  'Back to the lobby?': 'Về phòng chờ?',
+  'This game ends for everyone. You return to the lobby with the same players, roles and table rules, so people can join or leave before you deal again.':
+    'Ván này sẽ kết thúc với mọi người. Bạn quay lại phòng chờ với cùng người chơi, vai trò và luật bàn, để mọi người có thể vào hoặc rời đi trước khi chia bài lại.',
+  'Back to lobby': 'Về phòng chờ',
   Restart: 'Chơi lại',
   Recovery: 'Khôi phục',
   'Hide recovery code': 'Ẩn mã khôi phục',
