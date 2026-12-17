@@ -1,4 +1,4 @@
-import { applyGmAction, hasOwnPower, roomMode, wolvesHaveParity } from '../engine';
+import { applyGmAction, hasOwnPower, parityIsDecided, roomMode } from '../engine';
 import { isWolf } from '../roles';
 import { tableRule } from '../tableRules';
 import type { GmAction, PlayerAction, RoomState } from '../types';
@@ -202,7 +202,7 @@ export function autoAfterChange(
   }
 
   if (out.phase === 'DAY_DEBATE' && prev.phase !== 'DAY_DEBATE') {
-    if (wolvesHaveParity(out)) {
+    if (parityIsDecided(out)) {
       return applyGmAction(out, { type: 'DECLARE_WOLF_WIN' }).nextState;
     }
     if (!out.captainSettled) {

@@ -24,7 +24,7 @@ import {
   KeyRound,
   MoreHorizontal,
 } from 'lucide-react';
-import { hasOwnPower, wolvesHaveParity } from '../../shared/engine';
+import { hasOwnPower, parityIsDecided } from '../../shared/engine';
 import { isWolf, ROLES, WOLF_ROLES } from '../../shared/roles';
 import { tableRule } from '../../shared/tableRules';
 import type { GmAction, NightStep, Player, ProjectedRoomState, RoleId, TableRules } from '../../shared/types';
@@ -700,7 +700,7 @@ export function GmConsole({
       )}
 
       {/* Parity: the pack can no longer be outvoted, so the GM may end the game now */}
-      {state.phase !== 'DEAL' && !tableRule(state, 'wolvesAutoWinAtParity') && wolvesHaveParity({ players }) && (
+      {state.phase !== 'DEAL' && !tableRule(state, 'wolvesAutoWinAtParity') && parityIsDecided({ ...state, players }) && (
         <section
           aria-labelledby="parity-heading"
           className="bg-danger/10 border border-danger/50 rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3"
