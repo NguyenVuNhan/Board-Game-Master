@@ -24,3 +24,22 @@ npm run deploy
 ```
 
 Open the deployed `*.workers.dev` URL, create a room, and share the QR code or room link with friends.
+
+## Recorded narration
+
+Fixed narrator lines can be pre-recorded with ElevenLabs (`eleven_v3`) so the app plays dramatic MP3 clips instead of the browser's speech voice. Lines that include player names stay on the device voice.
+
+1. Set `ELEVENLABS_API_KEY` in your environment or in `millers-hollow-cf/.env.local`.
+2. List available voices to pick candidates:
+   ```bash
+   npm run voice -- voices
+   ```
+3. Record short samples for candidate voices:
+   ```bash
+   npm run voice -- samples --lang vi --voices <id1,id2>
+   ```
+4. Build all clips for a language and update `public/voice/manifest.json`:
+   ```bash
+   npm run voice -- build --lang vi --voice <voiceId>
+   ```
+5. Deploy with `npm run deploy`.
