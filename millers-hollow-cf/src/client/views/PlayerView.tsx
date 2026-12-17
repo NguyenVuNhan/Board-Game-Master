@@ -21,9 +21,11 @@ interface PlayerViewProps {
 }
 
 function formatClock(totalSec: number) {
-  const m = Math.floor(totalSec / 60);
-  const s = totalSec % 60;
-  return `${m}:${String(s).padStart(2, '0')}`;
+  const neg = totalSec < 0;
+  const abs = Math.abs(totalSec);
+  const m = Math.floor(abs / 60);
+  const s = abs % 60;
+  return `${neg ? '\u2212' : ''}${m}:${String(s).padStart(2, '0')}`;
 }
 
 export function PlayerView({
@@ -320,7 +322,13 @@ export function PlayerView({
             <Timer aria-hidden="true" className="w-4 h-4 text-accent-ink" />
             {t('Debate ends in')}
           </span>
-          <span className="text-5xl font-extrabold tabular-nums tracking-tight">{formatClock(displaySeconds)}</span>
+          <span
+            className={`text-5xl font-extrabold tabular-nums tracking-tight ${
+              displaySeconds < 0 ? 'text-danger-ink' : ''
+            }`}
+          >
+            {formatClock(displaySeconds)}
+          </span>
         </div>
       )}
 

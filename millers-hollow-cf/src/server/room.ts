@@ -189,7 +189,7 @@ export class WerewolfRoom extends Server<Env> {
     const wake =
       roomMode(this.state) === 'NO_GM'
         ? nextWakeAt(this.state)
-        : this.state.timer.running && this.state.timer.endsAtMs
+        : this.state.timer.running && this.state.timer.endsAtMs && this.state.timer.endsAtMs > Date.now()
           ? this.state.timer.endsAtMs
           : null;
     if (wake !== null) {
@@ -253,16 +253,7 @@ export class WerewolfRoom extends Server<Env> {
         return;
       }
     } else {
-      // 1. Timer expiration
-      if (this.state.timer.running && this.state.timer.endsAtMs && now >= this.state.timer.endsAtMs) {
-        this.state.timer.running = false;
-        this.state.timer.remainingSeconds = 0;
-        this.state.timer.endsAtMs = null;
-        this.saveMeta();
-        this.broadcastProjected();
-        this.scheduleNextAlarm();
-        return;
-      }
+      // In GM mode, the timer runs past zero into overtime without stopping on alarm expiry.
     }
 
     // 2. 6-hour idle room cleanup
@@ -392,16 +383,18 @@ export class WerewolfRoom extends Server<Env> {
       const prev = roomMode(this.state) === 'NO_GM' ? structuredClone(this.state) : null;
       const now = Date.now();
       if (msg.op === 'START') {
-        const secs = Math.max(1, msg.seconds ?? (this.state.timer.remainingSeconds || 60));
+        const secs = prev
+          ? Math.max(1, msg.seconds ?? (this.state.timer.remainingSeconds || 60))
+          : msg.seconds !== undefined
+            ? Math.max(1, msg.seconds)
+            : this.state.timer.remainingSeconds;
         this.state.timer.remainingSeconds = secs;
         this.state.timer.running = true;
         this.state.timer.endsAtMs = now + secs * 1000;
       } else if (msg.op === 'PAUSE') {
         if (this.state.timer.running && this.state.timer.endsAtMs) {
-          this.state.timer.remainingSeconds = Math.max(
-            0,
-            Math.ceil((this.state.timer.endsAtMs - now) / 1000)
-          );
+          const raw = Math.ceil((this.state.timer.endsAtMs - now) / 1000);
+          this.state.timer.remainingSeconds = prev ? Math.max(0, raw) : raw;
         }
         this.state.timer.running = false;
         this.state.timer.endsAtMs = null;
@@ -409,6 +402,19 @@ export class WerewolfRoom extends Server<Env> {
         this.state.timer.remainingSeconds = msg.seconds ?? this.state.timer.baseSeconds;
         this.state.timer.running = false;
         this.state.timer.endsAtMs = null;
+      } else if (msg.op === 'SET_BASE' && !prev && typeof msg.seconds === 'number') {
+        const clamped = Math.max(60, Math.min(900, Math.round(msg.seconds)));
+        this.state.timer.baseSeconds = clamped;
+        if (
+          this.state.phase === 'DAY_DEBATE' &&
+          !this.state.timer.running &&
+          this.state.timer.endsAtMs === null
+        ) {
+          const nextSecs = this.state.timer.autoDecrease
+            ? Math.max(90, clamped - (this.state.round - 1) * 30)
+            : clamped;
+          this.state.timer.remainingSeconds = nextSecs;
+        }
       }
       if (prev) {
         this.commitAuto(prev, this.state);
