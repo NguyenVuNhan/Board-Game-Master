@@ -199,7 +199,7 @@ export function useRoom(roomCode: string | null, playerName: string | null, opti
   const sendSeatDeny = useCallback((requestId: string) => send({ type: 'SEAT_DENY', requestId }), [send]);
 
   const sendTimerControl = useCallback(
-    (op: 'START' | 'PAUSE' | 'RESET', seconds?: number) => send({ type: 'TIMER_CONTROL', op, seconds }),
+    (op: 'START' | 'PAUSE' | 'RESET' | 'SET_BASE', seconds?: number) => send({ type: 'TIMER_CONTROL', op, seconds }),
     [send]
   );
 

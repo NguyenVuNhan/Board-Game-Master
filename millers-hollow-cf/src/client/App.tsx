@@ -145,7 +145,8 @@ export default function App() {
     if (!state) return;
     const sync = () => {
       if (state.timer.running && state.timer.endsAtMs) {
-        const left = Math.max(0, Math.ceil((state.timer.endsAtMs - Date.now()) / 1000));
+        const raw = Math.ceil((state.timer.endsAtMs - Date.now()) / 1000);
+        const left = state.mode === 'NO_GM' ? Math.max(0, raw) : raw;
         setDisplaySeconds(left);
       } else {
         setDisplaySeconds(state.timer.remainingSeconds);

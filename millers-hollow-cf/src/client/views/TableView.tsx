@@ -21,9 +21,11 @@ export interface TableViewProps {
 }
 
 function formatClock(totalSec: number) {
-  const m = Math.floor(totalSec / 60);
-  const s = totalSec % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  const neg = totalSec < 0;
+  const abs = Math.abs(totalSec);
+  const m = Math.floor(abs / 60);
+  const s = abs % 60;
+  return `${neg ? '\u2212' : ''}${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
 function readNarratePref(): boolean {
@@ -203,7 +205,9 @@ export function TableView({
                   <span
                     role="timer"
                     aria-label={t('Debate timer')}
-                    className="font-display text-4xl font-extrabold tabular-nums text-ink"
+                    className={`font-display text-4xl font-extrabold tabular-nums ${
+                      displaySeconds < 0 ? 'text-danger-ink' : 'text-ink'
+                    }`}
                   >
                     {formatClock(displaySeconds)}
                   </span>

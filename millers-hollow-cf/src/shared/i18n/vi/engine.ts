@@ -132,6 +132,7 @@ export const VI_ENGINE: Record<string, string> = {
   'The Scapegoat has lost their power.': 'Vật Tế Thần đã mất năng lực.',
   'No game in progress.': 'Chưa có ván nào đang diễn ra.',
   'The village still outnumbers the Werewolves.': 'Dân làng vẫn còn đông hơn Ma Sói.',
+  'The Hunter can still shoot, so the pack has not won yet.': 'Thợ Săn vẫn còn bắn được, nên bầy sói chưa thắng.',
 
   // Table rules: Witch, Seer, saves
   'Seer inspected {name} (Werewolf).': 'Tiên Tri đã soi {name} (Ma Sói).',

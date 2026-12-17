@@ -8,10 +8,13 @@ import {
   Crown,
   Heart,
   Moon,
+  Minus,
+  Plus,
   Shuffle,
   Hourglass,
   Shield,
   Skull,
+  SlidersHorizontal,
   Smartphone,
   Sun,
   Timer,
@@ -39,7 +42,7 @@ interface GmConsoleProps {
   displaySeconds: number;
   onGmAction: (action: GmAction) => void;
   onUndo: () => void;
-  onTimerControl: (op: 'START' | 'PAUSE' | 'RESET', seconds?: number) => void;
+  onTimerControl: (op: 'START' | 'PAUSE' | 'RESET' | 'SET_BASE', seconds?: number) => void;
   seatRequestCount: number;
 }
 
@@ -55,9 +58,32 @@ interface PendingConfirm {
 }
 
 function formatClock(totalSec: number) {
+  const neg = totalSec < 0;
+  const abs = Math.abs(totalSec);
+  const m = Math.floor(abs / 60);
+  const s = abs % 60;
+  return `${neg ? '\u2212' : ''}${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function formatShortClock(totalSec: number) {
   const m = Math.floor(totalSec / 60);
   const s = totalSec % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+const DEBATE_SECS_KEY = 'mh_debate_secs';
+const DEFENSE_SECS_KEY = 'mh_defense_secs';
+
+function readStoredSecs(key: string, fallback: number, min: number, max: number): number {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    const n = Number(raw);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(min, Math.min(max, Math.round(n)));
+  } catch {
+    return fallback;
+  }
 }
 
 /** A card (or team verdict) the GM turns toward one player: the Seer's answer, or the Thief's two spares. */
@@ -245,6 +271,35 @@ export function GmConsole({
     setHasVoice(hasVoiceFor(lang));
     return onVoicesChanged(() => setHasVoice(hasVoiceFor(lang)));
   }, [lang]);
+  const [debateSecs, setDebateSecs] = useState(() => readStoredSecs(DEBATE_SECS_KEY, 240, 60, 900));
+  const [defenseSecs, setDefenseSecs] = useState(() => readStoredSecs(DEFENSE_SECS_KEY, 60, 15, 300));
+  const [timerSettingsOpen, setTimerSettingsOpen] = useState(false);
+  const timerSettingsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!timerSettingsOpen) return;
+    const close = (e: PointerEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !timerSettingsRef.current?.contains(e.target as Node)) {
+        setTimerSettingsOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [timerSettingsOpen]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(DEBATE_SECS_KEY, String(debateSecs));
+    } catch {}
+    onTimerControl('SET_BASE', debateSecs);
+  }, [debateSecs, onTimerControl]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(DEFENSE_SECS_KEY, String(defenseSecs));
+    } catch {}
+  }, [defenseSecs]);
   const gm = state.gmState!;
   const tieVote = tableRule(state, 'tieVote');
   const allowNoLynch = tableRule(state, 'allowNoLynch');
@@ -599,14 +654,17 @@ export function GmConsole({
             </div>
           <div className="flex items-center gap-1.5 flex-wrap order-3 sm:order-2 w-full sm:w-auto">
             {state.phase === 'DAY_DEBATE' && (
-              <div className="flex items-center gap-1 bg-surface rounded-full pl-3 pr-1 h-10 shrink-0">
+              <div ref={timerSettingsRef} className="relative flex items-center gap-1 bg-surface rounded-full pl-3 pr-1 h-10 shrink-0">
                 <Timer aria-hidden="true" className="w-3.5 h-3.5 text-accent-ink" />
                 <span
                   role="timer"
-                  aria-label={t('Debate timer')}
-                  className="tabular-nums text-sm font-semibold text-ink tabular-nums ml-1 mr-1"
+                  aria-label={displaySeconds < 0 ? `${t('Debate timer')} (${t('Overtime')})` : t('Debate timer')}
+                  className={`tabular-nums text-sm font-semibold ml-1 mr-1 ${
+                    displaySeconds < 0 ? 'text-danger-ink' : 'text-ink'
+                  }`}
                 >
                   {formatClock(displaySeconds)}
+                  {displaySeconds < 0 && <span className="sr-only"> {t('Overtime')}</span>}
                 </span>
                 <button
                   type="button"
@@ -617,12 +675,77 @@ export function GmConsole({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onTimerControl('START', 60)}
-                  title={t('Restart the timer at one minute')}
+                  onClick={() => onTimerControl('START', defenseSecs)}
+                  title={t('Restart the timer at {time}', { time: formatShortClock(defenseSecs) })}
                   className="h-8 px-2.5 rounded-lg hover:bg-raised text-sm text-muted hover:text-ink"
                 >
-                  {t('1-min defense')}
+                  {t('{time} defense', { time: formatShortClock(defenseSecs) })}
                 </button>
+                <button
+                  type="button"
+                  aria-label={t('Timer settings')}
+                  aria-expanded={timerSettingsOpen}
+                  onClick={() => setTimerSettingsOpen((v) => !v)}
+                  className="h-8 w-8 rounded-lg hover:bg-raised text-muted hover:text-ink flex items-center justify-center"
+                >
+                  <SlidersHorizontal aria-hidden="true" className="w-3.5 h-3.5" />
+                </button>
+                {timerSettingsOpen && (
+                  <div className="absolute right-0 top-12 z-30 w-60 rounded-2xl bg-raised border border-line shadow-lg p-3 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-muted">{t('Debate')}</span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          aria-label={t('Decrease debate time')}
+                          disabled={debateSecs <= 60}
+                          onClick={() => setDebateSecs((s) => Math.max(60, s - 30))}
+                          className="h-8 w-8 rounded-lg bg-surface hover:bg-line disabled:opacity-40 flex items-center justify-center text-ink"
+                        >
+                          <Minus aria-hidden="true" className="w-3.5 h-3.5" />
+                        </button>
+                        <span className="w-11 text-center text-sm font-semibold tabular-nums text-ink">
+                          {formatShortClock(debateSecs)}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={t('Increase debate time')}
+                          disabled={debateSecs >= 900}
+                          onClick={() => setDebateSecs((s) => Math.min(900, s + 30))}
+                          className="h-8 w-8 rounded-lg bg-surface hover:bg-line disabled:opacity-40 flex items-center justify-center text-ink"
+                        >
+                          <Plus aria-hidden="true" className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-muted">{t('Defense')}</span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          aria-label={t('Decrease defense time')}
+                          disabled={defenseSecs <= 15}
+                          onClick={() => setDefenseSecs((s) => Math.max(15, s - 15))}
+                          className="h-8 w-8 rounded-lg bg-surface hover:bg-line disabled:opacity-40 flex items-center justify-center text-ink"
+                        >
+                          <Minus aria-hidden="true" className="w-3.5 h-3.5" />
+                        </button>
+                        <span className="w-11 text-center text-sm font-semibold tabular-nums text-ink">
+                          {formatShortClock(defenseSecs)}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={t('Increase defense time')}
+                          disabled={defenseSecs >= 300}
+                          onClick={() => setDefenseSecs((s) => Math.min(300, s + 15))}
+                          className="h-8 w-8 rounded-lg bg-surface hover:bg-line disabled:opacity-40 flex items-center justify-center text-ink"
+                        >
+                          <Plus aria-hidden="true" className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
             {state.phase !== 'DAY_DEBATE' && (
