@@ -30,6 +30,8 @@ export type Team = 'VILLAGER' | 'WEREWOLF' | 'LOVERS' | 'NOBODY' | 'WHITE_WEREWO
 export type NightStep = RoleId | 'lovers' | 'charmed';
 /** DEAL: cards are out, every player peeks at theirs before the GM starts Night 1. */
 export type Phase = 'LOBBY' | 'DEAL' | 'NIGHT' | 'DAWN_RESOLVE' | 'DAY_DEBATE' | 'GAME_OVER';
+/** GM: classic host-as-Game-Master. NO_GM: host is dealt a card and the server runs the night. */
+export type GameMode = 'GM' | 'NO_GM';
 
 export interface Player {
   id: string;
@@ -196,9 +198,49 @@ export interface TimerState {
   endsAtMs: number | null;
 }
 
+export interface AutoVote {
+  kind: 'captain' | 'lynch' | 'captainTieBreak';
+  ballots: Record<string, string>;
+  revoteIds: string[] | null;
+  /** Captain vote only: a second tie settles nobody. */
+  round: 1 | 2;
+}
+
+export interface AutoState {
+  /** Bumps on every night step and every vote opening; clients key their UI on it. */
+  seq: number;
+  stepStartedAt: number | null;
+  /** Next time the server must act (grace end, bluff end, stall limit, debate end). */
+  wakeAt: number | null;
+  deadlineAt: number | null;
+  /** Who was called when this step began. Frozen: the Thief's card changes mid-step. */
+  called: string[];
+  /** Called players who finished this step. */
+  done: string[];
+  /** Wolf pack picks this step, by wolf id. */
+  packPicks: Record<string, { targetId: string | null; caught: boolean; infect?: boolean }>;
+  vote: AutoVote | null;
+  /** Shown after the count: voter id -> target id or 'none'. */
+  lastVote: { kind: AutoVote['kind']; ballots: Record<string, string> } | null;
+}
+
+export type PlayerAction =
+  | { type: 'NIGHT_DONE'; seq: number }                    // decoy tap, or "continue" for a step with nothing to choose
+  | { type: 'NIGHT_ACT'; seq: number; action: GmAction }   // the called role's own engine action
+  | { type: 'PACK_PICK'; seq: number; targetId: string | null; caught: boolean; infect?: boolean }
+  | { type: 'BALLOT'; seq: number; targetId: string }      // a player id, or 'none'
+  | { type: 'RESOLVE'; action: GmAction }
+  | { type: 'JUDGE_SIGNAL' }
+  | { type: 'SELF_DESTRUCT' };
+
+export type HostTableAction = { type: 'OPEN_VOTE' } | { type: 'CLOSE_VOTE' };
+
 export interface RoomState {
   roomCode: string;
   hostId: string | null;
+  /** Absent in older rooms means 'GM'. */
+  mode?: GameMode;
+  auto?: AutoState;
   phase: Phase;
   round: number;
   players: Player[];
@@ -278,8 +320,35 @@ export interface SeatRequest {
   name: string;
 }
 
+/** Public: what the table voice says and shows. Same for every viewer. */
+export interface TableView {
+  seq: number;
+  step: NightStep | null;
+  vote: { kind: AutoVote['kind']; cast: number; needed: number; candidateIds: string[] } | null;
+  lastVote: { kind: AutoVote['kind']; ballots: Array<{ voter: string; target: string | null }> } | null;
+  resolving: { type: PendingResolution['type']; name: string } | null;
+  lastWordsNames: string[];
+}
+
+export interface ActView {
+  targets: Array<{ id: string; name: string }>;
+  choice: string | null;
+  seerResult?: { name: string; role: RoleId | null; wolf: boolean };
+  witch?: { victimName: string | null; healLeft: boolean; poisonLeft: boolean; healed: boolean; poisonId: string | null };
+  spares?: RoleId[];
+  picks?: string[];
+  pack?: { picks: Array<{ wolf: string; target: string | null; caught: boolean }>; canCatch: boolean; canInfect: boolean };
+}
+
+export type MyTurn =
+  | { kind: 'sleep'; seq: number }
+  | { kind: 'act'; seq: number; step: NightStep; done: boolean; view: ActView }
+  | { kind: 'ballot'; seq: number; vote: AutoVote['kind']; candidates: Array<{ id: string; name: string }>; mine: string | null; canVote: boolean }
+  | { kind: 'resolve'; type: PendingResolution['type']; candidates: Array<{ id: string; name: string }> };
+
 export interface ProjectedRoomState {
   roomCode: string;
+  mode: GameMode;
   isHostView: boolean;
   phase: Phase;
   round: number;
@@ -301,6 +370,10 @@ export interface ProjectedRoomState {
   dawnMsgs: Msg[];
   winner: WinnerInfo | null;
   timer: TimerState;
+  /** NO_GM only, from DEAL on: public table state, identical for every viewer. */
+  table?: TableView;
+  /** NO_GM host only, from DEAL on: non-secret host chores. */
+  hostChores?: { seatRequests: SeatRequest[]; recoveryCode: string | null };
   /** Present only for GM view (full authoritative data) */
   gmState?: {
     players: Player[];
@@ -352,12 +425,17 @@ export interface ProjectedRoomState {
     myLastWords: boolean;
     roster: ProjectedPlayer[];
     chronicle: ChronicleEntry[];
+    /** NO_GM only, from DEAL on: this player's current turn or sleep decoy. */
+    myTurn?: MyTurn | null;
+    /** NO_GM only, populated only when the viewer is the Stuttering Judge. */
+    judgeArmed?: boolean;
   };
 }
 
 export type GmAction =
   | { type: 'CONFIGURE_DECK'; deckConfig: DeckConfig }
   | { type: 'SET_TABLE_RULES'; tableRules: TableRules }
+  | { type: 'SET_MODE'; mode: GameMode }
   | { type: 'START_GAME' }
   | { type: 'BEGIN_NIGHT' }
   | { type: 'SKIP_CAPTAIN' }
@@ -400,11 +478,13 @@ export type GmAction =
 
 export type ClientMsg =
   /** intent: 'create' hosts a fresh room, 'join' refuses to invent one from a mistyped code. */
-  | { type: 'JOIN'; name: string; reconnectToken?: string; recoveryCode?: string; intent?: 'create' | 'join' }
+  | { type: 'JOIN'; name: string; reconnectToken?: string; recoveryCode?: string; intent?: 'create' | 'join'; mode?: GameMode }
   /** A seated player looked at their card during DEAL. */
   | { type: 'PEEKED' }
   | { type: 'GM_ACTION'; action: GmAction }
-  | { type: 'TIMER_CONTROL'; op: 'START' | 'PAUSE' | 'RESET'; seconds?: number }
+  | { type: 'PLAYER_ACTION'; action: PlayerAction }
+  | { type: 'HOST_TABLE'; action: HostTableAction }
+  | { type: 'TIMER_CONTROL'; op: 'START' | 'PAUSE' | 'RESET' | 'SET_BASE'; seconds?: number }
   | { type: 'UNDO' }
   /** GM only: hand an offline player's seat to a waiting device, or turn the request down. */
   | { type: 'SEAT_ASSIGN'; requestId: string; playerId: string }

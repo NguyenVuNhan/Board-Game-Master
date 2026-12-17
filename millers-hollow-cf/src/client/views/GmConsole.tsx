@@ -8,10 +8,13 @@ import {
   Crown,
   Heart,
   Moon,
+  Minus,
+  Plus,
   Shuffle,
   Hourglass,
   Shield,
   Skull,
+  SlidersHorizontal,
   Smartphone,
   Sun,
   Timer,
@@ -24,22 +27,32 @@ import {
   KeyRound,
   MoreHorizontal,
 } from 'lucide-react';
-import { hasOwnPower, wolvesHaveParity } from '../../shared/engine';
-import type { MsgParam, RoleTextField } from '../../shared/i18n';
+import { hasOwnPower, parityIsDecided } from '../../shared/engine';
 import { isWolf, ROLES, WOLF_ROLES } from '../../shared/roles';
 import { tableRule } from '../../shared/tableRules';
 import type { GmAction, NightStep, Player, ProjectedRoomState, RoleId, TableRules } from '../../shared/types';
 import { GmRecoveryCode } from '../components/GmRecoveryCode';
 import { VoteCounter } from '../components/VoteCounter';
 import { useT } from '../lib/i18n';
-import { canNarrate, narrate, NARRATE_KEY, stopNarration } from '../lib/narrator';
+import {
+  canNarrate,
+  hasRecordedVoice,
+  hasVoiceFor,
+  narrate,
+  NARRATE_KEY,
+  onVoicesChanged,
+  preloadVoice,
+  stopNarration,
+  unlockAudio,
+} from '../lib/narrator';
+import { groupName, stepInfo, type RoleFn, type TFn } from '../lib/nightScript';
 
 interface GmConsoleProps {
   state: ProjectedRoomState;
   displaySeconds: number;
   onGmAction: (action: GmAction) => void;
   onUndo: () => void;
-  onTimerControl: (op: 'START' | 'PAUSE' | 'RESET', seconds?: number) => void;
+  onTimerControl: (op: 'START' | 'PAUSE' | 'RESET' | 'SET_BASE', seconds?: number) => void;
   seatRequestCount: number;
 }
 
@@ -55,9 +68,32 @@ interface PendingConfirm {
 }
 
 function formatClock(totalSec: number) {
+  const neg = totalSec < 0;
+  const abs = Math.abs(totalSec);
+  const m = Math.floor(abs / 60);
+  const s = abs % 60;
+  return `${neg ? '\u2212' : ''}${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function formatShortClock(totalSec: number) {
   const m = Math.floor(totalSec / 60);
   const s = totalSec % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+const DEBATE_SECS_KEY = 'mh_debate_secs';
+const DEFENSE_SECS_KEY = 'mh_defense_secs';
+
+function readStoredSecs(key: string, fallback: number, min: number, max: number): number {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    const n = Number(raw);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(min, Math.min(max, Math.round(n)));
+  } catch {
+    return fallback;
+  }
 }
 
 /** A card (or team verdict) the GM turns toward one player: the Seer's answer, or the Thief's two spares. */
@@ -65,82 +101,6 @@ interface ShownCard {
   heading: string;
   cards?: Array<{ role: RoleId; caption: string }>;
   verdict?: { label: string; wolf: boolean };
-}
-
-type TFn = (s: string, p?: Record<string, MsgParam>) => string;
-type RoleFn = (id: RoleId, field?: RoleTextField) => string;
-
-/** Roles that wake as a group are called by the plural. */
-function groupName(id: RoleId, t: TFn): string | null {
-  if (id === 'werewolf') return t('Werewolves');
-  if (id === 'sister') return t('Sisters');
-  if (id === 'brother') return t('Brothers');
-  return null;
-}
-
-/** What the GM sees and reads for a night step. The Lovers' step borrows Cupid's card. */
-function stepInfo(
-  step: NightStep,
-  witchPotions: { healUsed: boolean; poisonUsed: boolean },
-  t: TFn,
-  role: RoleFn,
-  noWolfKillTonight = false
-) {
-  if (step === 'lovers') {
-    return {
-      name: t('The Lovers'),
-      img: ROLES.cupid.img,
-      script: t(
-        'I will touch the two Lovers on the shoulder. Lovers, open your eyes and look at each other. If one of you dies, the other dies of grief.'
-      ),
-      closer: t('Lovers, close your eyes.'),
-      note: null as string | null,
-    };
-  }
-  if (step === 'charmed') {
-    return {
-      name: t('The Charmed'),
-      img: ROLES.piper.img,
-      script: t(
-        'I will touch the players the Piper charmed tonight. Everyone who is charmed, open your eyes and recognise one another.'
-      ),
-      closer: t('Charmed ones, close your eyes.'),
-      note: null as string | null,
-    };
-  }
-  if (step === 'hunter') {
-    return {
-      name: role('hunter'),
-      img: ROLES.hunter.img,
-      script: t('Hunter, open your eyes and point to the player you will shoot if you die.'),
-      closer: t('{name}, close your eyes.', { name: role('hunter') }),
-      note: null as string | null,
-    };
-  }
-  const roleDef = ROLES[step];
-  // The call itself never changes, so the table can't count the Witch's potions by ear; the note is for the GM only.
-  let note: string | null = null;
-  if (step === 'witch') {
-    const { healUsed, poisonUsed } = witchPotions;
-    if (healUsed && poisonUsed) note = t('Both potions are used: pause as if she were choosing.');
-    else if (healUsed) note = t('Only the poison is left.');
-    else if (poisonUsed) note = t('Only the heal is left.');
-  }
-  const group = groupName(step, t);
-  const name =
-    step === 'werewolf'
-      ? t('The Werewolves')
-      : step === 'sister'
-        ? t('The Sisters')
-        : step === 'brother'
-          ? t('The Brothers')
-          : role(step);
-  const closer = t('{name}, close your eyes.', { name: group ?? role(step) });
-  const script =
-    step === 'werewolf' && noWolfKillTonight
-      ? t('Werewolves, open your eyes and recognise one another. Nobody dies tonight.')
-      : role(step, 'script');
-  return { name, img: roleDef.img, script, closer, note };
 }
 
 const PACING_KEY = 'mh_pacing';
@@ -316,6 +276,43 @@ export function GmConsole({
   const [shown, setShown] = useState<ShownCard | null>(null);
   const [scapegoatPicks, setScapegoatPicks] = useState<string[]>([]);
   const [narrating, setNarrating] = useState(() => canNarrate() && localStorage.getItem(NARRATE_KEY) === '1');
+  const [hasVoice, setHasVoice] = useState<boolean | null>(() => hasVoiceFor(lang));
+  useEffect(() => {
+    setHasVoice(hasVoiceFor(lang));
+    return onVoicesChanged(() => setHasVoice(hasVoiceFor(lang)));
+  }, [lang]);
+  useEffect(() => {
+    if (narrating) preloadVoice(lang);
+  }, [narrating, lang]);
+  const [debateSecs, setDebateSecs] = useState(() => readStoredSecs(DEBATE_SECS_KEY, 240, 60, 900));
+  const [defenseSecs, setDefenseSecs] = useState(() => readStoredSecs(DEFENSE_SECS_KEY, 60, 15, 300));
+  const [timerSettingsOpen, setTimerSettingsOpen] = useState(false);
+  const timerSettingsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!timerSettingsOpen) return;
+    const close = (e: PointerEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !timerSettingsRef.current?.contains(e.target as Node)) {
+        setTimerSettingsOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [timerSettingsOpen]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(DEBATE_SECS_KEY, String(debateSecs));
+    } catch {}
+    onTimerControl('SET_BASE', debateSecs);
+  }, [debateSecs, onTimerControl]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(DEFENSE_SECS_KEY, String(defenseSecs));
+    } catch {}
+  }, [defenseSecs]);
   const gm = state.gmState!;
   const tieVote = tableRule(state, 'tieVote');
   const allowNoLynch = tableRule(state, 'allowNoLynch');
@@ -410,8 +407,10 @@ export function GmConsole({
     const next = !narrating;
     setNarrating(next);
     localStorage.setItem(NARRATE_KEY, next ? '1' : '0');
-    if (next) narrate(speakKey ? linesFor(speakKey, false) : [t('Narration is on.')], lang);
-    else stopNarration();
+    if (next) {
+      unlockAudio();
+      narrate(speakKey ? linesFor(speakKey, false) : [t('Narration is on.')], lang);
+    } else stopNarration();
   };
 
   const isLastStep = gm.nightStepIndex === gm.nightQueue.length - 1;
@@ -651,13 +650,13 @@ export function GmConsole({
                     onClick={() => {
                       setMoreOpen(false);
                       setPending({
-                        title: t('Restart with new roles?'),
+                        title: t('Back to the lobby?'),
                         detail: t(
-                          'Everyone gets a new card from the same deck and the game starts again from the deal. This game is lost, and every player sees the reset.'
+                          'This game ends for everyone. You return to the lobby with the same players, roles and table rules, so people can join or leave before you deal again.'
                         ),
-                        confirmLabel: t('Deal new cards'),
+                        confirmLabel: t('Back to lobby'),
                         tone: 'crimson',
-                        action: { type: 'START_GAME' },
+                        action: { type: 'RESET_TO_LOBBY' },
                       });
                     }}
                     className="w-full h-11 px-3 rounded-xl hover:bg-line text-sm font-medium text-ink flex items-center gap-2.5 text-left text-danger-ink"
@@ -670,14 +669,17 @@ export function GmConsole({
             </div>
           <div className="flex items-center gap-1.5 flex-wrap order-3 sm:order-2 w-full sm:w-auto">
             {state.phase === 'DAY_DEBATE' && (
-              <div className="flex items-center gap-1 bg-surface rounded-full pl-3 pr-1 h-10 shrink-0">
+              <div ref={timerSettingsRef} className="relative flex items-center gap-1 bg-surface rounded-full pl-3 pr-1 h-10 shrink-0">
                 <Timer aria-hidden="true" className="w-3.5 h-3.5 text-accent-ink" />
                 <span
                   role="timer"
-                  aria-label={t('Debate timer')}
-                  className="tabular-nums text-sm font-semibold text-ink tabular-nums ml-1 mr-1"
+                  aria-label={displaySeconds < 0 ? `${t('Debate timer')} (${t('Overtime')})` : t('Debate timer')}
+                  className={`tabular-nums text-sm font-semibold ml-1 mr-1 ${
+                    displaySeconds < 0 ? 'text-danger-ink' : 'text-ink'
+                  }`}
                 >
                   {formatClock(displaySeconds)}
+                  {displaySeconds < 0 && <span className="sr-only"> {t('Overtime')}</span>}
                 </span>
                 <button
                   type="button"
@@ -688,12 +690,77 @@ export function GmConsole({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onTimerControl('START', 60)}
-                  title={t('Restart the timer at one minute')}
+                  onClick={() => onTimerControl('START', defenseSecs)}
+                  title={t('Restart the timer at {time}', { time: formatShortClock(defenseSecs) })}
                   className="h-8 px-2.5 rounded-lg hover:bg-raised text-sm text-muted hover:text-ink"
                 >
-                  {t('1-min defense')}
+                  {t('{time} defense', { time: formatShortClock(defenseSecs) })}
                 </button>
+                <button
+                  type="button"
+                  aria-label={t('Timer settings')}
+                  aria-expanded={timerSettingsOpen}
+                  onClick={() => setTimerSettingsOpen((v) => !v)}
+                  className="h-8 w-8 rounded-lg hover:bg-raised text-muted hover:text-ink flex items-center justify-center"
+                >
+                  <SlidersHorizontal aria-hidden="true" className="w-3.5 h-3.5" />
+                </button>
+                {timerSettingsOpen && (
+                  <div className="absolute right-0 top-12 z-30 w-60 rounded-2xl bg-raised border border-line shadow-lg p-3 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-muted">{t('Debate')}</span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          aria-label={t('Decrease debate time')}
+                          disabled={debateSecs <= 60}
+                          onClick={() => setDebateSecs((s) => Math.max(60, s - 30))}
+                          className="h-8 w-8 rounded-lg bg-surface hover:bg-line disabled:opacity-40 flex items-center justify-center text-ink"
+                        >
+                          <Minus aria-hidden="true" className="w-3.5 h-3.5" />
+                        </button>
+                        <span className="w-11 text-center text-sm font-semibold tabular-nums text-ink">
+                          {formatShortClock(debateSecs)}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={t('Increase debate time')}
+                          disabled={debateSecs >= 900}
+                          onClick={() => setDebateSecs((s) => Math.min(900, s + 30))}
+                          className="h-8 w-8 rounded-lg bg-surface hover:bg-line disabled:opacity-40 flex items-center justify-center text-ink"
+                        >
+                          <Plus aria-hidden="true" className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-muted">{t('Defense')}</span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          aria-label={t('Decrease defense time')}
+                          disabled={defenseSecs <= 15}
+                          onClick={() => setDefenseSecs((s) => Math.max(15, s - 15))}
+                          className="h-8 w-8 rounded-lg bg-surface hover:bg-line disabled:opacity-40 flex items-center justify-center text-ink"
+                        >
+                          <Minus aria-hidden="true" className="w-3.5 h-3.5" />
+                        </button>
+                        <span className="w-11 text-center text-sm font-semibold tabular-nums text-ink">
+                          {formatShortClock(defenseSecs)}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={t('Increase defense time')}
+                          disabled={defenseSecs >= 300}
+                          onClick={() => setDefenseSecs((s) => Math.min(300, s + 15))}
+                          className="h-8 w-8 rounded-lg bg-surface hover:bg-line disabled:opacity-40 flex items-center justify-center text-ink"
+                        >
+                          <Plus aria-hidden="true" className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
             {state.phase !== 'DAY_DEBATE' && (
@@ -713,23 +780,32 @@ export function GmConsole({
             </button>
             )}
             {canNarrate() && (
-              <button
-                type="button"
-                aria-pressed={narrating}
-                onClick={toggleNarration}
-                className={`h-10 px-3 rounded-full border text-sm font-medium flex items-center gap-1.5 transition shrink-0 ${
-                  narrating
-                    ? 'bg-accent/20 border-transparent text-accent-ink'
-                    : 'bg-surface border-transparent text-ink hover:bg-raised'
-                }`}
-              >
-                {narrating ? (
-                  <Volume2 aria-hidden="true" className="w-3.5 h-3.5" />
-                ) : (
-                  <VolumeX aria-hidden="true" className="w-3.5 h-3.5" />
+              <div className="flex flex-col items-end">
+                <button
+                  type="button"
+                  aria-pressed={narrating}
+                  onClick={toggleNarration}
+                  className={`h-10 px-3 rounded-full border text-sm font-medium flex items-center gap-1.5 transition shrink-0 ${
+                    narrating
+                      ? 'bg-accent/20 border-transparent text-accent-ink'
+                      : 'bg-surface border-transparent text-ink hover:bg-raised'
+                  }`}
+                >
+                  {narrating ? (
+                    <Volume2 aria-hidden="true" className="w-3.5 h-3.5" />
+                  ) : (
+                    <VolumeX aria-hidden="true" className="w-3.5 h-3.5" />
+                  )}
+                  <span>{t('Narrate')}</span>
+                </button>
+                {lang === 'vi' && hasVoice === false && !hasRecordedVoice('vi') && (
+                  <p className="text-xs text-muted mt-1 max-w-xs text-right">
+                    {t(
+                      "This device has no Vietnamese voice. Add one in your phone or computer's speech settings (Text-to-speech), then reload."
+                    )}
+                  </p>
                 )}
-                <span>{t('Narrate')}</span>
-              </button>
+              </div>
             )}
             <button
               type="button"
@@ -776,7 +852,7 @@ export function GmConsole({
       )}
 
       {/* Parity: the pack can no longer be outvoted, so the GM may end the game now */}
-      {state.phase !== 'DEAL' && !tableRule(state, 'wolvesAutoWinAtParity') && wolvesHaveParity({ players }) && (
+      {state.phase !== 'DEAL' && !tableRule(state, 'wolvesAutoWinAtParity') && parityIsDecided({ ...state, players }) && (
         <section
           aria-labelledby="parity-heading"
           className="bg-danger/10 border border-danger/50 rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3"
@@ -979,7 +1055,10 @@ export function GmConsole({
                     {narrating && speakKey && (
                       <button
                         type="button"
-                        onClick={() => narrate(linesFor(speakKey, false), lang)}
+                        onClick={() => {
+                          unlockAudio();
+                          narrate(linesFor(speakKey, false), lang);
+                        }}
                         className="h-9 px-2.5 rounded-xl text-sm text-accent-ink hover:bg-accent/10 flex items-center gap-1.5 shrink-0"
                       >
                         <Volume2 aria-hidden="true" className="w-3.5 h-3.5" />

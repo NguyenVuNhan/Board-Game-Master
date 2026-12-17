@@ -4,6 +4,7 @@ import { VI_GM } from './gm';
 import { VI_HOME } from './home';
 import { VI_LOBBY } from './lobby';
 import { VI_PLAYER } from './player';
+import { VI_TABLE } from './table';
 
 /**
  * Vietnamese phrases, keyed by the exact English text they replace.
@@ -16,4 +17,5 @@ export const VI: Record<string, string> = {
   ...VI_GM,
   ...VI_PLAYER,
   ...VI_CARDS,
+  ...VI_TABLE,
 };

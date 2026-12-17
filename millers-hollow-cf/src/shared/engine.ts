@@ -10,7 +10,12 @@ import {
   WOLF_ROLES,
 } from './roles';
 import { tableRule } from './tableRules';
-import type { GmAction, NightStep, PendingNightActions, Player, RoleId, RoomState, TableRules } from './types';
+import type { GameMode, GmAction, NightStep, PendingNightActions, Player, RoleId, RoomState, TableRules } from './types';
+
+/** Room mode: absent in older saves means classic GM mode. */
+export function roomMode(state: Pick<RoomState, 'mode'>): GameMode {
+  return state.mode ?? 'GM';
+}
 
 export function freshPendingNight(): PendingNightActions {
   return {
@@ -141,6 +146,23 @@ export function wolvesHaveParity(state: Pick<RoomState, 'players'>) {
   return wolves > 0 && wolves >= alive.length - wolves;
 }
 
+/** True when a living, village-side Hunter still holds their power and can take a wolf with them. */
+export function hunterCanStillShoot(
+  state: Pick<RoomState, 'players' | 'tableRules' | 'powersLost'>
+): boolean {
+  if (roleLostPower(state, 'hunter')) return false;
+  return state.players.some(
+    (p) => !p.isHost && p.alive && p.role === 'hunter' && !isWolf(p) && hasOwnPower(state, p)
+  );
+}
+
+/** True when the pack has parity and no living village-side Hunter can still shoot a wolf. */
+export function parityIsDecided(
+  state: Pick<RoomState, 'players' | 'tableRules' | 'powersLost'>
+): boolean {
+  return wolvesHaveParity(state) && !hunterCanStillShoot(state);
+}
+
 export function evaluateWinner(state: RoomState): RoomState['winner'] {
   const alive = state.players.filter((p) => p.alive);
   const wolves = alive.filter((p) => isWolf(p));
@@ -260,7 +282,7 @@ export function evaluateWinner(state: RoomState): RoomState['winner'] {
   if (
     tableRule(state, 'wolvesAutoWinAtParity') &&
     state.pendingResolutions.length === 0 &&
-    wolvesHaveParity(state)
+    parityIsDecided(state)
   ) {
     return {
       team: 'WEREWOLF',
@@ -500,6 +522,17 @@ export function applyGmAction(
       return { nextState: state };
     }
 
+    case 'SET_MODE': {
+      if (state.phase !== 'LOBBY') return { nextState: prevState, error: 'The mode can only be changed in the Lobby.' };
+      state.mode = action.mode;
+      state.players = state.players.map((p) =>
+        p.id === state.hostId
+          ? { ...p, isHost: action.mode === 'GM', alive: action.mode === 'NO_GM' }
+          : p
+      );
+      return { nextState: state };
+    }
+
     case 'KICK_PLAYER': {
       if (state.phase !== 'LOBBY') return { nextState: prevState, error: 'Cannot kick mid-game.' };
       if (action.playerId === state.hostId) return { nextState: prevState, error: 'Cannot kick the Game Master.' };
@@ -511,7 +544,13 @@ export function applyGmAction(
       // Non-host players receive roles; GM controls the game
       const activePlayers = state.players.filter((p) => !p.isHost);
       if (activePlayers.length < 4) {
-        return { nextState: prevState, error: 'Need at least 4 players (plus GM) to deal roles.' };
+        return {
+          nextState: prevState,
+          error:
+            roomMode(state) === 'NO_GM'
+              ? 'Need at least 4 players to deal roles.'
+              : 'Need at least 4 players (plus GM) to deal roles.',
+        };
       }
       const deck = computeDeckAndBalance(activePlayers.length, state.deckConfig);
       if (deck.overCapacity) {
@@ -613,7 +652,7 @@ export function applyGmAction(
       state.players = state.players.map((p) => ({
         ...p,
         role: 'villager',
-        alive: true,
+        alive: p.isHost ? roomMode(state) === 'NO_GM' : true,
         isCaptain: false,
         loverId: null,
         revealed: false,
@@ -636,6 +675,7 @@ export function applyGmAction(
       state.spareCards = [];
       state.nightQueue = [];
       state.nightStepIndex = 0;
+      state.witchPotions = { healUsed: false, poisonUsed: false };
       state.pendingNight = freshPendingNight();
       state.pendingResolutions = [];
       delete state.chainOrigin;
@@ -646,6 +686,9 @@ export function applyGmAction(
       state.dawnMsgs = [];
       delete state.dawnDeadIds;
       state.winner = null;
+      state.timer.running = false;
+      state.timer.endsAtMs = null;
+      state.timer.remainingSeconds = state.timer.baseSeconds;
       state.chronicle = [];
       return { nextState: state };
     }
@@ -1423,6 +1466,9 @@ export function applyGmAction(
       if (!live.includes(state.phase)) return { nextState: prevState, error: 'No game in progress.' };
       if (!wolvesHaveParity(state)) {
         return { nextState: prevState, error: 'The village still outnumbers the Werewolves.' };
+      }
+      if (hunterCanStillShoot(state)) {
+        return { nextState: prevState, error: 'The Hunter can still shoot, so the pack has not won yet.' };
       }
       state.pendingResolutions = [];
       delete state.chainOrigin;

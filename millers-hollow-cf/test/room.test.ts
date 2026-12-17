@@ -125,7 +125,7 @@ describe('WerewolfRoom Durable Object', () => {
     });
   });
 
-  it('schedules a Durable Object alarm for a running timer and expires it when the alarm fires', async () => {
+  it('schedules a Durable Object alarm for a running timer and lets a GM clock run into overtime', async () => {
     const gm = await join('TIME1', 'Gina');
     gm.send({ type: 'TIMER_CONTROL', op: 'START', seconds: 1 });
     const started = await gm.next('STATE', (m) => m.state.timer.running);
@@ -133,10 +133,12 @@ describe('WerewolfRoom Durable Object', () => {
     const alarm = await runInDurableObject(stubFor('TIME1'), (_obj, state) => state.storage.getAlarm());
     expect(alarm).toBe(started.state.timer.endsAtMs);
 
-    // Miniflare fires real alarms on schedule, so no manual trigger: the expiry broadcast must arrive by itself.
-    const done = await gm.next('STATE', (m) => !m.state.timer.running);
-    expect(done.state.timer.remainingSeconds).toBe(0);
-    expect(done.state.timer.endsAtMs).toBeNull();
+    // Miniflare fires the alarm on schedule; with a Game Master the clock keeps going past zero.
+    await new Promise((r) => setTimeout(r, 2300));
+    gm.send({ type: 'TIMER_CONTROL', op: 'PAUSE' });
+    const paused = await gm.next('STATE', (m) => !m.state.timer.running);
+    expect(paused.state.timer.remainingSeconds).toBeLessThan(0);
+    expect(paused.state.timer.endsAtMs).toBeNull();
   });
 
   it('schedules an idle purge when the last socket closes and wipes storage on alarm', async () => {

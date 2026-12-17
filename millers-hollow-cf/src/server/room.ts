@@ -1,7 +1,8 @@
 import { Server, type Connection } from 'partyserver';
-import { applyGmAction, createInitialRoomState } from '../shared/engine';
+import { applyHostTable, applyPlayerAction, autoAfterChange, autoTick, nextWakeAt } from '../shared/autopilot';
+import { applyGmAction, createInitialRoomState, roomMode } from '../shared/engine';
 import { projectStateFor, type HostExtras } from '../shared/projection';
-import type { ClientMsg, RoomState, SeatRequest, ServerMsg } from '../shared/types';
+import type { ClientMsg, GameMode, GmAction, RoomState, SeatRequest, ServerMsg } from '../shared/types';
 import type { Env } from './index';
 
 /**
@@ -17,6 +18,15 @@ const IDLE_PURGE_MS = 6 * 60 * 60 * 1000; // 6 hours
 const RECOVERY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const RECOVERY_MAX_FAILS = 10;
 const RECOVERY_WINDOW_MS = 10 * 60 * 1000;
+const NO_GM_HOST_ACTIONS = new Set<GmAction['type']>([
+  'CONFIGURE_DECK',
+  'SET_TABLE_RULES',
+  'SET_MODE',
+  'KICK_PLAYER',
+  'START_GAME',
+  'BEGIN_NIGHT',
+  'RESET_TO_LOBBY',
+]);
 
 function newRecoveryCode() {
   const bytes = crypto.getRandomValues(new Uint8Array(8));
@@ -168,9 +178,22 @@ export class WerewolfRoom extends Server<Env> {
     }
   }
 
+  private commitAuto(prev: RoomState, next: RoomState) {
+    this.state = autoAfterChange(prev, next, Date.now());
+    this.saveMeta();
+    this.scheduleNextAlarm();
+    this.broadcastProjected();
+  }
+
   private scheduleNextAlarm() {
-    if (this.state.timer.running && this.state.timer.endsAtMs) {
-      this.ctx.storage.setAlarm(this.state.timer.endsAtMs);
+    const wake =
+      roomMode(this.state) === 'NO_GM'
+        ? nextWakeAt(this.state)
+        : this.state.timer.running && this.state.timer.endsAtMs && this.state.timer.endsAtMs > Date.now()
+          ? this.state.timer.endsAtMs
+          : null;
+    if (wake !== null) {
+      this.ctx.storage.setAlarm(wake);
       return;
     }
     const activeConns = Array.from(this.getConnections()).length;
@@ -205,15 +228,32 @@ export class WerewolfRoom extends Server<Env> {
     this.ensureInit();
     const now = Date.now();
 
-    // 1. Timer expiration
-    if (this.state.timer.running && this.state.timer.endsAtMs && now >= this.state.timer.endsAtMs) {
-      this.state.timer.running = false;
-      this.state.timer.remainingSeconds = 0;
-      this.state.timer.endsAtMs = null;
-      this.saveMeta();
-      this.broadcastProjected();
-      this.scheduleNextAlarm();
-      return;
+    if (roomMode(this.state) === 'NO_GM') {
+      const w = nextWakeAt(this.state);
+      if (w !== null && w <= now) {
+        const prev = this.state;
+        const next = autoTick(prev, now);
+        if (
+          next.phase === 'DAY_DEBATE' &&
+          next.timer.running &&
+          next.timer.endsAtMs !== null &&
+          next.timer.endsAtMs <= now
+        ) {
+          next.timer.running = false;
+          next.timer.remainingSeconds = 0;
+          next.timer.endsAtMs = null;
+        }
+        this.commitAuto(prev, next);
+        return;
+      }
+      // Alarms can fire a little early. Re-arm for the real wake time, or the night would stall
+      // until some unrelated message happened to reschedule it.
+      if (w !== null) {
+        this.ctx.storage.setAlarm(w);
+        return;
+      }
+    } else {
+      // In GM mode, the timer runs past zero into overtime without stopping on alarm expiry.
     }
 
     // 2. 6-hour idle room cleanup
@@ -238,7 +278,7 @@ export class WerewolfRoom extends Server<Env> {
 
     if (msg.type === 'JOIN') {
       if (msg.recoveryCode) this.recoverHost(sender, msg.recoveryCode);
-      else this.handleJoin(sender, msg.name, msg.reconnectToken, msg.intent);
+      else this.handleJoin(sender, msg.name, msg.reconnectToken, msg.intent, msg.mode);
       return;
     }
 
@@ -250,7 +290,7 @@ export class WerewolfRoom extends Server<Env> {
 
     if (msg.type === 'PEEKED') {
       // Any seated player may report that they looked at their card; it is not a GM action.
-      if (this.state.phase === 'DEAL' && att.playerId !== this.state.hostId) {
+      if (this.state.phase === 'DEAL' && (roomMode(this.state) === 'NO_GM' || att.playerId !== this.state.hostId)) {
         const peeked = this.state.peeked ?? [];
         if (!peeked.includes(att.playerId)) {
           this.state.peeked = [...peeked, att.playerId];
@@ -261,6 +301,21 @@ export class WerewolfRoom extends Server<Env> {
       return;
     }
 
+    if (msg.type === 'PLAYER_ACTION') {
+      if (roomMode(this.state) !== 'NO_GM') {
+        this.send(sender, { type: 'ERROR', code: 'FORBIDDEN', message: 'This room has a Game Master.' });
+        return;
+      }
+      const prev = this.state;
+      const { nextState, error } = applyPlayerAction(prev, att.playerId, msg.action, Date.now());
+      if (error) {
+        this.send(sender, { type: 'ERROR', code: 'INVALID_ACTION', message: error });
+        return;
+      }
+      this.commitAuto(prev, nextState);
+      return;
+    }
+
     // Strict GM authorization check
     if (att.playerId !== this.state.hostId) {
       this.send(sender, {
@@ -268,6 +323,21 @@ export class WerewolfRoom extends Server<Env> {
         code: 'FORBIDDEN',
         message: 'Only the Game Master can perform this action.',
       });
+      return;
+    }
+
+    if (msg.type === 'HOST_TABLE') {
+      if (roomMode(this.state) !== 'NO_GM') {
+        this.send(sender, { type: 'ERROR', code: 'FORBIDDEN', message: 'This room has a Game Master.' });
+        return;
+      }
+      const prev = this.state;
+      const { nextState, error } = applyHostTable(prev, msg.action, Date.now());
+      if (error) {
+        this.send(sender, { type: 'ERROR', code: 'INVALID_ACTION', message: error });
+        return;
+      }
+      this.commitAuto(prev, nextState);
       return;
     }
 
@@ -291,6 +361,10 @@ export class WerewolfRoom extends Server<Env> {
     }
 
     if (msg.type === 'UNDO') {
+      if (roomMode(this.state) === 'NO_GM') {
+        this.send(sender, { type: 'ERROR', code: 'NO_UNDO', message: 'Undo is off when everyone plays.' });
+        return;
+      }
       const prev = this.popUndo();
       if (!prev) {
         this.send(sender, { type: 'ERROR', code: 'NO_UNDO', message: 'Nothing to undo.' });
@@ -306,18 +380,21 @@ export class WerewolfRoom extends Server<Env> {
     }
 
     if (msg.type === 'TIMER_CONTROL') {
+      const prev = roomMode(this.state) === 'NO_GM' ? structuredClone(this.state) : null;
       const now = Date.now();
       if (msg.op === 'START') {
-        const secs = Math.max(1, msg.seconds ?? (this.state.timer.remainingSeconds || 60));
+        const secs = prev
+          ? Math.max(1, msg.seconds ?? (this.state.timer.remainingSeconds || 60))
+          : msg.seconds !== undefined
+            ? Math.max(1, msg.seconds)
+            : this.state.timer.remainingSeconds;
         this.state.timer.remainingSeconds = secs;
         this.state.timer.running = true;
         this.state.timer.endsAtMs = now + secs * 1000;
       } else if (msg.op === 'PAUSE') {
         if (this.state.timer.running && this.state.timer.endsAtMs) {
-          this.state.timer.remainingSeconds = Math.max(
-            0,
-            Math.ceil((this.state.timer.endsAtMs - now) / 1000)
-          );
+          const raw = Math.ceil((this.state.timer.endsAtMs - now) / 1000);
+          this.state.timer.remainingSeconds = prev ? Math.max(0, raw) : raw;
         }
         this.state.timer.running = false;
         this.state.timer.endsAtMs = null;
@@ -325,14 +402,39 @@ export class WerewolfRoom extends Server<Env> {
         this.state.timer.remainingSeconds = msg.seconds ?? this.state.timer.baseSeconds;
         this.state.timer.running = false;
         this.state.timer.endsAtMs = null;
+      } else if (msg.op === 'SET_BASE' && !prev && typeof msg.seconds === 'number') {
+        const clamped = Math.max(60, Math.min(900, Math.round(msg.seconds)));
+        const dayLength = (base: number) =>
+          this.state.timer.autoDecrease ? Math.max(90, base - (this.state.round - 1) * 30) : base;
+        // Re-time today's debate only while it is untouched: the GM's console sends its saved length
+        // on every load, and a reload must not wipe a clock that was started or paused part-way.
+        const untouched =
+          this.state.phase === 'DAY_DEBATE' &&
+          !this.state.timer.running &&
+          this.state.timer.remainingSeconds === dayLength(this.state.timer.baseSeconds);
+        this.state.timer.baseSeconds = clamped;
+        if (untouched) this.state.timer.remainingSeconds = dayLength(clamped);
       }
-      this.saveMeta();
-      this.scheduleNextAlarm();
-      this.broadcastProjected();
+      if (prev) {
+        this.commitAuto(prev, this.state);
+      } else {
+        this.saveMeta();
+        this.scheduleNextAlarm();
+        this.broadcastProjected();
+      }
       return;
     }
 
     if (msg.type === 'GM_ACTION') {
+      const inNoGm = roomMode(this.state) === 'NO_GM';
+      if (inNoGm && !NO_GM_HOST_ACTIONS.has(msg.action.type)) {
+        this.send(sender, {
+          type: 'ERROR',
+          code: 'FORBIDDEN',
+          message: 'Everyone plays: the table runs itself.',
+        });
+        return;
+      }
       // Seat them before the undo snapshot: undoing the deal must not orphan their new tokens.
       if (msg.action.type === 'START_GAME' && this.state.phase !== 'LOBBY') this.admitWaitingDevices();
       const prevSnapshot = structuredClone(this.state);
@@ -341,10 +443,15 @@ export class WerewolfRoom extends Server<Env> {
         this.send(sender, { type: 'ERROR', code: 'INVALID_ACTION', message: error });
         return;
       }
-      if (msg.action.type !== 'CONFIGURE_DECK' && msg.action.type !== 'SET_TABLE_RULES') {
+      if (
+        !inNoGm &&
+        msg.action.type !== 'CONFIGURE_DECK' &&
+        msg.action.type !== 'SET_TABLE_RULES' &&
+        msg.action.type !== 'SET_MODE'
+      ) {
         this.pushUndo(prevSnapshot);
       }
-      this.state = nextState;
+      this.state = inNoGm ? autoAfterChange(prevSnapshot, nextState, Date.now()) : nextState;
       this.saveMeta();
       this.scheduleNextAlarm();
       // Devices that waited for a seat during the game get one as the next round opens.
@@ -360,7 +467,13 @@ export class WerewolfRoom extends Server<Env> {
     }
   }
 
-  private handleJoin(sender: Connection, rawName: string, reconnectToken?: string, intent?: 'create' | 'join') {
+  private handleJoin(
+    sender: Connection,
+    rawName: string,
+    reconnectToken?: string,
+    intent?: 'create' | 'join',
+    mode?: GameMode
+  ) {
     const cleanName = rawName.trim().slice(0, 18) || 'Villager';
 
     // 1. Reconnect existing player by token
@@ -421,13 +534,19 @@ export class WerewolfRoom extends Server<Env> {
       return;
     }
 
-    if (this.state.players.length >= 19) {
+    const inNoGm = roomMode(this.state) === 'NO_GM';
+    const maxSeats = inNoGm ? 18 : 19;
+    if (this.state.players.length >= maxSeats) {
       this.send(sender, {
         type: 'ERROR',
         code: 'ROOM_FULL',
-        message: 'Room is full (max 18 players + 1 GM).',
+        message: inNoGm ? 'Room is full (max 18 players).' : 'Room is full (max 18 players + 1 GM).',
       });
       return;
+    }
+
+    if (this.state.hostId === null && intent === 'create' && mode === 'NO_GM') {
+      this.state.mode = 'NO_GM';
     }
 
     this.addPlayer(sender, cleanName);
@@ -444,16 +563,17 @@ export class WerewolfRoom extends Server<Env> {
       this.state.hostId = playerId;
       this.rotateRecoveryCode();
     }
+    const playerIsHost = isHost && roomMode(this.state) === 'GM';
 
     this.state.players.push({
       id: playerId,
       name: this.uniqueName(cleanName),
       role: 'villager',
-      alive: !isHost,
+      alive: !playerIsHost,
       isCaptain: false,
       loverId: null,
       connected: true,
-      isHost,
+      isHost: playerIsHost,
     });
     this.tokens.set(token, playerId);
 
@@ -467,9 +587,10 @@ export class WerewolfRoom extends Server<Env> {
    */
   private admitWaitingDevices() {
     let admitted = false;
+    const maxSeats = roomMode(this.state) === 'NO_GM' ? 18 : 19;
     for (const conn of this.getConnections()) {
       const req = this.attachmentOf(conn)?.seatRequest;
-      if (!req || this.state.players.length >= 19) continue;
+      if (!req || this.state.players.length >= maxSeats) continue;
       this.addPlayer(conn, req.name);
       admitted = true;
     }

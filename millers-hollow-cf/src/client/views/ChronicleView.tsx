@@ -64,28 +64,29 @@ function chapters(entries: ChronicleEntry[], t: TFn, tm: (m: Msg) => string) {
 
 export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
   const { t, tm, role } = useT();
-  const [confirmAgain, setConfirmAgain] = useState(false);
   const winner = state.winner!;
-  const cast = state.isHostView
-    ? (state.gmState?.players ?? [])
-        .filter((p) => !p.isHost)
-        .map((p) => ({
+  const cast =
+    state.isHostView && state.gmState
+      ? state.gmState.players
+          .filter((p) => !p.isHost)
+          .map((p) => ({
+            id: p.id,
+            name: p.name,
+            alive: p.alive,
+            role: p.role,
+            lover: p.loverId !== null,
+            wolf: isWolf(p),
+          }))
+      : (state.playerView?.roster ?? []).map((p) => ({
           id: p.id,
           name: p.name,
           alive: p.alive,
-          role: p.role,
-          lover: p.loverId !== null,
-          wolf: isWolf(p),
-        }))
-    : (state.playerView?.roster ?? []).map((p) => ({
-        id: p.id,
-        name: p.name,
-        alive: p.alive,
-        role: p.revealedRole ?? 'villager',
-        lover: p.revealedLover,
-        wolf: p.revealedPack,
-      }));
-  const chronicle = state.isHostView ? (state.gmState?.chronicle ?? []) : (state.playerView?.chronicle ?? []);
+          role: p.revealedRole ?? 'villager',
+          lover: p.revealedLover,
+          wolf: p.revealedPack,
+        }));
+  const chronicle =
+    state.isHostView && state.gmState ? state.gmState.chronicle : (state.playerView?.chronicle ?? []);
   const [shared, setShared] = useState(false);
 
   const winTitle = winner.titleMsg ? tm(winner.titleMsg) : winner.title;
@@ -205,48 +206,23 @@ export function ChronicleView({ state, onGmAction }: ChronicleViewProps) {
             {won(myEntry) ? t('You won') : t('You lost')}
           </p>
         )}
-        {state.isHostView ? (
-          <div className="pt-2 space-y-3">
+        {state.isHostView || Boolean(state.hostChores) ? (
+          <div className="pt-2 space-y-2.5">
             <p className="text-sm text-muted">
               {t('Read the tale below aloud, then deal again or go back to the lobby.')}
             </p>
-            {confirmAgain ? (
-              <div className="flex flex-wrap justify-center items-center gap-2.5">
-                <span className="text-sm text-ink">{t('Deal new cards now? Everyone leaves this screen.')}</span>
-                <button
-                  type="button"
-                  autoFocus
-                  onClick={() => onGmAction({ type: 'START_GAME' })}
-                  className="h-12 px-6 rounded-2xl bg-accent text-white font-bold text-base shadow-glow hover:brightness-110 transition"
-                >
-                  {t('Deal now')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmAgain(false)}
-                  className="h-12 px-5 rounded-2xl bg-raised text-ink text-base font-semibold"
-                >
-                  {t('Not yet')}
-                </button>
-              </div>
-            ) : (
-              <div className="flex flex-wrap justify-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setConfirmAgain(true)}
-                  className="h-12 px-6 rounded-2xl bg-accent text-white font-bold text-base shadow-glow hover:brightness-110 transition"
-                >
-                  {t('Play again, same group')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onGmAction({ type: 'RESET_TO_LOBBY' })}
-                  className="h-12 px-5 rounded-2xl bg-raised text-ink text-base font-semibold hover:bg-line transition"
-                >
-                  {t('Back to lobby')}
-                </button>
-              </div>
-            )}
+            <div className="flex flex-wrap justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => onGmAction({ type: 'RESET_TO_LOBBY' })}
+                className="h-12 px-6 rounded-2xl bg-accent text-white font-bold text-base shadow-glow hover:brightness-110 transition"
+              >
+                {t('Play again')}
+              </button>
+            </div>
+            <p className="text-xs text-muted">
+              {t('You go back to the lobby: invite more people or change the roles, then deal.')}
+            </p>
           </div>
         ) : (
           <p className="text-sm text-muted pt-1">{t('The Game Master can start another round from their phone.')}</p>

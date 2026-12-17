@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Crosshair, Crown, Heart, Moon, PawPrint, Skull, Timer, Users } from 'lucide-react';
 import { hasOwnPower } from '../../shared/engine';
 import { WOLF_ROLES } from '../../shared/roles';
 import { tableRule } from '../../shared/tableRules';
-import type { ProjectedRoomState, RoleId } from '../../shared/types';
+import type { PlayerAction, ProjectedRoomState, RoleId } from '../../shared/types';
+import { ChainPicker } from '../components/ChainPicker';
+import { DayBallot } from '../components/DayBallot';
 import { HoldRevealCard } from '../components/HoldRevealCard';
+import { NightTurn } from '../components/NightTurn';
 import { useT } from '../lib/i18n';
 
 interface PlayerViewProps {
@@ -14,17 +17,35 @@ interface PlayerViewProps {
   onPeeked: () => void;
   /** A player with no seat in this game leaves for the home page. */
   onLeave: () => void;
+  onPlayerAction?: (a: PlayerAction) => void;
 }
 
 function formatClock(totalSec: number) {
-  const m = Math.floor(totalSec / 60);
-  const s = totalSec % 60;
-  return `${m}:${String(s).padStart(2, '0')}`;
+  const neg = totalSec < 0;
+  const abs = Math.abs(totalSec);
+  const m = Math.floor(abs / 60);
+  const s = abs % 60;
+  return `${neg ? '\u2212' : ''}${m}:${String(s).padStart(2, '0')}`;
 }
 
-export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked, onLeave }: PlayerViewProps) {
+export function PlayerView({
+  state,
+  displaySeconds,
+  onExplainRole,
+  onPeeked,
+  onLeave,
+  onPlayerAction,
+}: PlayerViewProps) {
   const { t, tm, role } = useT();
   const [cardAtNight, setCardAtNight] = useState(false);
+  const [judgePressed, setJudgePressed] = useState(false);
+  const [confirmSelfDestruct, setConfirmSelfDestruct] = useState(false);
+
+  useEffect(() => {
+    setJudgePressed(false);
+    setConfirmSelfDestruct(false);
+  }, [state.phase, state.round]);
+
   const pv = state.playerView!;
   const me = pv.me;
   if (!me) {
@@ -139,6 +160,20 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked, onL
 
   // Night: the phone goes dark so a lit screen never gives anyone away. The card stays one tap away.
   if (state.phase === 'NIGHT') {
+    if (
+      state.mode === 'NO_GM' &&
+      (pv.myTurn?.kind === 'sleep' || pv.myTurn?.kind === 'act') &&
+      onPlayerAction
+    ) {
+      return (
+        <NightTurn
+          turn={pv.myTurn}
+          round={state.round}
+          tableRules={state.tableRules}
+          onAction={onPlayerAction}
+        />
+      );
+    }
     return (
       <div className="fixed inset-0 z-40 bg-black flex flex-col items-center justify-center px-6 text-center overflow-y-auto">
         {pv.myLastWords && (
@@ -190,6 +225,11 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked, onL
   const myLastWords = Boolean(pv.myLastWords);
   const canHoldFire = tableRule(state, 'hunterMayHoldFire');
   const revealOnDeath = tableRule(state, 'revealOnDeath');
+  const allowSelfDestruct = tableRule(state, 'wolfSelfDestruct');
+  const isNoGmActionable = state.mode === 'NO_GM' && Boolean(onPlayerAction);
+  const showBallot = isNoGmActionable && state.phase === 'DAY_DEBATE' && pv.myTurn?.kind === 'ballot';
+  const showResolve = isNoGmActionable && state.phase === 'DAWN_RESOLVE' && pv.myTurn?.kind === 'resolve';
+  const showDayExtras = isNoGmActionable && state.phase === 'DAY_DEBATE' && me.alive;
   const phaseLabel =
     state.phase === 'DAWN_RESOLVE'
       ? fromVote
@@ -231,7 +271,15 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked, onL
         </div>
       </div>
 
-      {myFinalShot && (
+      {showBallot && pv.myTurn?.kind === 'ballot' && onPlayerAction && (
+        <DayBallot turn={pv.myTurn} onAction={onPlayerAction} />
+      )}
+
+      {showResolve && pv.myTurn?.kind === 'resolve' && onPlayerAction && (
+        <ChainPicker turn={pv.myTurn} tableRules={state.tableRules} onAction={onPlayerAction} />
+      )}
+
+      {myFinalShot && !showResolve && (
         <section
           role="status"
           aria-labelledby="final-shot-heading"
@@ -274,7 +322,13 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked, onL
             <Timer aria-hidden="true" className="w-4 h-4 text-accent-ink" />
             {t('Debate ends in')}
           </span>
-          <span className="text-5xl font-extrabold tabular-nums tracking-tight">{formatClock(displaySeconds)}</span>
+          <span
+            className={`text-5xl font-extrabold tabular-nums tracking-tight ${
+              displaySeconds < 0 ? 'text-danger-ink' : ''
+            }`}
+          >
+            {formatClock(displaySeconds)}
+          </span>
         </div>
       )}
 
@@ -357,6 +411,63 @@ export function PlayerView({ state, displaySeconds, onExplainRole, onPeeked, onL
       )}
 
       {card()}
+
+      {showDayExtras && onPlayerAction && (
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setJudgePressed(true);
+                onPlayerAction({ type: 'JUDGE_SIGNAL' });
+              }}
+              className="h-10 px-3.5 rounded-xl bg-surface hover:bg-raised text-xs font-medium text-muted hover:text-ink transition"
+            >
+              {t('Call a second vote')}
+            </button>
+            {allowSelfDestruct && (
+              <button
+                type="button"
+                onClick={() => setConfirmSelfDestruct(true)}
+                className="h-10 px-3.5 rounded-xl bg-surface hover:bg-raised text-xs font-medium text-muted hover:text-ink transition"
+              >
+                {t('Reveal and die')}
+              </button>
+            )}
+          </div>
+
+          {judgePressed && pv.judgeArmed !== undefined && (
+            <p role="status" className="text-xs text-muted text-center">
+              {pv.judgeArmed ? t('Second vote called') : t('Second vote cancelled')}
+            </p>
+          )}
+
+          {confirmSelfDestruct && (
+            <div role="alertdialog" aria-label={t('Reveal and die')} className="bg-surface rounded-2xl p-3.5 text-center space-y-2.5">
+              <p className="text-sm text-ink">{t('Reveal your card and die now?')}</p>
+              <div className="flex items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmSelfDestruct(false);
+                    onPlayerAction({ type: 'SELF_DESTRUCT' });
+                  }}
+                  className="h-10 px-4 rounded-xl bg-danger-deep hover:bg-danger text-white text-xs font-semibold transition"
+                >
+                  {t('Yes, reveal')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmSelfDestruct(false)}
+                  className="h-10 px-4 rounded-xl bg-raised hover:bg-line text-ink text-xs font-medium transition"
+                >
+                  {t('Cancel')}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       <section aria-labelledby="village-heading" className="space-y-2 px-1">
         <div className="flex items-baseline justify-between">
