@@ -652,7 +652,7 @@ export function applyGmAction(
       state.players = state.players.map((p) => ({
         ...p,
         role: 'villager',
-        alive: true,
+        alive: p.isHost ? roomMode(state) === 'NO_GM' : true,
         isCaptain: false,
         loverId: null,
         revealed: false,
@@ -675,6 +675,7 @@ export function applyGmAction(
       state.spareCards = [];
       state.nightQueue = [];
       state.nightStepIndex = 0;
+      state.witchPotions = { healUsed: false, poisonUsed: false };
       state.pendingNight = freshPendingNight();
       state.pendingResolutions = [];
       delete state.chainOrigin;
@@ -685,6 +686,9 @@ export function applyGmAction(
       state.dawnMsgs = [];
       delete state.dawnDeadIds;
       state.winner = null;
+      state.timer.running = false;
+      state.timer.endsAtMs = null;
+      state.timer.remainingSeconds = state.timer.baseSeconds;
       state.chronicle = [];
       return { nextState: state };
     }

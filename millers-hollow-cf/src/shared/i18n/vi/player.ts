@@ -70,11 +70,9 @@ export const VI_PLAYER: Record<string, string> = {
   'You lost': 'Bạn thua',
   'Read the tale below aloud, then deal again or go back to the lobby.':
     'Đọc to biên niên bên dưới, rồi chia ván mới hoặc quay lại phòng chờ.',
-  'Deal new cards now? Everyone leaves this screen.': 'Chia bài mới ngay? Mọi người sẽ rời màn hình này.',
-  'Deal now': 'Chia ngay',
-  'Not yet': 'Chưa',
-  'Play again, same group': 'Chơi lại, giữ nhóm cũ',
-  'Back to lobby': 'Về phòng chờ',
+  'Play again': 'Chơi lại',
+  'You go back to the lobby: invite more people or change the roles, then deal.':
+    'Bạn quay lại phòng chờ: mời thêm người hoặc đổi vai trò, rồi chia bài.',
   'The Game Master can start another round from their phone.': 'Quản Trò có thể bắt đầu ván mới từ điện thoại của họ.',
   Copied: 'Đã chép',
   'Share the tale': 'Chia sẻ biên niên',
