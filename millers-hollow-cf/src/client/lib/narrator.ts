@@ -202,6 +202,8 @@ export function hasVoiceFor(lang: 'en' | 'vi'): boolean | null {
   return pickVoice(lang) !== null;
 }
 
+const speaking = new Set<SpeechSynthesisUtterance>();
+
 function speakUtterance(text: string, lang: 'en' | 'vi', seq: number): Promise<void> {
   return new Promise((resolve) => {
     if (seq !== narrateSeq || !canNarrate()) {
@@ -217,9 +219,15 @@ function speakUtterance(text: string, lang: 'en' | 'vi', seq: number): Promise<v
     u.rate = 0.88;
     u.pitch = 0.9;
     let settled = false;
+    // Chrome can drop `end` (notably for an utterance it garbage-collected), which would stall the
+    // queue: keep a reference while it plays, and give up waiting after a generous estimate.
+    speaking.add(u);
+    const guard = window.setTimeout(() => done(), 4000 + text.length * 150);
     const done = () => {
       if (settled) return;
       settled = true;
+      window.clearTimeout(guard);
+      speaking.delete(u);
       resolve();
     };
     u.onend = done;
