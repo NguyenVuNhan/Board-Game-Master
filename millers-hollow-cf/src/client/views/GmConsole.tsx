@@ -31,7 +31,7 @@ import type { GmAction, NightStep, Player, ProjectedRoomState, RoleId, TableRule
 import { GmRecoveryCode } from '../components/GmRecoveryCode';
 import { VoteCounter } from '../components/VoteCounter';
 import { useT } from '../lib/i18n';
-import { canNarrate, narrate, NARRATE_KEY, stopNarration } from '../lib/narrator';
+import { canNarrate, hasVoiceFor, narrate, NARRATE_KEY, onVoicesChanged, stopNarration } from '../lib/narrator';
 import { groupName, stepInfo, type RoleFn, type TFn } from '../lib/nightScript';
 
 interface GmConsoleProps {
@@ -240,6 +240,11 @@ export function GmConsole({
   const [shown, setShown] = useState<ShownCard | null>(null);
   const [scapegoatPicks, setScapegoatPicks] = useState<string[]>([]);
   const [narrating, setNarrating] = useState(() => canNarrate() && localStorage.getItem(NARRATE_KEY) === '1');
+  const [hasVoice, setHasVoice] = useState<boolean | null>(() => hasVoiceFor(lang));
+  useEffect(() => {
+    setHasVoice(hasVoiceFor(lang));
+    return onVoicesChanged(() => setHasVoice(hasVoiceFor(lang)));
+  }, [lang]);
   const gm = state.gmState!;
   const tieVote = tableRule(state, 'tieVote');
   const allowNoLynch = tableRule(state, 'allowNoLynch');
@@ -637,23 +642,32 @@ export function GmConsole({
             </button>
             )}
             {canNarrate() && (
-              <button
-                type="button"
-                aria-pressed={narrating}
-                onClick={toggleNarration}
-                className={`h-10 px-3 rounded-full border text-sm font-medium flex items-center gap-1.5 transition shrink-0 ${
-                  narrating
-                    ? 'bg-accent/20 border-transparent text-accent-ink'
-                    : 'bg-surface border-transparent text-ink hover:bg-raised'
-                }`}
-              >
-                {narrating ? (
-                  <Volume2 aria-hidden="true" className="w-3.5 h-3.5" />
-                ) : (
-                  <VolumeX aria-hidden="true" className="w-3.5 h-3.5" />
+              <div className="flex flex-col items-end">
+                <button
+                  type="button"
+                  aria-pressed={narrating}
+                  onClick={toggleNarration}
+                  className={`h-10 px-3 rounded-full border text-sm font-medium flex items-center gap-1.5 transition shrink-0 ${
+                    narrating
+                      ? 'bg-accent/20 border-transparent text-accent-ink'
+                      : 'bg-surface border-transparent text-ink hover:bg-raised'
+                  }`}
+                >
+                  {narrating ? (
+                    <Volume2 aria-hidden="true" className="w-3.5 h-3.5" />
+                  ) : (
+                    <VolumeX aria-hidden="true" className="w-3.5 h-3.5" />
+                  )}
+                  <span>{t('Narrate')}</span>
+                </button>
+                {lang === 'vi' && hasVoice === false && (
+                  <p className="text-xs text-muted mt-1 max-w-xs text-right">
+                    {t(
+                      "This device has no Vietnamese voice. Add one in your phone or computer's speech settings (Text-to-speech), then reload."
+                    )}
+                  </p>
                 )}
-                <span>{t('Narrate')}</span>
-              </button>
+              </div>
             )}
             <button
               type="button"

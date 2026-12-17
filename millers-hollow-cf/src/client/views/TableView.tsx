@@ -4,7 +4,7 @@ import { tableRule } from '../../shared/tableRules';
 import type { GmAction, HostTableAction, NightStep, Player, ProjectedRoomState } from '../../shared/types';
 import { SeatRequests } from '../components/SeatRequests';
 import { useT } from '../lib/i18n';
-import { canNarrate, narrate, NARRATE_KEY, stopNarration } from '../lib/narrator';
+import { canNarrate, hasVoiceFor, narrate, NARRATE_KEY, onVoicesChanged, stopNarration } from '../lib/narrator';
 import { tableScript } from '../lib/nightScript';
 
 export interface TableViewProps {
@@ -47,7 +47,12 @@ export function TableView({
   narrating,
   onToggleNarration,
 }: TableViewProps) {
-  const { t, tm, role } = useT();
+  const { t, tm, role, lang } = useT();
+  const [hasVoice, setHasVoice] = useState<boolean | null>(() => hasVoiceFor(lang));
+  useEffect(() => {
+    setHasVoice(hasVoiceFor(lang));
+    return onVoicesChanged(() => setHasVoice(hasVoiceFor(lang)));
+  }, [lang]);
   const table = state.table;
   const dawnLines = state.dawnMsgs?.length > 0 ? state.dawnMsgs.map(tm) : state.dawnSummary;
   const roster = state.playerView?.roster ?? [];
@@ -109,6 +114,14 @@ export function TableView({
           </button>
         )}
       </div>
+
+      {canNarrate() && lang === 'vi' && hasVoice === false && (
+        <p className="text-xs text-muted px-1 text-right">
+          {t(
+            "This device has no Vietnamese voice. Add one in your phone or computer's speech settings (Text-to-speech), then reload."
+          )}
+        </p>
+      )}
 
       {state.phase === 'DEAL' && (
         <section className="bg-surface rounded-3xl p-6 text-center space-y-5">

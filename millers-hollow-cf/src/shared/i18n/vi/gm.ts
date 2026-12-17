@@ -51,6 +51,8 @@ export const VI_GM: Record<string, string> = {
   "Night falls on Miller's Hollow. Everyone, close your eyes.": "Đêm xuống trên Miller's Hollow. Cả làng nhắm mắt.",
   "The sun rises over Miller's Hollow. Everyone, open your eyes.": "Mặt trời mọc trên Miller's Hollow. Cả làng mở mắt.",
   'Narration is on.': 'Đã bật đọc lời dẫn.',
+  "This device has no Vietnamese voice. Add one in your phone or computer's speech settings (Text-to-speech), then reload.":
+    'Thiết bị này chưa có giọng đọc tiếng Việt. Hãy thêm trong cài đặt giọng nói (Chuyển văn bản thành giọng nói) của điện thoại hoặc máy tính, rồi tải lại trang.',
 
   // GmConsole: dawn preview
   '{name} ({role}) dies: {cause}.': '{name} ({role}) chết: {cause}.',

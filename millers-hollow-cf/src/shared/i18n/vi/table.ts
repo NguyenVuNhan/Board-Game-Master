@@ -53,6 +53,8 @@ export const VI_TABLE: Record<string, string> = {
   'Resume': 'Tiếp tục',
   'Start night 1': 'Bắt đầu đêm 1',
   'The vote is in.': 'Đã có kết quả bỏ phiếu.',
+  "This device has no Vietnamese voice. Add one in your phone or computer's speech settings (Text-to-speech), then reload.":
+    'Thiết bị này chưa có giọng đọc tiếng Việt. Hãy thêm trong cài đặt giọng nói (Chuyển văn bản thành giọng nói) của điện thoại hoặc máy tính, rồi tải lại trang.',
   'Village, wake up.': 'Dân làng, hãy thức dậy.',
   'Vote now': 'Bỏ phiếu ngay',
   'Waiting for {name}…': 'Đang chờ {name}…',
